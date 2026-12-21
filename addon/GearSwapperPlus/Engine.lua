@@ -348,7 +348,7 @@ function E.printStatus()
   local names = {}
   for _, r in ipairs(E.active) do names[#names + 1] = r.name end
   IS:Print("active rules: " .. (#names > 0 and table.concat(names, ", ") or "none"))
-  if IS.char.paused then IS:Print("paused (/isw resume).") end
+  if IS.char.paused then IS:Print("paused (/gsw resume).") end
   if E.held > 0 then IS:Print(E.held .. (E.held == 1 and " armor swap is" or " armor swaps are") .. " waiting for combat to end.") end
   for inv, ref in pairs(E.missing) do
     IS:Print("missing: " .. I.name(ref) .. " for " .. S.name(inv))

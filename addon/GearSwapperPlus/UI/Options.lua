@@ -1,5 +1,5 @@
 -- UI/Options.lua: an entry in the game's Options > AddOns list with a button
--- that opens the addon's own window (/isw).
+-- that opens the addon's own window (/gsw).
 local _, IS = ...
 IS = IS or {}
 
@@ -17,22 +17,22 @@ end
 
 function O.register()
   if O.registered then return end
-  local f = CreateFrame("Frame", "ItemSwapperOptionsPanel")
-  f.name = "ItemSwapper"
+  local f = CreateFrame("Frame", "GearSwapperPlusOptionsPanel")
+  f.name = "GearSwapper+"
   local title = f:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
   title:SetPoint("TOPLEFT", 16, -16)
-  title:SetText("ItemSwapper")
+  title:SetText("GearSwapper+")
   local sub = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
   sub:SetText("Version " .. IS.version .. ". All settings are in the addon's own window.")
   local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
   b:SetSize(180, 26)
   b:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -16)
-  b:SetText("Open ItemSwapper")
+  b:SetText("Open GearSwapper+")
   b:SetScript("OnClick", O.open)
   local hint = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
   hint:SetPoint("LEFT", b, "RIGHT", 10, 0)
-  hint:SetText("Or type /isw.")
+  hint:SetText("Or type /gsw.")
   if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
     Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(f, f.name))
   elseif InterfaceOptions_AddCategory then

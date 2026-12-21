@@ -1,12 +1,12 @@
 -- Core.lua: namespace, saved data, event bus, slash commands.
 local ADDON, IS = ...
 IS = IS or {}
-_G.ItemSwapper = IS
+_G.GearSwapperPlus = IS
 
-IS.name = "ItemSwapper"
+IS.name = "GearSwapper+"
 -- from the TOC, so a release only changes ## Version there
 local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-IS.version = (meta and meta(ADDON or "ItemSwapper", "Version")) or "?"
+IS.version = (meta and meta(ADDON or "GearSwapperPlus", "Version")) or "?"
 
 ----------------------------------------------------------------------
 -- Tiny event bus (RULES, BASE, STATE) so the window can refresh.
@@ -29,13 +29,13 @@ function IS:Print(...)
   for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
   -- every message starts with a capital, whatever the caller wrote
   local msg = table.concat(parts, " "):gsub("^%l", string.upper)
-  print("|cff4fc3f7ItemSwapper|r: " .. msg)
+  print("|cff4fc3f7GearSwapper+|r: " .. msg)
 end
 
 ----------------------------------------------------------------------
 -- Saved data.
---   ItemSwapperCharDB (per character): rules, normal gear, paused.
---   ItemSwapperDB (account): window position and other UI state.
+--   GearSwapperPlusCharDB (per character): rules, normal gear, paused.
+--   GearSwapperPlusDB (account): window position and other UI state.
 ----------------------------------------------------------------------
 local function newChar()
   return {
@@ -50,8 +50,8 @@ local function newChar()
 end
 
 function IS:InitDB()
-  ItemSwapperCharDB = ItemSwapperCharDB or newChar()
-  local c = ItemSwapperCharDB
+  GearSwapperPlusCharDB = GearSwapperPlusCharDB or newChar()
+  local c = GearSwapperPlusCharDB
   for k, v in pairs(newChar()) do
     if c[k] == nil then c[k] = v end
   end
@@ -60,10 +60,10 @@ function IS:InitDB()
     if not c.sets[1] then c.sets[1] = { name = "Normal Gear", slots = c.base, init = c.baseInit and true or false } end
     c.base, c.baseInit = nil, nil
   end
-  ItemSwapperDB = ItemSwapperDB or {}
-  ItemSwapperDB.ui = ItemSwapperDB.ui or {}
+  GearSwapperPlusDB = GearSwapperPlusDB or {}
+  GearSwapperPlusDB.ui = GearSwapperPlusDB.ui or {}
   self.char = c
-  self.db = ItemSwapperDB
+  self.db = GearSwapperPlusDB
 end
 
 function IS:SetPaused(on)
@@ -74,22 +74,22 @@ function IS:SetPaused(on)
 end
 
 ----------------------------------------------------------------------
--- Slash commands: /isw, /itemswapper
+-- Slash commands: /gsw, /gearswapper (and /isw, from the old name)
 ----------------------------------------------------------------------
 IS.SLASH_HELP = {
-  "/isw - Open or close the window.",
-  "/isw pause | resume - Stop or restart swapping.",
-  "/isw status - Where you are, which rules apply, and what's missing.",
-  "/isw normal - Save what you're wearing as this spec's set.",
-  "/isw where - Print the current instance name and ID.",
-  "/isw quiet - Turn the chat message for each swap on or off.",
-  "/isw biome - Which biomes you're in, and where that came from.",
-  "/isw biome add|remove <biome> - Correct the biomes of this area (subzone or instance).",
-  "/isw biome zone add|remove <biome> - The same, for the whole zone.",
-  "/isw biome clear | reset - No biomes here, or back to the built-in table.",
-  "/isw biomeapi - List any biome function the game client has, and your buffs.",
-  "/isw night [start end] - Night hours by server time (default 21 to 6).",
-  "/isw minimap - Hide or show the minimap button.",
+  "/gsw - Open or close the window.",
+  "/gsw pause | resume - Stop or restart swapping.",
+  "/gsw status - Where you are, which rules apply, and what's missing.",
+  "/gsw normal - Save what you're wearing as this spec's set.",
+  "/gsw where - Print the current instance name and ID.",
+  "/gsw quiet - Turn the chat message for each swap on or off.",
+  "/gsw biome - Which biomes you're in, and where that came from.",
+  "/gsw biome add|remove <biome> - Correct the biomes of this area (subzone or instance).",
+  "/gsw biome zone add|remove <biome> - The same, for the whole zone.",
+  "/gsw biome clear | reset - No biomes here, or back to the built-in table.",
+  "/gsw biomeapi - List any biome function the game client has, and your buffs.",
+  "/gsw night [start end] - Night hours by server time (default 21 to 6).",
+  "/gsw minimap - Hide or show the minimap button.",
 }
 
 function IS:BiomeSlash(rest)
@@ -156,7 +156,7 @@ function IS:Slash(msg)
       self.db.night = { start = s, stop = e }
       self:Fire("RULES")
     elseif rest ~= "" then
-      self:Print("use /isw night <start hour> <end hour>, for example /isw night 21 6 (server time, 0-23).")
+      self:Print("use /gsw night <start hour> <end hour>, for example /gsw night 21 6 (server time, 0-23).")
       return
     end
     local cs, ce = self.Conditions.nightHours()
@@ -173,10 +173,11 @@ function IS:Slash(msg)
   end
 end
 
-SLASH_ITEMSWAPPER1 = "/isw"
-SLASH_ITEMSWAPPER2 = "/itemswapper"
+SLASH_GEARSWAPPERPLUS1 = "/gsw"
+SLASH_GEARSWAPPERPLUS2 = "/gearswapper"
+SLASH_GEARSWAPPERPLUS3 = "/isw"          -- the old name's command still works
 SlashCmdList = SlashCmdList or {}
-SlashCmdList["ITEMSWAPPER"] = function(msg) IS:Slash(msg) end
+SlashCmdList["GEARSWAPPERPLUS"] = function(msg) IS:Slash(msg) end
 
 ----------------------------------------------------------------------
 -- Startup

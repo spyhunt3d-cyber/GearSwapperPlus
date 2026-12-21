@@ -1,4 +1,4 @@
-# ItemSwapper
+# GearSwapper+
 
 A World of Warcraft (WoW Forever) addon that swaps gear in any slot based on where you are and what you're doing.
 
@@ -14,20 +14,20 @@ A World of Warcraft (WoW Forever) addon that swaps gear in any slot based on whe
 WoW Forever's biomes (Forest and Grassland, Marsh and Swamp, Wasteland, Desert, Snowy, Mountainous, Haunted, Cavernous or Underground, Stronghold or City, Volcanic) come from a built-in zone and instance table. If an area is wrong, fix it in game:
 
 ```
-/isw biome                    which biomes you're in
-/isw biome add volcanic       add a biome to this subzone or instance
-/isw biome zone add forest    same, for the whole zone
-/isw biome reset              back to the built-in table
+/gsw biome                    which biomes you're in
+/gsw biome add volcanic       add a biome to this subzone or instance
+/gsw biome zone add forest    same, for the whole zone
+/gsw biome reset              back to the built-in table
 ```
 
 ## Night and day
-The "Night or day" condition uses the server clock. Night defaults to 21:00 to 06:00; change it with `/isw night <start> <end>`, e.g. `/isw night 20 5`.
+The "Night or day" condition uses the server clock. Night defaults to 21:00 to 06:00; change it with `/gsw night <start> <end>`, e.g. `/gsw night 20 5`.
 
 ## Install
-Copy `addon/ItemSwapper` into `World of Warcraft\_forever_\Interface\AddOns\` and restart the game.
+Copy `addon/GearSwapperPlus` into `World of Warcraft\_forever_\Interface\AddOns\` and restart the game.
 
 ## Commands
-`/isw` opens the window (or click the minimap button; right-click pauses). `/isw status`, `/isw pause`, `/isw resume`, `/isw normal`, `/isw where`, `/isw quiet`, `/isw minimap`, `/isw help`.
+`/gsw` opens the window (or click the minimap button; right-click pauses). `/gsw status`, `/gsw pause`, `/gsw resume`, `/gsw normal`, `/gsw where`, `/gsw quiet`, `/gsw minimap`, `/gsw help`.
 
 ## License
 MIT. See `LICENSE`.

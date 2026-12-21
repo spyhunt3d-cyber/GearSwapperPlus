@@ -1,5 +1,5 @@
 ﻿-- UI/Minimap.lua: minimap button. Left-click: window. Right-click: pause / resume.
--- Drag: move around the minimap. /isw minimap hides or shows it.
+-- Drag: move around the minimap. /gsw minimap hides or shows it.
 -- Named like a LibDBIcon button so minimap button bags (EllesmereUI) collect it.
 local _, IS = ...
 IS = IS or {}
@@ -40,7 +40,7 @@ end
 
 local function tooltip(self)
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-  GameTooltip:AddLine("ItemSwapper")
+  GameTooltip:AddLine("GearSwapper+")
   local E = IS.Engine
   if IS.char and IS.char.paused then
     GameTooltip:AddLine("Paused", 0.95, 0.4, 0.4)
@@ -59,7 +59,7 @@ end
 
 function MM.build()
   if button or not Minimap then return end
-  local b = CreateFrame("Button", "LibDBIcon10_ItemSwapper", Minimap)
+  local b = CreateFrame("Button", "LibDBIcon10_GearSwapperPlus", Minimap)
   button = b
   b:SetSize(31, 31)
   b:SetFrameStrata("MEDIUM")
@@ -104,7 +104,7 @@ end
 function MM.toggle()
   opts().hidden = not opts().hidden
   MM.refresh()
-  IS:Print(opts().hidden and "minimap button hidden (/isw minimap to show it)." or "minimap button shown.")
+  IS:Print(opts().hidden and "minimap button hidden (/gsw minimap to show it)." or "minimap button shown.")
 end
 
 local ev = CreateFrame("Frame")

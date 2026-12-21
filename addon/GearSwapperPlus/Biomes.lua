@@ -4,8 +4,8 @@
 -- table of zones, subzones and instances -> biomes (community data from
 -- wowforever.be, as known on 3 Dec 2026). A zone can hold several biomes.
 -- Where the table is wrong, or a zone mixes biomes by area, the player can set
--- the biomes of the current area by hand (/isw biome add|remove|clear); that
--- override wins over the table. /isw biomeapi lists any biome API the client has.
+-- the biomes of the current area by hand (/gsw biome add|remove|clear); that
+-- override wins over the table. /gsw biomeapi lists any biome API the client has.
 local _, IS = ...
 IS = IS or {}
 
@@ -167,7 +167,7 @@ end
 local ZONE_IDX, SUB_IDX, INST_IDX = index(ZONES), index(SUBZONES), index(INSTANCES)
 
 ----------------------------------------------------------------------
--- Overrides set in game (account-wide): ItemSwapperDB.biomes["zone|subzone"] = { ids }
+-- Overrides set in game (account-wide): GearSwapperPlusDB.biomes["zone|subzone"] = { ids }
 ----------------------------------------------------------------------
 local function overrides()
   if not IS.db then return {} end

@@ -116,7 +116,7 @@ end
 -- Gear sets per spec
 ----------------------------------------------------------------------
 -- A set is named after its spec (EllesmereUI's label, else the leading tree)
--- until the player renames it in ItemSwapper (custom = true).
+-- until the player renames it in GearSwapper+ (custom = true).
 function IS:Set(group)
   group = group or SP.active()
   local sets = self.char.sets

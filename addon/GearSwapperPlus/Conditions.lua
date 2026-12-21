@@ -108,7 +108,7 @@ function C.context()
 end
 
 -- Night by the server clock (GetGameTime). The hours are a guess until we know
--- how WoW Forever's cycle runs; change them with /isw night <start> <end>.
+-- how WoW Forever's cycle runs; change them with /gsw night <start> <end>.
 C.NIGHT_DEFAULT = { start = 21, stop = 6 }
 
 function C.nightHours()

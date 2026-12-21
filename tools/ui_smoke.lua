@@ -1,6 +1,6 @@
 -- tools/ui_smoke.lua: builds the window against do-nothing frames and refreshes it
 -- in every mode, to catch nil errors. It draws nothing. Run from tools/: lua ui_smoke.lua
-local ADDON_DIR = os.getenv("IS_ADDON") or "../addon/ItemSwapper/"
+local ADDON_DIR = os.getenv("IS_ADDON") or "../addon/GearSwapperPlus/"
 unpack = unpack or table.unpack
 
 local RET = { GetWidth = 100, GetHeight = 20, IsShown = true, HasFocus = false, IsEnabled = true, GetText = "x", GetFrameLevel = 1 }
@@ -35,7 +35,7 @@ C_Timer = { After = function() end, NewTicker = function() end }
 
 local IS = {}
 for _, f in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "Biomes", "Conditions", "Rules", "Engine", "UI/Window", "UI/Minimap", "UI/Options" }) do
-  assert(loadfile(ADDON_DIR .. f .. ".lua"))("ItemSwapper", IS)
+  assert(loadfile(ADDON_DIR .. f .. ".lua"))("GearSwapperPlus", IS)
 end
 IS:InitDB()
 local r = IS.Rules.new("Raid")

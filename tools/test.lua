@@ -1,7 +1,7 @@
 ﻿-- tools/test.lua: offline tests with a simulated character (inventory, bags,
 -- cursor, combat, mount, zone). Run from tools/:  lua test.lua
 -- Expect the last line: "N passed, 0 failed".
-local ADDON_DIR = os.getenv("IS_ADDON") or "../addon/ItemSwapper/"
+local ADDON_DIR = os.getenv("IS_ADDON") or "../addon/GearSwapperPlus/"
 unpack = unpack or table.unpack
 
 ----------------------------------------------------------------------
@@ -174,12 +174,12 @@ end
 local IS
 local function load()
   IS = {}
-  ItemSwapperCharDB, ItemSwapperDB = nil, nil
+  GearSwapperPlusCharDB, GearSwapperPlusDB = nil, nil
   for _, file in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "Biomes", "Conditions", "Rules", "Engine" }) do
     local chunk = assert(loadfile(ADDON_DIR .. file .. ".lua"))
-    chunk("ItemSwapper", IS)
+    chunk("GearSwapperPlus", IS)
   end
-  fire("ADDON_LOADED", "ItemSwapper")
+  fire("ADDON_LOADED", "GearSwapperPlus")
   fire("PLAYER_LOGIN")
   settle(5)
   return IS
@@ -541,7 +541,7 @@ end)
 
 test("0.1.0 saved data moves into spec 1's set", function()
   load()
-  ItemSwapperCharDB = { schema = 1, rules = {}, nextId = 1, base = { [13] = { key = "100:0", id = 100 } }, baseInit = true }
+  GearSwapperPlusCharDB = { schema = 1, rules = {}, nextId = 1, base = { [13] = { key = "100:0", id = 100 } }, baseInit = true }
   IS:InitDB()
   check("moved", IS:Set(1).slots[13].id == 100 and IS:Set(1).init)
   check("old keys gone", IS.char.base == nil and IS.char.baseInit == nil)

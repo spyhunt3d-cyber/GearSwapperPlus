@@ -1,4 +1,4 @@
-﻿-- UI/Window.lua: the editor window (/isw).
+﻿-- UI/Window.lua: the editor window (/gsw).
 --   Left: the normal set of each talent spec, then the rules, in priority order (top wins a slot).
 --   Right: the selected rule's conditions (WHEN) and slots (WEAR).
 --   Slot buttons: click = pick from items that fit, drop an item on it,
@@ -161,7 +161,7 @@ local function drawMenu()
 end
 
 local function buildMenu()
-  local f = CreateFrame("Frame", "ItemSwapperMenu", UIParent)
+  local f = CreateFrame("Frame", "GearSwapperPlusMenu", UIParent)
   f:SetFrameStrata("FULLSCREEN_DIALOG")
   f:SetWidth(250)
   f:SetClampedToScreen(true)
@@ -213,7 +213,7 @@ local function buildMenu()
   f.catcher = cat
   f:SetScript("OnHide", function(self) self.catcher:Hide() end)
   f:Hide()
-  if UISpecialFrames then table.insert(UISpecialFrames, "ItemSwapperMenu") end
+  if UISpecialFrames then table.insert(UISpecialFrames, "GearSwapperPlusMenu") end
   return f
 end
 
@@ -1060,7 +1060,7 @@ end
 ----------------------------------------------------------------------
 function UI:Build()
   if self.frame then return self.frame end
-  local f = CreateFrame("Frame", "ItemSwapperFrame", UIParent)
+  local f = CreateFrame("Frame", "GearSwapperPlusFrame", UIParent)
   self.frame = f
   f:SetSize(W, H)
   -- the game panels' layer (character sheet, bags, spellbook), not above it:
@@ -1096,7 +1096,7 @@ function UI:Build()
   end)
   local title = label(tb, 13, C.accent)
   title:SetPoint("LEFT", 10, 0)
-  title:SetText("ItemSwapper")
+  title:SetText("GearSwapper+")
   local ver = label(tb, 10, C.muted)
   ver:SetPoint("LEFT", title, "RIGHT", 6, -1)
   ver:SetText("v" .. IS.version)
@@ -1117,7 +1117,7 @@ function UI:Build()
 
   f:SetScript("OnShow", function() UI:Refresh() end)
   f:SetScript("OnHide", function() UI.closeMenu() end)
-  if UISpecialFrames then table.insert(UISpecialFrames, "ItemSwapperFrame") end
+  if UISpecialFrames then table.insert(UISpecialFrames, "GearSwapperPlusFrame") end
   f:Hide()
 
   -- item data the client loads later (names, quality): redraw once, shortly after
@@ -1177,7 +1177,7 @@ end
 ----------------------------------------------------------------------
 -- Scale grip (as in PineappleExpressLoot): drag the bottom-right corner to
 -- make the whole window bigger or smaller; the layout scales with it, so
--- nothing reflows. Right-click: normal size. Saved in ItemSwapperDB.ui.scale.
+-- nothing reflows. Right-click: normal size. Saved in GearSwapperPlusDB.ui.scale.
 ----------------------------------------------------------------------
 UI.SCALE_MIN, UI.SCALE_MAX = 0.6, 1.6
 
