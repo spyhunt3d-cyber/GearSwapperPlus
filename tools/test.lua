@@ -877,6 +877,12 @@ test("enchants: read from the item tooltip", function()
   check("typed line", I.enchant("|Hitem:100:929|h[x]|h") == "+7 Stamina")
   check("no enchant", I.enchant("|Hitem:100:0|h[x]|h") == nil)
   check("temp", I.tempEnchant(16) == "Brilliant Wizard Oil", I.tempEnchant(16))
+  -- plain green line (no type, no prefix): found by comparing with the bare item
+  C_TooltipInfo.GetHyperlink = function(l)
+    if l:find("item:8:464") then return { lines = { { leftText = "Boots" }, { leftText = "Armor 60" }, { leftText = "Mithril Spurs" }, { leftText = "Durability 40 / 40" } } } end
+    return { lines = { { leftText = "Boots" }, { leftText = "Armor 60" }, { leftText = "Durability 40 / 40" } } }
+  end
+  check("spurs", I.enchant("|Hitem:8:464|h[b]|h") == "Mithril Spurs", I.enchant("|Hitem:8:464|h[b]|h"))
   _G.C_TooltipInfo = nil
 end)
 

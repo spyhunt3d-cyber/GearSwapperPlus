@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.4 (December 2026)
+
+- The slot menu names each item's enchant in green (Mithril Spurs, armor kits, weapon chains and other enchants), for items in your bags and bank too, plus a worn weapon's oil or stone. The same item with and without an enchant shows as two entries.
+- Enchants that the tooltip shows as a plain green line, with no Enchanted: prefix, are now recognised.
+
 ## 0.8.3 (December 2026)
 
 - The stats panel shows two columns: NOW (what you're wearing) and CHANGE (with the selected outfit). The OUTFIT column is gone, and the panel is narrower.

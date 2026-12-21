@@ -381,9 +381,27 @@ function I.enchant(link)
     local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
     if ok and type(data) == "table" then text = enchantFromLines(data.lines) end
   end
-  text = text or "Enchanted"
-  if text ~= "Enchanted" then enchantCache[key] = text end
-  return text
+  -- older-style tooltips show the enchant as a plain green line: compare the
+  -- enchanted item's tooltip with the bare item's and take the extra line
+  if not text and C_TooltipInfo and C_TooltipInfo.GetHyperlink then
+    local id = I.parse(link)
+    local ok1, withE = pcall(C_TooltipInfo.GetHyperlink, link)
+    local ok2, bare = pcall(C_TooltipInfo.GetHyperlink, "item:" .. id)
+    if ok1 and ok2 and type(withE) == "table" and type(bare) == "table" and withE.lines and bare.lines and #bare.lines > 0 then
+      local seen = {}
+      for _, l in ipairs(bare.lines) do if type(l.leftText) == "string" then seen[l.leftText] = true end end
+      for _, l in ipairs(withE.lines) do
+        local t = l.leftText
+        if type(t) == "string" and t ~= "" and not seen[t] and not (issecretvalue and issecretvalue(t))
+           and not t:find("^Durability") and not t:find("^Requires") and not t:find("^Sell") then
+          text = t:gsub("^Enchanted: ", "")
+          break
+        end
+      end
+    end
+  end
+  if text then enchantCache[key] = text end
+  return text or "Enchanted"
 end
 
 -- Temporary enchant on a worn item (weapons): "Brilliant Wizard Oil", or nil.

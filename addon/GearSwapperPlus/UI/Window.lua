@@ -1025,6 +1025,20 @@ local function setFromCursor(inv)
   return true
 end
 
+-- " |cff1eff00Mithril Spurs|r" for an item's enchant (and a worn weapon's
+-- temporary one), or "".
+local function enchantSuffix(e)
+  local bits = {}
+  local ench = I.enchant(e.link)
+  if ench then bits[#bits + 1] = ench end
+  if e.inv then
+    local temp = I.tempEnchant(e.inv)
+    if temp then bits[#bits + 1] = temp end
+  end
+  if #bits == 0 then return "" end
+  return " |cff1eff00" .. table.concat(bits, ", ") .. "|r"
+end
+
 local function slotMenu(btn)
   local inv = btn.inv
   local t = target()
@@ -1038,7 +1052,7 @@ local function slotMenu(btn)
   for _, e in ipairs(fittingItems(inv)) do
     carried[e.key] = true
     opts[#opts + 1] = { value = e.link, link = e.link,
-                        text = e.link .. IS.ItemTags.text(e.id, ctx),
+                        text = e.link .. enchantSuffix(e) .. IS.ItemTags.text(e.id, ctx),
                         checked = cur and cur.key == e.key }
   end
   if #opts == 1 then opts[#opts + 1] = { text = "Nothing in your bags fits.", disabled = true } end
@@ -1048,7 +1062,7 @@ local function slotMenu(btn)
     opts[#opts + 1] = { title = true, text = "In Your Bank (seen " .. (bankAge() or "before") .. ")" }
     for _, e in ipairs(bank) do
       opts[#opts + 1] = { value = e.link, link = e.link,
-                          text = e.link .. " |cff9aa0a6(in bank)|r" .. IS.ItemTags.text(e.id, ctx),
+                          text = e.link .. enchantSuffix(e) .. " |cff9aa0a6(in bank)|r" .. IS.ItemTags.text(e.id, ctx),
                           checked = cur and cur.key == e.key }
     end
   elseif not (IS.char and IS.char.bank) then
