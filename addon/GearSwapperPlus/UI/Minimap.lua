@@ -7,7 +7,7 @@ IS = IS or {}
 local MM = {}
 IS.Minimap = MM
 
-local ICON = "Interface\\Icons\\INV_Misc_Gear_01"
+local ICON = "Interface\\AddOns\\GearSwapperPlus\\Art\\minimap"   -- round badge, 64x64
 local button
 
 local function opts()
@@ -61,25 +61,21 @@ function MM.build()
   if button or not Minimap then return end
   local b = CreateFrame("Button", "LibDBIcon10_GearSwapperPlus", Minimap)
   button = b
-  b:SetSize(31, 31)
+  b:SetSize(32, 32)
   b:SetFrameStrata("MEDIUM")
   b:SetFrameLevel(8)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:RegisterForDrag("LeftButton")
-  b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-  local bg = b:CreateTexture(nil, "BACKGROUND")
-  bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-  bg:SetSize(20, 20)
-  bg:SetPoint("TOPLEFT", 7, -5)
+  -- the badge is round with its own gold rim, so no Blizzard border (as in PEL)
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetTexture(ICON)
-  b.icon:SetSize(17, 17)
-  b.icon:SetPoint("TOPLEFT", 7, -6)
-  b.icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
-  local ring = b:CreateTexture(nil, "OVERLAY")
-  ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-  ring:SetSize(53, 53)
-  ring:SetPoint("TOPLEFT")
+  b.icon:SetAllPoints()
+  b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+  local hl = b.GetHighlightTexture and b:GetHighlightTexture()
+  if hl then hl:ClearAllPoints() hl:SetPoint("TOPLEFT", 1, -1) hl:SetPoint("BOTTOMRIGHT", -1, 1) hl:SetBlendMode("ADD") end
+  -- pressed: nudge the badge down a pixel
+  b:SetScript("OnMouseDown", function(self) self.icon:SetPoint("TOPLEFT", 1, -1) self.icon:SetPoint("BOTTOMRIGHT", 1, -1) end)
+  b:SetScript("OnMouseUp", function(self) self.icon:ClearAllPoints() self.icon:SetAllPoints() end)
   b:SetScript("OnClick", function(_, mouse)
     if mouse == "RightButton" then IS:SetPaused(not IS.char.paused) else IS.UI:Toggle() end
   end)
