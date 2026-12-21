@@ -43,6 +43,10 @@ function C.context()
     ctx.targetName = UnitName and UnitName("target") or nil
   end
   if IS.Biomes then ctx.biomes, ctx.biomeSource = IS.Biomes.current(ctx) end
+  if IS.Specs then
+    ctx.spec = IS.Specs.active()
+    ctx.tree = IS.Specs.mainTree(ctx.spec)
+  end
   ctx.night = C.isNight()
   ctx.nearby = C.scanNearby()
   return ctx
@@ -105,7 +109,7 @@ function C.fingerprint(ctx)
     tostring(ctx.instanceType), tostring(ctx.instanceID), ctx.zone, ctx.subzone,
     tostring(ctx.mounted), tostring(ctx.taxi), tostring(ctx.resting), tostring(ctx.swimming),
     tostring(ctx.pvp), ctx.group, tostring(ctx.form), tostring(ctx.targetType), tostring(ctx.targetName),
-    IS.Biomes and IS.Biomes.fingerprint(ctx) or "", tostring(ctx.night), C.nearbyKey(ctx.nearby),
+    IS.Biomes and IS.Biomes.fingerprint(ctx) or "", tostring(ctx.night), C.nearbyKey(ctx.nearby), tostring(ctx.spec), tostring(ctx.tree),
   }, "|")
 end
 
@@ -221,6 +225,34 @@ add({
   options = function() return GROUPS end,
   text = function(v) return textOf(GROUPS, v) end,
   test = function(v, ctx) return ctx.group == v end,
+})
+
+-- Talent spec (dual spec group), shown with its main tree.
+local function specOptions()
+  local out = {}
+  for g = 1, IS.Specs.count() do
+    out[#out + 1] = { value = g, text = IS.Specs.label(g) .. " - " .. IS:Set(g).name }
+  end
+  return out
+end
+add({
+  id = "spec", label = "Talent spec", kind = "choice", default = 1,
+  options = specOptions,
+  text = function(v) return IS.Specs.label(v) end,
+  test = function(v, ctx) return ctx.spec == v end,
+})
+
+-- The talent tree with the most points (works with plain respecs too).
+add({
+  id = "talenttree", label = "Main tree", kind = "choice",
+  default = function() return IS.Specs.mainTree(IS.Specs.active()) or "" end,
+  options = function()
+    local out = {}
+    for _, t in ipairs(IS.Specs.trees(IS.Specs.active())) do out[#out + 1] = { value = t.name, text = t.name } end
+    return out
+  end,
+  text = function(v) return (v ~= "" and v) or "..." end,
+  test = function(v, ctx) return ctx.tree ~= nil and lower(ctx.tree) == lower(v) end,
 })
 
 -- Stance / form / aura index (0 = none), named from the class's own forms.

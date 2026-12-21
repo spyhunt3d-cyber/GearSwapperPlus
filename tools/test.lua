@@ -1,4 +1,4 @@
--- tools/test.lua: offline tests with a simulated character (inventory, bags,
+﻿-- tools/test.lua: offline tests with a simulated character (inventory, bags,
 -- cursor, combat, mount, zone). Run from tools/:  lua test.lua
 -- Expect the last line: "N passed, 0 failed".
 local ADDON_DIR = os.getenv("IS_ADDON") or "../addon/ItemSwapper/"
@@ -175,7 +175,7 @@ local IS
 local function load()
   IS = {}
   ItemSwapperCharDB, ItemSwapperDB = nil, nil
-  for _, file in ipairs({ "Core", "Slots", "Items", "Instances", "Biomes", "Conditions", "Rules", "Engine" }) do
+  for _, file in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "Biomes", "Conditions", "Rules", "Engine" }) do
     local chunk = assert(loadfile(ADDON_DIR .. file .. ".lua"))
     chunk("ItemSwapper", IS)
   end
@@ -209,10 +209,10 @@ end
 test("normal gear is captured at login", function()
   G.inv[13], G.inv[14], G.inv[8] = link(100), link(101), link(400)
   load()
-  check("base 13", IS.char.base[13].id == 100)
-  check("base 14", IS.char.base[14].id == 101)
-  check("base empty head", IS.char.base[1].empty == true)
-  check("baseInit", IS.char.baseInit)
+  check("base 13", IS:BaseSlots()[13].id == 100)
+  check("base 14", IS:BaseSlots()[14].id == 101)
+  check("base empty head", IS:BaseSlots()[1].empty == true)
+  check("set init", IS:Set().init)
 end)
 
 test("mounted: carrot in, back out", function()
@@ -229,7 +229,7 @@ test("mounted: carrot in, back out", function()
   check("carrot on", wears(14) == 11122, wears(14))
   check("101 in bags", inBags(101))
   check("13 untouched", wears(13) == 100)
-  check("base unchanged", IS.char.base[14].id == 101)
+  check("base unchanged", IS:BaseSlots()[14].id == 101)
   G.mounted = false
   IS.Engine.tick() settle()
   check("101 back", wears(14) == 101, wears(14))
@@ -244,7 +244,7 @@ test("a manual change outside rules becomes normal gear", function()
   PickupContainerItem(0, 1) EquipCursorItem(13)
   settle()
   check("wears 102", wears(13) == 102)
-  check("base follows", IS.char.base[13].id == 102)
+  check("base follows", IS:BaseSlots()[13].id == 102)
 end)
 
 test("ring moves between ring slots and back", function()
@@ -275,7 +275,7 @@ test("two-hander in, one-hander and shield back", function()
   IS.Engine.tick() settle()
   check("2H on", wears(16) == 302, wears(16))
   check("off hand empty", G.inv[17] == nil)
-  check("base off hand kept", IS.char.base[17] and IS.char.base[17].id == 301)
+  check("base off hand kept", IS:BaseSlots()[17] and IS:BaseSlots()[17].id == 301)
   G.instance = { "Elwynn Forest", "none", 0, "", 0, 0, false, 0 }
   IS.Engine.tick() settle()
   check("1H back", wears(16) == 300, wears(16))
@@ -318,7 +318,7 @@ test("hand-picked item in a rule slot is left alone", function()
   PickupContainerItem(b, s) EquipCursorItem(14)
   settle()
   check("102 stays", wears(14) == 102, wears(14))
-  check("base not changed", IS.char.base[14].id == 101)
+  check("base not changed", IS:BaseSlots()[14].id == 101)
   G.mounted = false
   IS.Engine.tick() settle()
   check("rule ended: normal back", wears(14) == 101, wears(14))
@@ -492,6 +492,66 @@ test("enemy type nearby from nameplates, held a few seconds", function()
   check("gone after hold", wears(13) == 100, wears(13))
   UnitExists = function() return false end
   UnitCreatureType, UnitIsDead, UnitCanAttack = nil, nil, nil
+end)
+
+test("each talent spec wears its own set; rules still apply on top", function()
+  G.spec = 1
+  GetActiveTalentGroup = function() return G.spec end
+  GetNumTalentGroups = function() return 2 end
+  G.inv[16], G.inv[17], G.inv[13] = link(300), link(301), link(100)   -- tank: 1H + shield
+  G.bags[0][1] = link(302)                                            -- dps: 2H
+  G.bags[0][2] = link(11122)
+  load()
+  check("spec 1 set captured", IS:Set(1).init and IS:Set(1).slots[17].id == 301)
+  check("default name", IS:Set(1).name == "Normal gear")
+  IS.Rules.renameSet(1, "Tank gear")
+  check("renamed", IS:Set(1).name == "Tank gear")
+  local m = IS.Rules.new("Mounted") IS.Rules.addCondition(m, "mounted") IS.Rules.setSlot(m, 13, link(11122))
+  -- first switch to spec 2: its set starts as what's worn
+  G.spec = 2
+  IS.Engine.tick() settle()
+  check("spec 2 set created from worn", IS:Set(2).init and IS:Set(2).slots[16].id == 300)
+  check("spec 2 default name", IS:Set(2).name == "Spec 2 gear")
+  -- player equips the 2H by hand on spec 2: spec 2's set follows, spec 1's doesn't
+  G.t = G.t + 10
+  PickupContainerItem(0, 1) EquipCursorItem(16)
+  settle()
+  check("spec 2 main hand", IS:Set(2).slots[16].id == 302, IS:Set(2).slots[16].id)
+  check("spec 2 off hand empty", IS:Set(2).slots[17].empty)
+  check("spec 1 untouched", IS:Set(1).slots[16].id == 300 and IS:Set(1).slots[17].id == 301)
+  -- back to tank spec: 1H + shield return
+  G.spec = 1
+  IS.Engine.tick() settle()
+  check("tank 1H back", wears(16) == 300, wears(16))
+  check("tank shield back", wears(17) == 301, wears(17))
+  -- dps again: 2H returns; a rule still goes on top
+  G.spec = 2
+  G.mounted = true
+  IS.Engine.tick() settle()
+  check("dps 2H", wears(16) == 302, wears(16))
+  check("mounted rule on top", wears(13) == 11122, wears(13))
+  local C = IS.Conditions
+  check("spec condition", C.test({ type = "spec", value = 2 }, C.context()) and not C.test({ type = "spec", value = 1 }, C.context()))
+  GetActiveTalentGroup, GetNumTalentGroups = nil, nil
+end)
+
+test("0.1.0 saved data moves into spec 1's set", function()
+  load()
+  ItemSwapperCharDB = { schema = 1, rules = {}, nextId = 1, base = { [13] = { key = "100:0", id = 100 } }, baseInit = true }
+  IS:InitDB()
+  check("moved", IS:Set(1).slots[13].id == 100 and IS:Set(1).init)
+  check("old keys gone", IS.char.base == nil and IS.char.baseInit == nil)
+end)
+
+test("main talent tree condition", function()
+  GetNumTalentTabs = function() return 3 end
+  GetTalentTabInfo = function(tab) return ({ "Balance", "Feral Combat", "Restoration" })[tab], "icon", ({ 5, 31, 15 })[tab], "file" end
+  load()
+  local C = IS.Conditions
+  check("main tree", C.context().tree == "Feral Combat")
+  check("tree condition", C.test({ type = "talenttree", value = "Feral Combat" }, C.context()))
+  check("label", IS.Specs.label(1) == "Spec 1 (Feral Combat 31)", IS.Specs.label(1))
+  GetNumTalentTabs, GetTalentTabInfo = nil, nil
 end)
 
 print_(string.format("%d passed, %d failed", passed, failed))

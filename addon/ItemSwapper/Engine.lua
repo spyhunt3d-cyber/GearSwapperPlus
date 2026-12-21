@@ -1,7 +1,8 @@
 -- Engine.lua: decide what each slot should hold, and swap it.
 --
 -- Each slot goes to the first active rule (top of the list) that sets it.
--- A slot no active rule sets goes back to the normal gear (IS.char.base).
+-- A slot no active rule sets goes back to the normal gear: the set of the
+-- active talent spec (IS:BaseSlots(), see Specs.lua).
 -- The normal gear follows the player: equip something by hand in a slot no
 -- rule controls and that becomes the normal item for that slot. Equip something
 -- by hand in a slot a rule controls and the addon leaves that slot alone until
@@ -70,6 +71,7 @@ end
 
 function E.plan(claims)
   local want = {}
+  local base = IS:BaseSlots()
   for _, inv in ipairs(S.ORDER) do
     local c = claims[inv]
     if E.override[inv] and not (c and c.rule.id == E.override[inv]) then
@@ -78,7 +80,7 @@ function E.plan(claims)
     if c then
       if not E.override[inv] then want[inv] = { item = c.item, rule = c.rule } end
     else
-      local b = IS.char.base[inv]
+      local b = base[inv]
       if b then want[inv] = { item = b } end
     end
   end
@@ -173,7 +175,7 @@ function E.apply(want)
           w.skip = true   -- a rule is using it in another slot; leave this one
         else
           E.missing[inv] = w.item
-          local who = w.rule and w.rule.name or "normal gear"
+          local who = w.rule and w.rule.name or IS:Set().name
           warnOnce("missing:" .. tostring(w.item.key),
             "can't find " .. I.name(w.item) .. " (" .. who .. ", " .. S.name(inv) .. "). Is it in the bank?")
         end
@@ -219,7 +221,7 @@ function E.apply(want)
         if not t or t.key ~= key then t = { key = key, n = 0 } E.tries[inv] = t end
         t.n = t.n + 1
         if t.n == 1 and not w.item.empty then
-          local who = w.rule and w.rule.name or "Normal gear"
+          local who = w.rule and w.rule.name or IS:Set().name
           said[who] = said[who] or {}
           table.insert(said[who], I.name(w.item))
         end
@@ -250,6 +252,8 @@ function E.update()
     E.fp = fp
     E.tries = {}
   end
+  if E.spec and ctx.spec ~= E.spec then E.onSpec(ctx.spec) end
+  E.spec = ctx.spec
   local claims, active = E.resolve(ctx)
   E.ctx, E.claims, E.active = ctx, claims, active
   local want = E.plan(claims)
@@ -292,25 +296,43 @@ function E.onEquipChanged(inv)
   if c then
     if not I.sameRef(I.ref(link), c.item) then E.override[inv] = c.rule.id end
   else
-    IS.char.base[inv] = I.ref(link)
+    IS:BaseSlots()[inv] = I.ref(link)
     IS:Fire("BASE")
   end
   E.schedule(0.3)
 end
 
--- Save what's worn as normal gear, except slots an active rule sets right now.
-function E.captureBase()
+-- Save what's worn as a spec's normal set (default: the active spec), except
+-- slots an active rule sets right now (only skipped for the active spec).
+function E.captureBase(group)
+  local active = IS.Specs.active()
+  group = group or active
+  local set = IS:Set(group)
   local skipped = 0
   for _, s in ipairs(S.LIST) do
-    if E.claims[s.id] then
+    if group == active and E.claims[s.id] then
       skipped = skipped + 1
     else
-      IS.char.base[s.id] = I.ref(I.invLink(s.id))
+      set.slots[s.id] = I.ref(I.invLink(s.id))
     end
   end
-  IS.char.baseInit = true
+  set.init = true
   IS:Fire("BASE")
   return skipped
+end
+
+-- Talent spec changed: hand-picked slots reset, and a spec seen for the first
+-- time starts its set from what's worn now.
+function E.onSpec(spec)
+  E.override = {}
+  local set = IS:Set(spec)
+  if not set.init then
+    E.captureBase(spec)
+    IS:Print(string.format("%s: first time on this spec. \"%s\" starts as what you're wearing; "
+      .. "change gear and it remembers.", IS.Specs.label(spec), set.name))
+  elseif not IS.char.quiet then
+    IS:Print(IS.Specs.label(spec) .. ": wearing " .. set.name .. ".")
+  end
 end
 
 function E.printStatus()
@@ -341,7 +363,7 @@ function E.start()
   E.started = true
   E.readyAt = now() + 3
   local function first()
-    if not IS.char.baseInit then E.captureBase() end
+    if not IS:Set().init then E.captureBase() end
     E.update()
   end
   if C_Timer and C_Timer.After then C_Timer.After(2, first) else first() end
@@ -357,7 +379,7 @@ for _, ev in ipairs({
   "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_TARGET_CHANGED",
   "UPDATE_SHAPESHIFT_FORM", "PLAYER_UPDATE_RESTING", "PLAYER_ALIVE", "PLAYER_UNGHOST",
   "UNIT_AURA", "PLAYER_MOUNT_DISPLAY_CHANGED", "UNIT_SPELLCAST_STOP",
-  "NAME_PLATE_UNIT_ADDED",
+  "NAME_PLATE_UNIT_ADDED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED",
 }) do
   pcall(f.RegisterEvent, f, ev)   -- some events don't exist on every client
 end

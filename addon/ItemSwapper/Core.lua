@@ -38,8 +38,8 @@ local function newChar()
     schema = 1,
     rules = {},      -- ordered: first rule wins a slot
     nextId = 1,
-    base = {},       -- [invSlot] = item ref: what to wear when no rule claims the slot
-    baseInit = false,
+    sets = {},       -- [talent group] = { name, slots = { [invSlot] = item ref }, init }:
+                     -- what to wear when no rule claims a slot, one set per spec
     paused = false,
     quiet = false,   -- true: no chat message per swap
   }
@@ -50,6 +50,11 @@ function IS:InitDB()
   local c = ItemSwapperCharDB
   for k, v in pairs(newChar()) do
     if c[k] == nil then c[k] = v end
+  end
+  -- 0.1.0 kept one normal gear set in c.base: it becomes spec 1's set
+  if c.base then
+    if not c.sets[1] then c.sets[1] = { name = "Normal gear", slots = c.base, init = c.baseInit and true or false } end
+    c.base, c.baseInit = nil, nil
   end
   ItemSwapperDB = ItemSwapperDB or {}
   ItemSwapperDB.ui = ItemSwapperDB.ui or {}
@@ -71,7 +76,7 @@ IS.SLASH_HELP = {
   "/isw - open or close the window",
   "/isw pause | resume - stop or restart swapping",
   "/isw status - where you are, which rules apply, what's missing",
-  "/isw normal - save what you're wearing as your normal gear",
+  "/isw normal - save what you're wearing as this spec's normal set",
   "/isw where - print the current instance name and id",
   "/isw quiet - turn the per-swap chat message on or off",
   "/isw biome - which biomes you're in, and where that came from",
@@ -127,7 +132,7 @@ function IS:Slash(msg)
     self.Engine.printStatus()
   elseif cmd == "normal" or cmd == "base" then
     self.Engine.captureBase()
-    self:Print("normal gear saved from what you're wearing.")
+    self:Print(self:Set().name .. " saved from what you're wearing.")
   elseif cmd == "where" then
     local ctx = self.Conditions.context()
     self:Print(string.format("%s (type %s, instance id %s), zone %s / %s",

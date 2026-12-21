@@ -10,6 +10,7 @@ Core.lua
 Slots.lua
 Items.lua
 Instances.lua
+Specs.lua
 Biomes.lua
 Conditions.lua
 Rules.lua

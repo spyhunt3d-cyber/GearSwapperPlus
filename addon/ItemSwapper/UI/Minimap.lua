@@ -1,4 +1,4 @@
--- UI/Minimap.lua: minimap button. Left-click: window. Right-click: pause / resume.
+﻿-- UI/Minimap.lua: minimap button. Left-click: window. Right-click: pause / resume.
 -- Drag: move around the minimap. /isw minimap hides or shows it.
 -- Named like a LibDBIcon button so minimap button bags (EllesmereUI) collect it.
 local _, IS = ...
@@ -47,7 +47,7 @@ local function tooltip(self)
   else
     local names = {}
     for _, r in ipairs(E.active or {}) do names[#names + 1] = r.name end
-    GameTooltip:AddLine(#names > 0 and ("Applies now: " .. table.concat(names, ", ")) or "Wearing normal gear", 1, 1, 1)
+    GameTooltip:AddLine(#names > 0 and ("Applies now: " .. table.concat(names, ", ")) or ("Wearing " .. IS:Set().name), 1, 1, 1)
   end
   if (E.held or 0) > 0 then GameTooltip:AddLine(E.held .. " swap(s) after combat", 1, 0.82, 0.2) end
   GameTooltip:AddLine(" ")

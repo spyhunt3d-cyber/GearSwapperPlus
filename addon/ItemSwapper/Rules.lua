@@ -1,4 +1,4 @@
--- Rules.lua: create, edit and order rules. A rule:
+﻿-- Rules.lua: create, edit and order rules. A rule:
 --   { id, name, enabled, match = "all"|"any", conditions = { ... },
 --     slots = { [invSlot] = item ref } }
 -- Rules are ordered: when two active rules both set a slot, the higher one wins.
@@ -61,11 +61,24 @@ function R.setMatch(rule, m)
 end
 
 ----------------------------------------------------------------------
--- Slots. `target` is a rule's slots table or the normal gear (IS.char.base).
+-- Slots. `target` is a rule, or "base:<spec>" for a spec's normal set
+-- ("base" alone = the active spec's).
 ----------------------------------------------------------------------
+function R.setGroup(target)
+  if type(target) ~= "string" then return nil end
+  return tonumber(target:match("^base:(%d+)$")) or IS.Specs.active()
+end
+
 function R.slotsOf(rule)
-  if rule == "base" then return IS.char.base end
+  if type(rule) == "string" then return IS:Set(R.setGroup(rule)).slots end
   return rule.slots
+end
+
+function R.renameSet(group, name)
+  name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if name == "" then return end
+  IS:Set(group).name = name
+  IS:Fire("BASE")
 end
 
 -- Put an item (link or id) in a slot. Refuses items that don't fit the slot.
@@ -82,7 +95,7 @@ function R.setSlot(rule, inv, item)
     end
     slots[inv] = IS.Items.ref(item)
   end
-  if rule == "base" then IS:Fire("BASE") else changed() end
+  if type(rule) == "string" then IS:Fire("BASE") else changed() end
   return true
 end
 
@@ -92,13 +105,13 @@ function R.captureWorn(rule)
   for _, s in ipairs(IS.Slots.LIST) do
     slots[s.id] = IS.Items.ref(IS.Items.invLink(s.id))
   end
-  if rule == "base" then IS:Fire("BASE") else changed() end
+  if type(rule) == "string" then IS:Fire("BASE") else changed() end
 end
 
 function R.clearSlots(rule)
   local slots = R.slotsOf(rule)
   for k in pairs(slots) do slots[k] = nil end
-  if rule == "base" then IS:Fire("BASE") else changed() end
+  if type(rule) == "string" then IS:Fire("BASE") else changed() end
 end
 
 ----------------------------------------------------------------------

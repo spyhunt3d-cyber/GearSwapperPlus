@@ -1,5 +1,5 @@
--- UI/Window.lua: the editor window (/isw).
---   Left: "Normal gear" and the rules, in priority order (top wins a slot).
+﻿-- UI/Window.lua: the editor window (/isw).
+--   Left: the normal set of each talent spec, then the rules, in priority order (top wins a slot).
 --   Right: the selected rule's conditions (WHEN) and slots (WEAR).
 --   Slot buttons: click = pick from items that fit, drop an item on it,
 --   shift-click = what you wear there now, right-click = stop managing the slot.
@@ -228,17 +228,24 @@ end
 ----------------------------------------------------------------------
 -- Selection
 ----------------------------------------------------------------------
-UI.sel = "base"
+-- UI.sel is a rule id, or "base:<spec>" for a spec's normal set.
+UI.sel = nil
+
+local function isSet(x) return type(x) == "string" end
+
+local function activeSetKey() return "base:" .. IS.Specs.active() end
 
 local function selRule()
-  if UI.sel == "base" then return nil end
+  if UI.sel == nil or isSet(UI.sel) then return nil end
   return (Rl.get(UI.sel))
 end
 
 local function target()
-  if UI.sel == "base" then return "base" end
+  if isSet(UI.sel) then return UI.sel end
   return selRule()
 end
+
+local function setOf(key) return IS:Set(Rl.setGroup(key)) end
 
 local function isActive(rule)
   for _, r in ipairs(IS.Engine.active or {}) do
@@ -251,7 +258,8 @@ end
 -- Left: rule list
 ----------------------------------------------------------------------
 local function listEntries()
-  local out = { "base" }
+  local out = {}
+  for g = 1, IS.Specs.count() do out[#out + 1] = "base:" .. g end
   for _, r in ipairs(IS.char.rules) do out[#out + 1] = r end
   return out
 end
@@ -274,12 +282,13 @@ local function drawList()
       row:Show()
       row.entry = e
       local selected
-      if e == "base" then
-        row.name:SetText("Normal gear")
-        textColor(row.name, C.gold)
-        row.count:SetText(countSlots(IS.char.base))
-        setColor(row.dot, C.gold)
-        selected = UI.sel == "base"
+      if isSet(e) then
+        local set, worn = setOf(e), e == activeSetKey()
+        row.name:SetText(set.name)
+        textColor(row.name, worn and C.gold or C.muted)
+        row.count:SetText(countSlots(set.slots))
+        setColor(row.dot, worn and C.gold or C.line)
+        selected = UI.sel == e
       else
         row.name:SetText(e.name)
         textColor(row.name, e.enabled == false and C.muted or C.text)
@@ -307,7 +316,7 @@ function UI.startRename(row)
   rb.rule = row.entry
   rb:ClearAllPoints()
   rb:SetPoint("LEFT", row, "LEFT", 16, 0)
-  rb:SetText(row.entry.name)
+  rb:SetText(isSet(row.entry) and setOf(row.entry).name or row.entry.name)
   rb:Show()
   rb:SetFocus()
   rb:HighlightText()
@@ -335,9 +344,19 @@ local function buildList(f)
     row.count:SetPoint("RIGHT", -8, 0)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", function(self, mouse)
-      UI.sel = (self.entry == "base") and "base" or self.entry.id
+      UI.sel = isSet(self.entry) and self.entry or self.entry.id
       UI:Refresh()
-      if mouse == "RightButton" and self.entry ~= "base" then
+      if mouse == "RightButton" and isSet(self.entry) then
+        local key = self.entry
+        UI.openMenu(self, {
+          { title = true, text = setOf(key).name },
+          { value = "rename", text = "Rename" },
+          { value = "capture", text = "Save what I'm wearing into it" },
+        }, function(v)
+          if v == "rename" then UI.startRename(self)
+          elseif v == "capture" then IS.Engine.captureBase(Rl.setGroup(key)) end
+        end)
+      elseif mouse == "RightButton" then
         local r = self.entry
         UI.openMenu(self, {
           { title = true, text = r.name },
@@ -349,12 +368,19 @@ local function buildList(f)
         end)
       end
     end)
-    row:SetScript("OnDoubleClick", function(self)
-      if self.entry ~= "base" then UI.startRename(self) end
-    end)
+    row:SetScript("OnDoubleClick", function(self) UI.startRename(self) end)
     row:SetScript("OnEnter", function(self)
-      if self.entry == "base" then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      if isSet(self.entry) then
+        local g = Rl.setGroup(self.entry)
+        GameTooltip:AddLine(setOf(self.entry).name)
+        GameTooltip:AddLine(IS.Specs.label(g) .. (g == IS.Specs.active() and ": your active spec, worn now"
+          or ": worn when you switch to this spec"), 1, 1, 1)
+        GameTooltip:AddLine("What you wear when no rule sets a slot.", 0.6, 0.62, 0.66)
+        GameTooltip:AddLine("Double-click to rename. Right-click for more.", 0.31, 0.76, 0.97)
+        GameTooltip:Show()
+        return
+      end
       GameTooltip:AddLine(self.entry.name)
       local active = isActive(self.entry)
       GameTooltip:AddLine(self.entry.enabled == false and "Disabled" or (active and "Applies now" or "Doesn't apply here"),
@@ -369,7 +395,8 @@ local function buildList(f)
   -- inline rename box, laid over the row being renamed
   local rb = editBox(panel, LEFT_W - 24, LIST_ROW - 1, function(text)
     local r = f.renameBox.rule
-    if r then Rl.rename(r, text) end
+    if isSet(r) then Rl.renameSet(Rl.setGroup(r), text)
+    elseif r then Rl.rename(r, text) end
   end)
   rb:SetFrameLevel(panel:GetFrameLevel() + 10)
   rb:HookScript("OnEditFocusLost", function(self) self.rule = nil self:Hide() end)
@@ -403,7 +430,7 @@ local function buildList(f)
     self.armed = false
     self.text:SetText("Delete")
     Rl.delete(rule.id)
-    UI.sel = "base"
+    UI.sel = activeSetKey()
     UI:Refresh()
   end)
   f.delBtn.color = C.text
@@ -436,8 +463,12 @@ local TOP = -TITLE_H - 10
 
 local function buildHeader(f)
   f.nameBox = editBox(f, 200, 24, function(text)
-    local r = selRule()
-    if r then Rl.rename(r, text) end
+    if isSet(UI.sel) then
+      Rl.renameSet(Rl.setGroup(UI.sel), text)
+    else
+      local r = selRule()
+      if r then Rl.rename(r, text) end
+    end
     UI:Refresh()
   end)
   f.nameBox:SetPoint("TOPLEFT", CX, TOP)
@@ -458,9 +489,9 @@ local function buildHeader(f)
   end)
   f.matchBtn:SetPoint("LEFT", f.enabledBtn, "RIGHT", 8, 0)
 
-  f.baseTitle = label(f, 16, C.gold)
-  f.baseTitle:SetPoint("TOPLEFT", CX, TOP - 3)
-  f.baseTitle:SetText("Normal gear")
+  -- for a spec's set: which spec it belongs to, beside the name box
+  f.baseTitle = label(f, 11, C.gold)
+  f.baseTitle:SetPoint("LEFT", f.nameBox, "RIGHT", 10, 0)
 end
 
 ----------------------------------------------------------------------
@@ -479,6 +510,8 @@ local MENU_NAMES = {
   pvp = "PvP flagged",
   group = "Group type",
   form = "Form / stance",
+  spec = "Talent spec (dual spec)",
+  talenttree = "Main talent tree",
   targettype = "Target creature type",
   nearbytype = "Enemy type nearby (nameplates)",
   targetname = "Target name",
@@ -606,16 +639,19 @@ local function buildConditions(f)
   f.baseHelp:SetPoint("TOPLEFT", CX, TOP - 56)
   f.baseHelp:SetWidth(CW)
   if f.baseHelp.SetWordWrap then f.baseHelp:SetWordWrap(true) end
-  f.baseHelp:SetText("What you wear when no rule sets a slot. When a rule stops applying, "
-    .. "its slots go back to this.\n\nIt follows you: equip something yourself in a slot no rule "
-    .. "controls and that becomes the normal item for that slot.\n\n"
+  f.baseHelp:SetText("What you wear when no rule sets a slot. Each talent spec has its own set: "
+    .. "switching spec puts that spec's set on. Rules still go on top.\n\n"
+    .. "It follows you: equip something yourself in a slot no rule controls and that becomes "
+    .. "the item for that slot in your active spec's set.\n\n"
     .. "Right-click a slot to stop managing it.")
   f.captureBtn = button(f, 180, 24, "Save what I'm wearing", function()
-    local skipped = IS.Engine.captureBase()
+    local g = Rl.setGroup(UI.sel)
+    local skipped = IS.Engine.captureBase(g)
+    local name = IS:Set(g).name
     if skipped > 0 then
-      IS:Print("normal gear saved. " .. skipped .. " slot(s) skipped because an active rule sets them.")
+      IS:Print(name .. " saved. " .. skipped .. " slot(s) skipped because an active rule sets them.")
     else
-      IS:Print("normal gear saved.")
+      IS:Print(name .. " saved.")
     end
   end)
   f.captureBtn:SetPoint("TOPLEFT", f.baseHelp, "BOTTOMLEFT", 0, -14)
@@ -754,7 +790,7 @@ local function slotMenu(btn)
   end
   if #opts == 1 then opts[#opts + 1] = { text = "Nothing in your bags fits", disabled = true } end
   opts[#opts + 1] = { value = "empty", text = "Take it off (leave the slot empty)", checked = cur and cur.empty }
-  opts[#opts + 1] = { value = "none", text = (t == "base") and "Don't manage this slot" or "Not part of this rule",
+  opts[#opts + 1] = { value = "none", text = isSet(t) and "Don't manage this slot" or "Not part of this rule",
                       checked = cur == nil }
   UI.openMenu(btn, opts, function(v)
     if v == "none" then v = nil end
@@ -771,7 +807,7 @@ local function slotTooltip(btn)
     GameTooltip:SetHyperlink(ref.link or ("item:" .. ref.id))
   else
     GameTooltip:AddLine(S.name(btn.inv))
-    GameTooltip:AddLine(ref and "Left empty" or (t == "base" and "Not managed" or "Not part of this rule"), 1, 1, 1)
+    GameTooltip:AddLine(ref and "Left empty" or (isSet(t) and "Not managed" or "Not part of this rule"), 1, 1, 1)
   end
   if btn.missing then GameTooltip:AddLine("Not in your bags or equipped", 0.95, 0.4, 0.4) end
   GameTooltip:AddLine(" ")
@@ -929,7 +965,7 @@ local function drawStatus()
   if #names > 0 then
     f.status:SetText("|cff66d973Applies now:|r " .. table.concat(names, ", "))
   else
-    f.status:SetText("|cff9999a6No rule applies here. Wearing normal gear.|r")
+    f.status:SetText("|cff9999a6No rule applies here. Wearing " .. IS:Set().name .. ".|r")
   end
   local missing = 0
   for _ in pairs(IS.Engine.missing or {}) do missing = missing + 1 end
@@ -1006,17 +1042,22 @@ end
 function UI:Refresh()
   local f = self.frame
   if not f or not f:IsShown() then return end
-  if UI.sel ~= "base" and not selRule() then UI.sel = "base" end
+  if not isSet(UI.sel) and not selRule() then UI.sel = activeSetKey() end
+  if isSet(UI.sel) and Rl.setGroup(UI.sel) > IS.Specs.count() then UI.sel = activeSetKey() end
   local rule = selRule()
   local isBase = rule == nil
 
   f.baseTitle:SetShown(isBase)
   f.baseHelp:SetShown(isBase)
   f.captureBtn:SetShown(isBase)
-  f.nameBox:SetShown(not isBase)
   f.enabledBtn:SetShown(not isBase)
   f.matchBtn:SetShown(not isBase)
   f.whenLabel:SetShown(not isBase)
+  if isBase then
+    local g = Rl.setGroup(UI.sel)
+    if not f.nameBox:HasFocus() then f.nameBox:SetText(setOf(UI.sel).name) end
+    f.baseTitle:SetText(IS.Specs.label(g) .. (g == IS.Specs.active() and ", worn now" or ""))
+  end
   if rule then
     if not f.nameBox:HasFocus() then f.nameBox:SetText(rule.name) end
     local on = rule.enabled ~= false

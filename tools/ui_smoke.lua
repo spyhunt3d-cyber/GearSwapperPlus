@@ -1,4 +1,4 @@
--- tools/ui_smoke.lua: builds the window against do-nothing frames and refreshes it
+﻿-- tools/ui_smoke.lua: builds the window against do-nothing frames and refreshes it
 -- in every mode, to catch nil errors. It draws nothing. Run from tools/: lua ui_smoke.lua
 local ADDON_DIR = os.getenv("IS_ADDON") or "../addon/ItemSwapper/"
 unpack = unpack or table.unpack
@@ -34,7 +34,7 @@ GetSubZoneText = function() return "" end
 C_Timer = { After = function() end, NewTicker = function() end }
 
 local IS = {}
-for _, f in ipairs({ "Core", "Slots", "Items", "Instances", "Biomes", "Conditions", "Rules", "Engine", "UI/Window", "UI/Minimap", "UI/Options" }) do
+for _, f in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "Biomes", "Conditions", "Rules", "Engine", "UI/Window", "UI/Minimap", "UI/Options" }) do
   assert(loadfile(ADDON_DIR .. f .. ".lua"))("ItemSwapper", IS)
 end
 IS:InitDB()
@@ -58,6 +58,12 @@ assert(rb.rule == r, "rename box bound to the rule")
 rb._scripts.OnEditFocusLost(rb)
 assert(r.name == "x", "renamed: " .. tostring(r.name))
 print("rename ok")
+IS.UI.sel = "base:1"
+IS.UI:Refresh()
+IS.UI.startRename({ entry = "base:1" })
+rb._scripts.OnEditFocusLost(rb)
+assert(IS:Set(1).name == "x", "set renamed: " .. tostring(IS:Set(1).name))
+print("set rename ok")
 IS.UI.sel = "base"
 IS.UI:Refresh()
 IS:Slash("biome")
