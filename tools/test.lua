@@ -1,0 +1,467 @@
+-- tools/test.lua: offline tests with a simulated character (inventory, bags,
+-- cursor, combat, mount, zone). Run from tools/:  lua test.lua
+-- Expect the last line: "N passed, 0 failed".
+local ADDON_DIR = os.getenv("IS_ADDON") or "../addon/ItemSwapper/"
+unpack = unpack or table.unpack
+
+----------------------------------------------------------------------
+-- Simulated game
+----------------------------------------------------------------------
+local G = {}
+local function reset()
+  G.t = 1000
+  G.inv = {}
+  G.bags = { [0] = {}, [1] = {} }
+  G.bagSize = { [0] = 16, [1] = 8 }
+  G.cursor = nil
+  G.combat, G.mounted, G.resting, G.dead = false, false, false, false
+  G.instance = { "Elwynn Forest", "none", 0, "", 0, 0, false, 0 }
+  G.zone, G.subzone = "Elwynn Forest", ""
+  G.timers = {}
+  G.frames = {}
+  G.printed = {}
+end
+reset()
+
+-- item id -> equip location
+local LOC = {
+  [100] = "INVTYPE_TRINKET", [101] = "INVTYPE_TRINKET", [102] = "INVTYPE_TRINKET", [11122] = "INVTYPE_TRINKET",
+  [200] = "INVTYPE_FINGER", [201] = "INVTYPE_FINGER",
+  [300] = "INVTYPE_WEAPONMAINHAND", [301] = "INVTYPE_SHIELD", [302] = "INVTYPE_2HWEAPON",
+  [400] = "INVTYPE_FEET", [500] = "INVTYPE_HEAD", [600] = "INVTYPE_TABARD",
+}
+local function link(id, ench) return "|cff1eff00|Hitem:" .. id .. ":" .. (ench or 0) .. ":0:0|h[Item " .. id .. "]|h|r" end
+local function idOf(l) return l and tonumber(l:match("item:(%d+)")) end
+
+GetTime = function() return G.t end
+time = os.time
+print_ = print
+print = function(s) G.printed[#G.printed + 1] = s end
+UnitName = function() return "Tester" end
+GetInventorySlotInfo = function(tok) return 0, "Interface\\Empty\\" .. tok end
+GetInventoryItemLink = function(_, s) return G.inv[s] end
+IsInventoryItemLocked = function() return false end
+GetContainerNumSlots = function(b) return G.bagSize[b] or 0 end
+GetContainerItemLink = function(b, s) return G.bags[b] and G.bags[b][s] end
+GetContainerItemInfo = function() return nil, nil, false end
+GetContainerNumFreeSlots = function(b)
+  local n = 0
+  for s = 1, G.bagSize[b] or 0 do if not G.bags[b][s] then n = n + 1 end end
+  return n, 0
+end
+NUM_BAG_SLOTS = 1
+GetItemInfoInstant = function(item)
+  local id = type(item) == "number" and item or idOf(item)
+  if not id then return nil end
+  return id, "Armor", "Misc", LOC[id] or "", 134400
+end
+GetItemInfo = function(item)
+  local id = type(item) == "number" and item or idOf(item)
+  return id and ("Item " .. id) or nil, nil, 2
+end
+CursorHasItem = function() return G.cursor ~= nil end
+ClearCursor = function() G.cursor = nil end
+InCombatLockdown = function() return G.combat end
+UnitAffectingCombat = function() return G.combat end
+UnitIsDeadOrGhost = function() return G.dead end
+UnitCastingInfo = function() return nil end
+UnitChannelInfo = function() return nil end
+IsMounted = function() return G.mounted end
+IsResting = function() return G.resting end
+IsSwimming = function() return false end
+UnitOnTaxi = function() return false end
+UnitIsPVP = function() return false end
+IsInRaid = function() return false end
+IsInGroup = function() return false end
+GetShapeshiftForm = function() return 0 end
+UnitExists = function() return false end
+GetInstanceInfo = function() return unpack(G.instance) end
+GetRealZoneText = function() return G.zone end
+GetSubZoneText = function() return G.subzone end
+C_Timer = {
+  After = function(d, fn) G.timers[#G.timers + 1] = { at = G.t + d, fn = fn } end,
+  NewTicker = function() return {} end,
+}
+
+local function fire(event, ...)
+  for _, f in ipairs(G.frames) do
+    if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+  end
+end
+
+CreateFrame = function()
+  local f = { events = {}, scripts = {} }
+  function f:RegisterEvent(e) self.events[e] = true end
+  function f:SetScript(k, fn) self.scripts[k] = fn end
+  G.frames[#G.frames + 1] = f
+  return f
+end
+
+-- Place the cursor item at a location, sending the displaced item back to the cursor's source.
+local function getAt(loc) if loc.inv then return G.inv[loc.inv] end return G.bags[loc.bag][loc.slot] end
+local function setAt(loc, v)
+  if loc.inv then
+    G.inv[loc.inv] = v
+    fire("PLAYER_EQUIPMENT_CHANGED", loc.inv, v ~= nil)
+  else
+    G.bags[loc.bag][loc.slot] = v
+  end
+end
+local function freeBag()
+  for b = 0, 1 do for s = 1, G.bagSize[b] do if not G.bags[b][s] then return { bag = b, slot = s } end end end
+end
+local function fits(l, inv)
+  local loc = LOC[idOf(l)]
+  local m = { INVTYPE_TRINKET = { 13, 14 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_WEAPONMAINHAND = { 16 },
+              INVTYPE_SHIELD = { 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_FEET = { 8 }, INVTYPE_HEAD = { 1 },
+              INVTYPE_TABARD = { 19 } }
+  for _, v in ipairs(m[loc] or {}) do if v == inv then return true end end
+  return false
+end
+
+local function place(dest)
+  local cur = G.cursor
+  if dest.inv then
+    assert(fits(cur.link, dest.inv), "doesn't fit: " .. cur.link .. " -> " .. dest.inv)
+    assert(not (G.combat and dest.inv ~= 16 and dest.inv ~= 17 and dest.inv ~= 18), "armor swap in combat")
+  end
+  local old = getAt(dest)
+  if old and cur.src.inv and not fits(old, cur.src.inv) then error("swap doesn't fit") end
+  G.cursor = nil
+  setAt(cur.src, nil)
+  setAt(dest, cur.link)
+  if old then setAt(cur.src, old) end
+  -- two-handers push the off hand out, an off hand pushes a two-hander out
+  if dest.inv == 16 and LOC[idOf(cur.link)] == "INVTYPE_2HWEAPON" and G.inv[17] then
+    local b = freeBag() local l = G.inv[17] setAt({ inv = 17 }, nil) setAt(b, l)
+  elseif dest.inv == 17 and G.inv[16] and LOC[idOf(G.inv[16])] == "INVTYPE_2HWEAPON" then
+    local b = freeBag() local l = G.inv[16] setAt({ inv = 16 }, nil) setAt(b, l)
+  end
+end
+
+PickupInventoryItem = function(s)
+  if G.cursor then place({ inv = s }) else
+    if G.inv[s] then G.cursor = { link = G.inv[s], src = { inv = s } } end
+  end
+end
+PickupContainerItem = function(b, s)
+  if G.cursor then place({ bag = b, slot = s }) else
+    if G.bags[b][s] then G.cursor = { link = G.bags[b][s], src = { bag = b, slot = s } } end
+  end
+end
+EquipCursorItem = function(s) if G.cursor then place({ inv = s }) end end
+
+-- Run timers until nothing is pending (time moves forward).
+local function settle(seconds)
+  local stop = G.t + (seconds or 10)
+  local guard = 0
+  while true do
+    table.sort(G.timers, function(a, b) return a.at < b.at end)
+    local t = G.timers[1]
+    if not t or t.at > stop then break end
+    table.remove(G.timers, 1)
+    G.t = math.max(G.t, t.at)
+    t.fn()
+    guard = guard + 1
+    assert(guard < 500, "timer loop")
+  end
+  G.t = stop
+end
+
+----------------------------------------------------------------------
+-- Load the addon
+----------------------------------------------------------------------
+local IS
+local function load()
+  IS = {}
+  ItemSwapperCharDB, ItemSwapperDB = nil, nil
+  for _, file in ipairs({ "Core", "Slots", "Items", "Instances", "Biomes", "Conditions", "Rules", "Engine" }) do
+    local chunk = assert(loadfile(ADDON_DIR .. file .. ".lua"))
+    chunk("ItemSwapper", IS)
+  end
+  fire("ADDON_LOADED", "ItemSwapper")
+  fire("PLAYER_LOGIN")
+  settle(5)
+  return IS
+end
+
+----------------------------------------------------------------------
+-- Tests
+----------------------------------------------------------------------
+local passed, failed = 0, 0
+local function check(name, cond, extra)
+  if cond then passed = passed + 1 else
+    failed = failed + 1
+    print_("FAIL: " .. name .. (extra and (" (" .. tostring(extra) .. ")") or ""))
+  end
+end
+local function test(name, fn)
+  reset()
+  local ok, err = pcall(fn)
+  if not ok then failed = failed + 1 print_("FAIL: " .. name .. ": " .. tostring(err)) end
+end
+local function wears(inv) return idOf(G.inv[inv]) end
+local function inBags(id)
+  for b = 0, 1 do for s = 1, G.bagSize[b] do if idOf(G.bags[b][s]) == id then return true end end end
+  return false
+end
+
+test("normal gear is captured at login", function()
+  G.inv[13], G.inv[14], G.inv[8] = link(100), link(101), link(400)
+  load()
+  check("base 13", IS.char.base[13].id == 100)
+  check("base 14", IS.char.base[14].id == 101)
+  check("base empty head", IS.char.base[1].empty == true)
+  check("baseInit", IS.char.baseInit)
+end)
+
+test("mounted: carrot in, back out", function()
+  G.inv[13], G.inv[14] = link(100), link(101)
+  G.bags[0][1] = link(11122)
+  load()
+  local r = IS.Rules.new("Mounted")
+  IS.Rules.addCondition(r, "mounted")
+  IS.Rules.setSlot(r, 14, link(11122))
+  settle()
+  check("not mounted keeps 101", wears(14) == 101)
+  G.mounted = true
+  IS.Engine.tick() settle()
+  check("carrot on", wears(14) == 11122, wears(14))
+  check("101 in bags", inBags(101))
+  check("13 untouched", wears(13) == 100)
+  check("base unchanged", IS.char.base[14].id == 101)
+  G.mounted = false
+  IS.Engine.tick() settle()
+  check("101 back", wears(14) == 101, wears(14))
+  check("carrot in bags", inBags(11122))
+end)
+
+test("a manual change outside rules becomes normal gear", function()
+  G.inv[13], G.inv[14] = link(100), link(101)
+  G.bags[0][1] = link(102)
+  load()
+  G.t = G.t + 10
+  PickupContainerItem(0, 1) EquipCursorItem(13)
+  settle()
+  check("wears 102", wears(13) == 102)
+  check("base follows", IS.char.base[13].id == 102)
+end)
+
+test("ring moves between ring slots and back", function()
+  G.inv[11], G.inv[12] = link(200), link(201)
+  load()
+  local r = IS.Rules.new("Raid")
+  IS.Rules.addCondition(r, "instancetype")   -- default: dungeon
+  IS.Rules.setSlot(r, 11, link(201))
+  G.instance = { "Scholomance", "party", 1, "", 5, 0, false, 289 }
+  IS.Engine.tick() settle()
+  check("201 in 11", wears(11) == 201, wears(11))
+  check("200 in 12", wears(12) == 200, wears(12))
+  check("no missing", next(IS.Engine.missing) == nil)
+  G.instance = { "Elwynn Forest", "none", 0, "", 0, 0, false, 0 }
+  IS.Engine.tick() settle()
+  check("back 11", wears(11) == 200, wears(11))
+  check("back 12", wears(12) == 201, wears(12))
+end)
+
+test("two-hander in, one-hander and shield back", function()
+  G.inv[16], G.inv[17] = link(300), link(301)
+  G.bags[0][1] = link(302)
+  load()
+  local r = IS.Rules.new("Raid 2H")
+  IS.Rules.addCondition(r, "instancetype")
+  IS.Rules.setSlot(r, 16, link(302))
+  G.instance = { "Scholomance", "party", 1, "", 5, 0, false, 289 }
+  IS.Engine.tick() settle()
+  check("2H on", wears(16) == 302, wears(16))
+  check("off hand empty", G.inv[17] == nil)
+  check("base off hand kept", IS.char.base[17] and IS.char.base[17].id == 301)
+  G.instance = { "Elwynn Forest", "none", 0, "", 0, 0, false, 0 }
+  IS.Engine.tick() settle()
+  check("1H back", wears(16) == 300, wears(16))
+  check("shield back", wears(17) == 301, wears(17))
+end)
+
+test("armor waits for combat, weapons don't", function()
+  G.inv[8], G.inv[16] = link(400), link(300)
+  G.bags[0][1] = link(302)
+  G.bags[0][2] = link(400, 464)   -- same boots with spurs
+  load()
+  local r = IS.Rules.new("Mounted")
+  IS.Rules.addCondition(r, "mounted")
+  IS.Rules.setSlot(r, 8, link(400, 464))
+  IS.Rules.setSlot(r, 16, link(302))
+  G.combat, G.mounted = true, true
+  IS.Engine.tick() settle()
+  check("weapon swapped in combat", wears(16) == 302)
+  check("boots wait", G.inv[8] == link(400), G.inv[8])
+  check("held count", IS.Engine.held == 1, IS.Engine.held)
+  G.combat = false
+  fire("PLAYER_REGEN_ENABLED") settle()
+  check("spur boots on after combat", G.inv[8] == link(400, 464), G.inv[8])
+end)
+
+test("hand-picked item in a rule slot is left alone", function()
+  G.inv[14] = link(101)
+  G.bags[0][1] = link(11122)
+  G.bags[0][2] = link(102)
+  load()
+  local r = IS.Rules.new("Mounted")
+  IS.Rules.addCondition(r, "mounted")
+  IS.Rules.setSlot(r, 14, link(11122))
+  G.mounted = true
+  IS.Engine.tick() settle()
+  check("carrot on", wears(14) == 11122)
+  -- the player puts 102 on by hand
+  local b, s
+  for bb = 0, 1 do for ss = 1, G.bagSize[bb] do if idOf(G.bags[bb][ss]) == 102 then b, s = bb, ss end end end
+  PickupContainerItem(b, s) EquipCursorItem(14)
+  settle()
+  check("102 stays", wears(14) == 102, wears(14))
+  check("base not changed", IS.char.base[14].id == 101)
+  G.mounted = false
+  IS.Engine.tick() settle()
+  check("rule ended: normal back", wears(14) == 101, wears(14))
+end)
+
+test("first rule wins a slot", function()
+  G.inv[13] = link(100)
+  G.bags[0][1] = link(101)
+  G.bags[0][2] = link(102)
+  load()
+  local a = IS.Rules.new("A") IS.Rules.addCondition(a, "mounted") IS.Rules.setSlot(a, 13, link(101))
+  local b = IS.Rules.new("B") IS.Rules.addCondition(b, "mounted") IS.Rules.setSlot(b, 13, link(102))
+  G.mounted = true
+  IS.Engine.tick() settle()
+  check("A wins", wears(13) == 101, wears(13))
+  IS.Rules.move(b.id, -1) settle()
+  check("B wins after moving up", wears(13) == 102, wears(13))
+end)
+
+test("missing item warns once and doesn't break", function()
+  G.inv[13] = link(100)
+  load()
+  local r = IS.Rules.new("Mounted") IS.Rules.addCondition(r, "mounted") IS.Rules.setSlot(r, 13, 11122)
+  G.mounted = true
+  IS.Engine.tick() settle()
+  check("still 100", wears(13) == 100)
+  check("missing listed", IS.Engine.missing[13] ~= nil)
+  local n = 0
+  for _, p in ipairs(G.printed) do if p:find("can't find") then n = n + 1 end end
+  check("warned once", n == 1, n)
+end)
+
+test("paused does nothing", function()
+  G.inv[13] = link(100) G.bags[0][1] = link(101)
+  load()
+  IS.char.paused = true
+  local r = IS.Rules.new("M") IS.Rules.addCondition(r, "mounted") IS.Rules.setSlot(r, 13, link(101))
+  G.mounted = true
+  IS.Engine.tick() settle()
+  check("unchanged", wears(13) == 100)
+end)
+
+test("rule without conditions never applies; negate and any", function()
+  load()
+  local C = IS.Conditions
+  local r = { conditions = {}, match = "all" }
+  check("empty", not C.matches(r, C.context()))
+  r.conditions = { { type = "mounted", negate = true } }
+  check("not mounted", C.matches(r, C.context()))
+  r.conditions = { { type = "mounted" }, { type = "group", value = "solo" } }
+  check("all fails", not C.matches(r, C.context()))
+  r.match = "any"
+  check("any passes", C.matches(r, C.context()))
+end)
+
+test("instances: id, name, new Forever dungeons by name", function()
+  load()
+  local C = IS.Conditions
+  G.instance = { "The Hall of Thanes", "party", 1, "", 5, 0, false, 9999 }
+  check("name without 'The'", C.test({ type = "instance", value = { name = "Hall of Thanes" } }, C.context()))
+  G.instance = { "Scholomance", "party", 1, "", 5, 0, false, 289 }
+  check("by id", C.test({ type = "instance", value = { id = 289, name = "x" } }, C.context()))
+  check("instancetype", C.test({ type = "instancetype", value = "party" }, C.context()))
+  check("not raid", not C.test({ type = "instancetype", value = "raid" }, C.context()))
+end)
+
+test("biomes: zone table, subzone, instance, overrides", function()
+  load()
+  local C, B = IS.Conditions, IS.Biomes
+  G.zone, G.subzone = "Westfall", "Moonbrook"
+  local ctx = C.context()
+  check("westfall forest", ctx.biomes.forest)
+  check("westfall waste", ctx.biomes.waste)
+  check("not snowy", not ctx.biomes.snowy)
+  check("biome condition", C.test({ type = "biome", value = "waste" }, ctx))
+  G.zone, G.subzone = "Tanaris", "Gadgetzan"
+  ctx = C.context()
+  check("gadgetzan city only", ctx.biomes.city and not ctx.biomes.desert)
+  G.instance = { "Molten Core", "raid", 9, "", 40, 0, false, 409 }
+  ctx = C.context()
+  check("MC cave", ctx.biomes.cave and not ctx.biomes.volcanic)
+  B.edit(ctx, "add", "volcanic")
+  ctx = C.context()
+  check("override adds volcanic", ctx.biomes.volcanic and ctx.biomes.cave)
+  check("source", ctx.biomeSource == "set by you")
+  B.edit(ctx, "reset")
+  ctx = C.context()
+  check("reset", not ctx.biomes.volcanic)
+  check("match words", B.match("swamp") == "marsh" and B.match("city") == "city" and B.match("zzz") == nil)
+  G.instance = { "Barrow Deeps", "raid", 9, "", 10, 0, false, 7777 }
+  ctx = C.context()
+  check("unknown raid has no biome", next(ctx.biomes) == nil and ctx.biomeSource == "unknown instance")
+end)
+
+test("biome rule swaps trinket when entering the biome", function()
+  G.inv[13] = link(100)
+  G.bags[0][1] = link(101)
+  load()
+  local r = IS.Rules.new("Forest trinket")
+  IS.Rules.addCondition(r, "biome")   -- default forest
+  IS.Rules.setSlot(r, 13, link(101))
+  G.zone = "Tanaris"
+  IS.Engine.tick() settle()
+  check("desert: normal", wears(13) == 100)
+  G.zone = "Ashenvale"
+  IS.Engine.tick() settle()
+  check("forest: rule", wears(13) == 101, wears(13))
+end)
+
+test("slot refuses an item that doesn't fit", function()
+  load()
+  local r = IS.Rules.new("x")
+  local ok = IS.Rules.setSlot(r, 1, link(100))
+  check("trinket in head refused", not ok)
+  check("tabard ok", IS.Rules.setSlot(r, 19, link(600)))
+end)
+
+test("take a slot off (empty)", function()
+  G.inv[19] = link(600)
+  load()
+  local r = IS.Rules.new("No tabard") IS.Rules.addCondition(r, "mounted") IS.Rules.setSlot(r, 19, "empty")
+  G.mounted = true
+  IS.Engine.tick() settle()
+  check("tabard off", G.inv[19] == nil)
+  check("in bags", inBags(600))
+  G.mounted = false
+  IS.Engine.tick() settle()
+  check("tabard back", wears(19) == 600)
+end)
+
+test("night and day by server hours", function()
+  load()
+  local C = IS.Conditions
+  check("23 night", C.isNight(23))
+  check("3 night", C.isNight(3))
+  check("12 day", not C.isNight(12))
+  IS.db.night = { start = 1, stop = 5 }
+  check("custom 2 night", C.isNight(2) and not C.isNight(23))
+  GetGameTime = function() return 2, 0 end
+  check("condition night", C.test({ type = "timeofday", value = "night" }, C.context()))
+  check("condition day false", not C.test({ type = "timeofday", value = "day" }, C.context()))
+  GetGameTime = nil
+end)
+
+print_(string.format("%d passed, %d failed", passed, failed))
+os.exit(failed == 0 and 0 or 1)

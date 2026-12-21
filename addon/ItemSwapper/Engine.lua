@@ -1,0 +1,374 @@
+-- Engine.lua: decide what each slot should hold, and swap it.
+--
+-- Each slot goes to the first active rule (top of the list) that sets it.
+-- A slot no active rule sets goes back to the normal gear (IS.char.base).
+-- The normal gear follows the player: equip something by hand in a slot no
+-- rule controls and that becomes the normal item for that slot. Equip something
+-- by hand in a slot a rule controls and the addon leaves that slot alone until
+-- the rules for it change.
+--
+-- Armor can't be changed in combat, so armor swaps wait for combat to end.
+-- Weapons (main hand, off hand, ranged) swap at once.
+local _, IS = ...
+IS = IS or {}
+
+local E = {}
+IS.Engine = E
+
+local S, I, Cond = IS.Slots, IS.Items, IS.Conditions
+
+local TOUCH_WINDOW = 3   -- seconds: equipment changes in a slot we just moved are ours
+local MAX_TRIES = 3      -- attempts per slot and item before giving up until things change
+
+E.touched = {}   -- [inv] = time until which changes there are our own
+E.override = {}  -- [inv] = id of the rule the player overrode by hand
+E.tries = {}     -- [inv] = { key = ..., n = ... }
+E.warned = {}    -- messages already shown this session
+E.missing = {}   -- [inv] = item ref we couldn't find
+E.claims = {}    -- [inv] = { item = ref, rule = rule }
+E.active = {}    -- rules that apply now
+E.want = {}
+E.held = 0       -- swaps waiting for combat to end
+E.readyAt = math.huge
+
+local function now() return (GetTime and GetTime()) or 0 end
+
+local function inCombat()
+  return ((InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player"))) and true or false
+end
+
+local function busy()
+  if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return "dead" end
+  if CursorHasItem and CursorHasItem() then return "cursor" end
+  if (UnitCastingInfo and UnitCastingInfo("player")) or (UnitChannelInfo and UnitChannelInfo("player")) then return "casting" end
+  return nil
+end
+
+local function warnOnce(id, msg)
+  if E.warned[id] then return end
+  E.warned[id] = true
+  IS:Print(msg)
+end
+
+----------------------------------------------------------------------
+-- What should be worn
+----------------------------------------------------------------------
+function E.resolve(ctx)
+  local claims, active = {}, {}
+  for _, rule in ipairs(IS.char.rules) do
+    if rule.enabled ~= false and Cond.matches(rule, ctx) then
+      active[#active + 1] = rule
+      for inv, ref in pairs(rule.slots or {}) do
+        if claims[inv] == nil and S.byId[inv] then
+          claims[inv] = { item = ref, rule = rule }
+        end
+      end
+    end
+  end
+  return claims, active
+end
+
+function E.plan(claims)
+  local want = {}
+  for _, inv in ipairs(S.ORDER) do
+    local c = claims[inv]
+    if E.override[inv] and not (c and c.rule.id == E.override[inv]) then
+      E.override[inv] = nil
+    end
+    if c then
+      if not E.override[inv] then want[inv] = { item = c.item, rule = c.rule } end
+    else
+      local b = IS.char.base[inv]
+      if b then want[inv] = { item = b } end
+    end
+  end
+  -- A two-hander in the main hand wins over anything for the off hand.
+  local mh = want[16]
+  if mh and not mh.item.empty and I.equipLoc(I.refItem(mh.item)) == "INVTYPE_2HWEAPON" then
+    want[17] = nil
+  end
+  return want
+end
+
+----------------------------------------------------------------------
+-- Swapping
+----------------------------------------------------------------------
+local function touch(inv, t)
+  E.touched[inv] = t
+  -- a main hand change can move the off hand and back (two-handers)
+  if inv == 16 then E.touched[17] = t elseif inv == 17 then E.touched[16] = t end
+end
+
+-- Issue one move. Returns true if the move was sent.
+function E.move(inv, w, taken)
+  if ClearCursor then ClearCursor() end
+  local t = now() + TOUCH_WINDOW
+  if w.item.empty then
+    local bag, slot = I.freeSlot(taken)
+    if not bag then
+      warnOnce("bags", "no free bag space to take off your " .. S.name(inv) .. ".")
+      return false
+    end
+    taken[bag .. ":" .. slot] = true
+    touch(inv, t)
+    PickupInventoryItem(inv)
+    I.pickupBag(bag, slot)
+  elseif w.loc.inv then
+    touch(inv, t)
+    touch(w.loc.inv, t)
+    PickupInventoryItem(w.loc.inv)
+    PickupInventoryItem(inv)
+  else
+    touch(inv, t)
+    I.pickupBag(w.loc.bag, w.loc.slot)
+    EquipCursorItem(inv)
+  end
+  if CursorHasItem and CursorHasItem() and ClearCursor then ClearCursor() end
+  return true
+end
+
+local function locked(inv, w)
+  if I.invLocked(inv) then return true end
+  local loc = w.loc
+  if not loc then return false end
+  if loc.inv then return I.invLocked(loc.inv) end
+  return I.bagLocked(loc.bag, loc.slot)
+end
+
+-- Work out where each wanted item is, then move what's wrong.
+-- Returns: moves sent, swaps held for combat, swaps held for other reasons.
+function E.apply(want)
+  local list = I.scan()
+  local used, byInv = {}, {}
+  for _, e in ipairs(list) do
+    if e.inv then byInv[e.inv] = e end
+  end
+  E.missing = {}
+
+  -- Rule slots pick their items first, then normal gear takes what's left.
+  for pass = 1, 2 do
+    local ruleTurn = (pass == 1)
+    -- 1. slots that already hold exactly the right item keep it
+    for _, inv in ipairs(S.ORDER) do
+      local w = want[inv]
+      if w and (w.rule ~= nil) == ruleTurn then
+        local cur = byInv[inv]
+        if w.item.empty then
+          if not cur then w.done = true end
+        elseif cur and not used[cur] and cur.key == w.item.key then
+          w.done = true
+          used[cur] = true
+        end
+      end
+    end
+    -- 2. find the rest (same item and enchant first, then the same item)
+    for _, inv in ipairs(S.ORDER) do
+      local w = want[inv]
+      if w and (w.rule ~= nil) == ruleTurn and not w.done and not w.item.empty then
+        local e = I.find(list, w.item, used, inv)
+        if e then
+          used[e] = true
+          if e.inv == inv then w.done = true else w.loc = e end
+        elseif I.find(list, w.item, {}, inv) then
+          w.skip = true   -- a rule is using it in another slot; leave this one
+        else
+          E.missing[inv] = w.item
+          local who = w.rule and w.rule.name or "normal gear"
+          warnOnce("missing:" .. tostring(w.item.key),
+            "can't find " .. I.name(w.item) .. " (" .. who .. ", " .. S.name(inv) .. "). Is it in the bank?")
+        end
+      end
+    end
+  end
+
+  for inv, w in pairs(want) do
+    if w.done then E.tries[inv] = nil end
+  end
+
+  if IS.char.paused then return 0, 0, 0 end
+  local why = busy()
+  if why then return 0, 0, 1 end
+
+  local combat = inCombat()
+  local cur16 = byInv[16]
+  local twoHandNow = cur16 and I.equipLoc(cur16.link) == "INVTYPE_2HWEAPON"
+  local mhPending = want[16] and not want[16].done
+  local taken, did, heldCombat, held = {}, 0, 0, 0
+  local said = {}
+  local moved = {}   -- equipped slots changed this pass: the next pass re-scans them
+
+  for _, inv in ipairs(S.ORDER) do
+    local w = want[inv]
+    if w and not w.done and (moved[inv] or (w.loc and w.loc.inv and moved[w.loc.inv])) then
+      held = held + 1
+    elseif w and not w.done and (w.item.empty or w.loc) then
+      local key = w.item.empty and "empty" or w.item.key
+      local t = E.tries[inv]
+      if t and t.key == key and t.n >= MAX_TRIES then
+        warnOnce("stuck:" .. inv .. ":" .. key, "couldn't put " .. I.name(w.item) .. " in " .. S.name(inv) .. ". Giving up until something changes.")
+      elseif combat and not S.WEAPON[inv] then
+        heldCombat = heldCombat + 1
+      elseif inv == 17 and mhPending and twoHandNow then
+        held = held + 1           -- swap the two-hander out first
+      elseif locked(inv, w) then
+        held = held + 1
+      elseif E.move(inv, w, taken) then
+        did = did + 1
+        moved[inv] = true
+        if w.loc and w.loc.inv then moved[w.loc.inv] = true end
+        if not t or t.key ~= key then t = { key = key, n = 0 } E.tries[inv] = t end
+        t.n = t.n + 1
+        if t.n == 1 and not w.item.empty then
+          local who = w.rule and w.rule.name or "Normal gear"
+          said[who] = said[who] or {}
+          table.insert(said[who], I.name(w.item))
+        end
+      end
+    end
+  end
+
+  if not IS.char.quiet then
+    for who, items in pairs(said) do
+      IS:Print(who .. ": " .. table.concat(items, " "))
+    end
+  end
+  if heldCombat > 0 then
+    warnOnce("combat:" .. tostring(E.fp), heldCombat .. " armor swap(s) will happen when combat ends.")
+  end
+  return did, heldCombat, held
+end
+
+----------------------------------------------------------------------
+-- Update loop
+----------------------------------------------------------------------
+function E.update()
+  E.pending = false
+  if not IS.char then return end
+  local ctx = Cond.context()
+  local fp = Cond.fingerprint(ctx)
+  if fp ~= E.fp then
+    E.fp = fp
+    E.tries = {}
+  end
+  local claims, active = E.resolve(ctx)
+  E.ctx, E.claims, E.active = ctx, claims, active
+  local want = E.plan(claims)
+  E.want = want
+  local did, heldCombat, held = E.apply(want)
+  E.held = heldCombat
+  IS:Fire("STATE")
+  if did > 0 then
+    E.schedule(0.5)        -- check the result, finish multi-step swaps
+  elseif held > 0 then
+    E.schedule(1)          -- locked items, casting, dead: try again shortly
+  end
+end
+
+function E.schedule(delay)
+  if E.pending then return end
+  E.pending = true
+  if C_Timer and C_Timer.After then
+    C_Timer.After(delay or 0.2, E.update)
+  else
+    E.update()
+  end
+end
+
+-- Cheap check run often: only does work when the situation changed.
+function E.tick()
+  if not IS.char then return end
+  if Cond.fingerprint(Cond.context()) ~= E.fp then E.schedule(0) end
+end
+
+-- The player (not us) changed a slot.
+function E.onEquipChanged(inv)
+  if not IS.char or not S.byId[inv] then return end
+  if now() < E.readyAt or (E.touched[inv] or 0) > now() then
+    E.schedule(0.3)
+    return
+  end
+  local link = I.invLink(inv)
+  local c = E.claims[inv]
+  if c then
+    if not I.sameRef(I.ref(link), c.item) then E.override[inv] = c.rule.id end
+  else
+    IS.char.base[inv] = I.ref(link)
+    IS:Fire("BASE")
+  end
+  E.schedule(0.3)
+end
+
+-- Save what's worn as normal gear, except slots an active rule sets right now.
+function E.captureBase()
+  local skipped = 0
+  for _, s in ipairs(S.LIST) do
+    if E.claims[s.id] then
+      skipped = skipped + 1
+    else
+      IS.char.base[s.id] = I.ref(I.invLink(s.id))
+    end
+  end
+  IS.char.baseInit = true
+  IS:Fire("BASE")
+  return skipped
+end
+
+function E.printStatus()
+  local ctx = Cond.context()
+  IS:Print(string.format("%s%s, zone %s%s", ctx.instanceType == "none" and "open world" or tostring(ctx.instanceName),
+    ctx.instanceID and (" (id " .. ctx.instanceID .. ")") or "", tostring(ctx.zone),
+    ctx.subzone ~= "" and (" / " .. ctx.subzone) or ""))
+  local bn = {}
+  for _, b in ipairs(IS.Biomes.LIST) do
+    if ctx.biomes and ctx.biomes[b.id] then bn[#bn + 1] = b.name end
+  end
+  IS:Print("biome: " .. (#bn > 0 and table.concat(bn, ", ") or "unknown") .. " (" .. tostring(ctx.biomeSource) .. ")")
+  local names = {}
+  for _, r in ipairs(E.active) do names[#names + 1] = r.name end
+  IS:Print("active rules: " .. (#names > 0 and table.concat(names, ", ") or "none"))
+  if IS.char.paused then IS:Print("paused (/isw resume).") end
+  if E.held > 0 then IS:Print(E.held .. " armor swap(s) waiting for combat to end.") end
+  for inv, ref in pairs(E.missing) do
+    IS:Print("missing: " .. I.name(ref) .. " for " .. S.name(inv))
+  end
+end
+
+----------------------------------------------------------------------
+-- Events
+----------------------------------------------------------------------
+function E.start()
+  if E.started then return end
+  E.started = true
+  E.readyAt = now() + 3
+  local function first()
+    if not IS.char.baseInit then E.captureBase() end
+    E.update()
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(2, first) else first() end
+  if C_Timer and C_Timer.NewTicker then E.ticker = C_Timer.NewTicker(0.5, E.tick) end
+  IS:On("RULES", function() E.schedule(0.1) end)
+  IS:On("BASE", function() E.schedule(0.1) end)
+end
+
+local f = CreateFrame("Frame")
+E.frame = f
+for _, ev in ipairs({
+  "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD",
+  "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_TARGET_CHANGED",
+  "UPDATE_SHAPESHIFT_FORM", "PLAYER_UPDATE_RESTING", "PLAYER_ALIVE", "PLAYER_UNGHOST",
+  "UNIT_AURA", "PLAYER_MOUNT_DISPLAY_CHANGED", "UNIT_SPELLCAST_STOP",
+}) do
+  pcall(f.RegisterEvent, f, ev)   -- some events don't exist on every client
+end
+f:SetScript("OnEvent", function(_, event, a1)
+  if not IS.char or not E.started then return end
+  if event == "PLAYER_EQUIPMENT_CHANGED" then
+    E.onEquipChanged(a1)
+  elseif event == "UNIT_AURA" or event == "UNIT_SPELLCAST_STOP" then
+    if a1 == "player" then E.tick() end
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    E.schedule(0)
+  else
+    E.schedule(0.2)
+  end
+end)

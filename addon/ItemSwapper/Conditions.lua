@@ -1,0 +1,278 @@
+-- Conditions.lua: what a rule can check, and the snapshot of the player's situation.
+-- A condition saved in a rule: { type = "<id>", value = <any>, negate = bool }.
+-- kind: "flag" (no value, true or false), "choice" (pick from a menu), "text" (typed).
+local _, IS = ...
+IS = IS or {}
+
+local C = {}
+IS.Conditions = C
+C.TYPES = {}
+C.byId = {}
+
+local function lower(s) return tostring(s or ""):lower() end
+
+local function add(def)
+  C.TYPES[#C.TYPES + 1] = def
+  C.byId[def.id] = def
+end
+
+----------------------------------------------------------------------
+-- Snapshot of the player's situation
+----------------------------------------------------------------------
+function C.context()
+  local ctx = { instanceType = "none", zone = "", subzone = "" }
+  if GetInstanceInfo then
+    local name, itype, _, _, _, _, _, iid = GetInstanceInfo()
+    ctx.instanceName = name
+    ctx.instanceType = itype or "none"
+    ctx.instanceID = iid
+  end
+  ctx.zone = (GetRealZoneText and GetRealZoneText()) or ""
+  ctx.subzone = (GetSubZoneText and GetSubZoneText()) or ""
+  ctx.mounted = (IsMounted and IsMounted()) and true or false
+  ctx.taxi = (UnitOnTaxi and UnitOnTaxi("player")) and true or false
+  ctx.resting = (IsResting and IsResting()) and true or false
+  ctx.swimming = (IsSwimming and IsSwimming()) and true or false
+  ctx.pvp = (UnitIsPVP and UnitIsPVP("player")) and true or false
+  if IsInRaid and IsInRaid() then ctx.group = "raid"
+  elseif IsInGroup and IsInGroup() then ctx.group = "party"
+  else ctx.group = "solo" end
+  ctx.form = (GetShapeshiftForm and GetShapeshiftForm()) or 0
+  if UnitExists and UnitExists("target") and not (UnitIsDead and UnitIsDead("target")) then
+    ctx.targetType = UnitCreatureType and UnitCreatureType("target") or nil
+    ctx.targetName = UnitName and UnitName("target") or nil
+  end
+  if IS.Biomes then ctx.biomes, ctx.biomeSource = IS.Biomes.current(ctx) end
+  ctx.night = C.isNight()
+  return ctx
+end
+
+-- Night by the server clock (GetGameTime). The hours are a guess until we know
+-- how WoW Forever's cycle runs; change them with /isw night <start> <end>.
+C.NIGHT_DEFAULT = { start = 21, stop = 6 }
+
+function C.nightHours()
+  local n = IS.db and IS.db.night
+  if n and n.start and n.stop then return n.start, n.stop end
+  return C.NIGHT_DEFAULT.start, C.NIGHT_DEFAULT.stop
+end
+
+function C.isNight(hour)
+  if not hour then
+    if not GetGameTime then return false end
+    hour = GetGameTime()
+  end
+  local s, e = C.nightHours()
+  if s == e then return false end
+  if s < e then return hour >= s and hour < e end
+  return hour >= s or hour < e     -- wraps past midnight
+end
+
+-- A string that changes whenever anything a condition reads changes.
+function C.fingerprint(ctx)
+  return table.concat({
+    tostring(ctx.instanceType), tostring(ctx.instanceID), ctx.zone, ctx.subzone,
+    tostring(ctx.mounted), tostring(ctx.taxi), tostring(ctx.resting), tostring(ctx.swimming),
+    tostring(ctx.pvp), ctx.group, tostring(ctx.form), tostring(ctx.targetType), tostring(ctx.targetName),
+    IS.Biomes and IS.Biomes.fingerprint(ctx) or "", tostring(ctx.night),
+  }, "|")
+end
+
+----------------------------------------------------------------------
+-- Condition types
+----------------------------------------------------------------------
+local INSTANCE_TYPES = {
+  { value = "none",  text = "Open world" },
+  { value = "party", text = "Dungeon" },
+  { value = "raid",  text = "Raid" },
+  { value = "pvp",   text = "Battleground" },
+  { value = "arena", text = "Arena" },
+}
+
+local function textOf(list, v)
+  for _, o in ipairs(list) do
+    if o.value == v then return o.text end
+  end
+  return tostring(v)
+end
+
+add({
+  id = "instancetype", label = "In a", kind = "choice", default = "party",
+  options = function() return INSTANCE_TYPES end,
+  text = function(v) return textOf(INSTANCE_TYPES, v) end,
+  test = function(v, ctx) return ctx.instanceType == v end,
+})
+
+-- value = { id = instanceId, name = "..." }
+add({
+  id = "instance", label = "Inside", kind = "choice",
+  default = function()
+    local ctx = C.context()
+    if ctx.instanceType ~= "none" and ctx.instanceID then
+      return { id = ctx.instanceID, name = ctx.instanceName }
+    end
+    return { id = 409, name = "Molten Core" }
+  end,
+  options = function()
+    local out = {}
+    local ctx = C.context()
+    if ctx.instanceType ~= "none" and ctx.instanceID then
+      out[#out + 1] = { value = { id = ctx.instanceID, name = ctx.instanceName },
+                        text = "Where I am now: " .. tostring(ctx.instanceName) }
+    end
+    for _, g in ipairs(IS.Instances) do
+      out[#out + 1] = { title = true, text = g.group }
+      for _, e in ipairs(g.list) do
+        out[#out + 1] = { value = { id = e.id, name = e.name }, text = e.name }
+      end
+    end
+    return out
+  end,
+  text = function(v) return type(v) == "table" and (v.name or ("instance " .. tostring(v.id))) or "?" end,
+  same = function(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    if a.id and b.id then return a.id == b.id end
+    return IS.Biomes.norm(a.name) == IS.Biomes.norm(b.name)
+  end,
+  -- New WoW Forever instances have no known id yet: they match by name.
+  test = function(v, ctx)
+    if type(v) ~= "table" or ctx.instanceType == "none" then return false end
+    if v.id and ctx.instanceID and ctx.instanceID == v.id then return true end
+    return v.name ~= nil and IS.Biomes.norm(v.name) == IS.Biomes.norm(ctx.instanceName)
+  end,
+})
+
+-- WoW Forever biomes (see Biomes.lua for how the current biome is worked out).
+add({
+  id = "biome", label = "In biome", kind = "choice", default = "forest",
+  options = function()
+    local out = {}
+    for _, b in ipairs(IS.Biomes.LIST) do out[#out + 1] = { value = b.id, text = b.name } end
+    return out
+  end,
+  text = function(v) return IS.Biomes.name(v) end,
+  test = function(v, ctx) return ctx.biomes ~= nil and ctx.biomes[v] == true end,
+})
+
+-- Zone or subzone name, as the game shows it (case doesn't matter).
+add({
+  id = "zone", label = "Zone", kind = "text", default = "",
+  here = function() local ctx = C.context() return ctx.subzone ~= "" and ctx.subzone or ctx.zone end,
+  text = function(v) return v end,
+  test = function(v, ctx)
+    local s = lower(v)
+    if s == "" then return false end
+    return s == lower(ctx.zone) or s == lower(ctx.subzone)
+  end,
+})
+
+local TIMES = { { value = "night", text = "Night" }, { value = "day", text = "Day" } }
+add({
+  id = "timeofday", label = "Time is", kind = "choice", default = "night",
+  options = function() return TIMES end,
+  text = function(v) return textOf(TIMES, v) end,
+  test = function(v, ctx) return (v == "night") == (ctx.night and true or false) end,
+})
+
+add({ id = "mounted",  label = "Mounted",              kind = "flag", test = function(_, ctx) return ctx.mounted end })
+add({ id = "taxi",     label = "On a flight path",     kind = "flag", test = function(_, ctx) return ctx.taxi end })
+add({ id = "resting",  label = "Resting (city or inn)", kind = "flag", test = function(_, ctx) return ctx.resting end })
+add({ id = "swimming", label = "Swimming",             kind = "flag", test = function(_, ctx) return ctx.swimming end })
+add({ id = "pvp",      label = "PvP flagged",          kind = "flag", test = function(_, ctx) return ctx.pvp end })
+
+local GROUPS = {
+  { value = "solo",  text = "Solo" },
+  { value = "party", text = "Party" },
+  { value = "raid",  text = "Raid group" },
+}
+add({
+  id = "group", label = "Group", kind = "choice", default = "raid",
+  options = function() return GROUPS end,
+  text = function(v) return textOf(GROUPS, v) end,
+  test = function(v, ctx) return ctx.group == v end,
+})
+
+-- Stance / form / aura index (0 = none), named from the class's own forms.
+local function forms()
+  local out = { { value = 0, text = "No form" } }
+  local n = GetNumShapeshiftForms and GetNumShapeshiftForms() or 0
+  for i = 1, n do
+    local _, _, _, spellId = GetShapeshiftFormInfo(i)
+    local name = spellId and GetSpellInfo and GetSpellInfo(spellId)
+    out[#out + 1] = { value = i, text = name or ("Form " .. i) }
+  end
+  return out
+end
+add({
+  id = "form", label = "Form / stance", kind = "choice", default = 1,
+  options = forms,
+  text = function(v) return textOf(forms(), v) end,
+  test = function(v, ctx) return ctx.form == v end,
+})
+
+-- Creature type names are the client's (English on an enUS client).
+local CREATURE = {}
+for _, n in ipairs({ "Undead", "Demon", "Beast", "Dragonkin", "Elemental", "Giant", "Humanoid", "Mechanical" }) do
+  CREATURE[#CREATURE + 1] = { value = n, text = n }
+end
+add({
+  id = "targettype", label = "Target is", kind = "choice", default = "Undead",
+  options = function() return CREATURE end,
+  text = function(v) return v end,
+  test = function(v, ctx) return ctx.targetType ~= nil and lower(ctx.targetType) == lower(v) end,
+})
+
+add({
+  id = "targetname", label = "Target named", kind = "text", default = "",
+  here = function() return UnitName and UnitName("target") or "" end,
+  text = function(v) return v end,
+  test = function(v, ctx) return ctx.targetName ~= nil and v ~= "" and lower(ctx.targetName) == lower(v) end,
+})
+
+----------------------------------------------------------------------
+-- Evaluation
+----------------------------------------------------------------------
+function C.newCondition(typeId)
+  local def = C.byId[typeId]
+  if not def then return nil end
+  local v = def.default
+  if type(v) == "function" then v = v() end
+  return { type = typeId, value = v, negate = false }
+end
+
+function C.test(cond, ctx)
+  local def = C.byId[cond.type]
+  if not def then return false end
+  local ok, r = pcall(def.test, cond.value, ctx)
+  r = ok and r and true or false
+  if cond.negate then return not r end
+  return r
+end
+
+-- A rule with no conditions never applies.
+function C.matches(rule, ctx)
+  local list = rule.conditions or {}
+  if #list == 0 then return false end
+  if rule.match == "any" then
+    for _, c in ipairs(list) do
+      if C.test(c, ctx) then return true end
+    end
+    return false
+  end
+  for _, c in ipairs(list) do
+    if not C.test(c, ctx) then return false end
+  end
+  return true
+end
+
+-- "Mounted", "Not mounted", "In a Raid", "Not inside Molten Core".
+function C.describe(cond)
+  local def = C.byId[cond.type]
+  if not def then return "?" end
+  if def.kind == "flag" then
+    return (cond.negate and "Not " .. lower(def.label)) or def.label
+  end
+  local v = def.text and def.text(cond.value) or tostring(cond.value)
+  if v == nil or v == "" then v = "..." end
+  return (cond.negate and "Not " .. lower(def.label) or def.label) .. " " .. v
+end

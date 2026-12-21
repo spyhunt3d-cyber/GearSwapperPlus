@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: ItemSwapper
+## Notes: Swaps gear in any slot based on where you are and what you're doing: dungeons, raids, mounted, resting and more.
+## Author: spyhunt3d-cyber
+## Version: 0.1.0
+## SavedVariables: ItemSwapperDB
+## SavedVariablesPerCharacter: ItemSwapperCharDB
+
+Core.lua
+Slots.lua
+Items.lua
+Instances.lua
+Biomes.lua
+Conditions.lua
+Rules.lua
+Engine.lua
+UI\Window.lua
+UI\Minimap.lua
+UI\Options.lua

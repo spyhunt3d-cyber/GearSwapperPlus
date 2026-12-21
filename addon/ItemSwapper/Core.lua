@@ -1,0 +1,183 @@
+-- Core.lua: namespace, saved data, event bus, slash commands.
+local ADDON, IS = ...
+IS = IS or {}
+_G.ItemSwapper = IS
+
+IS.name = "ItemSwapper"
+IS.version = "0.1.0"
+
+----------------------------------------------------------------------
+-- Tiny event bus (RULES, BASE, STATE) so the window can refresh.
+----------------------------------------------------------------------
+local listeners = {}
+function IS:On(event, fn)
+  listeners[event] = listeners[event] or {}
+  table.insert(listeners[event], fn)
+end
+
+function IS:Fire(event, ...)
+  for _, fn in ipairs(listeners[event] or {}) do
+    local ok, err = pcall(fn, ...)
+    if not ok then self:Print("error in " .. event .. ": " .. tostring(err)) end
+  end
+end
+
+function IS:Print(...)
+  local parts = {}
+  for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
+  print("|cff4fc3f7ItemSwapper|r: " .. table.concat(parts, " "))
+end
+
+----------------------------------------------------------------------
+-- Saved data.
+--   ItemSwapperCharDB (per character): rules, normal gear, paused.
+--   ItemSwapperDB (account): window position and other UI state.
+----------------------------------------------------------------------
+local function newChar()
+  return {
+    schema = 1,
+    rules = {},      -- ordered: first rule wins a slot
+    nextId = 1,
+    base = {},       -- [invSlot] = item ref: what to wear when no rule claims the slot
+    baseInit = false,
+    paused = false,
+    quiet = false,   -- true: no chat message per swap
+  }
+end
+
+function IS:InitDB()
+  ItemSwapperCharDB = ItemSwapperCharDB or newChar()
+  local c = ItemSwapperCharDB
+  for k, v in pairs(newChar()) do
+    if c[k] == nil then c[k] = v end
+  end
+  ItemSwapperDB = ItemSwapperDB or {}
+  ItemSwapperDB.ui = ItemSwapperDB.ui or {}
+  self.char = c
+  self.db = ItemSwapperDB
+end
+
+function IS:SetPaused(on)
+  self.char.paused = on and true or false
+  self:Print(on and "paused. Gear stays as it is." or "running.")
+  self:Fire("STATE")
+  if not on and self.Engine then self.Engine.schedule(0) end
+end
+
+----------------------------------------------------------------------
+-- Slash commands: /isw, /itemswapper
+----------------------------------------------------------------------
+IS.SLASH_HELP = {
+  "/isw - open or close the window",
+  "/isw pause | resume - stop or restart swapping",
+  "/isw status - where you are, which rules apply, what's missing",
+  "/isw normal - save what you're wearing as your normal gear",
+  "/isw where - print the current instance name and id",
+  "/isw quiet - turn the per-swap chat message on or off",
+  "/isw biome - which biomes you're in, and where that came from",
+  "/isw biome add|remove <biome> - correct the biomes of this area (subzone or instance)",
+  "/isw biome zone add|remove <biome> - same, for the whole zone",
+  "/isw biome clear | reset - no biomes here | back to the built-in table",
+  "/isw biomeapi - list any biome function the game client has, and your buffs",
+  "/isw night [start end] - night hours by server time (default 21 to 6)",
+  "/isw minimap - hide or show the minimap button",
+}
+
+function IS:BiomeSlash(rest)
+  local B, ctx = self.Biomes, self.Conditions.context()
+  local words = {}
+  for w in rest:gmatch("%S+") do words[#words + 1] = w end
+  local zoneWide = false
+  if words[1] == "zone" then zoneWide = true table.remove(words, 1) end
+  local op = words[1]
+  if op == "add" or op == "remove" then
+    local id = B.match(table.concat(words, " ", 2))
+    if not id then
+      local names = {}
+      for _, b in ipairs(B.LIST) do names[#names + 1] = b.name end
+      self:Print("which biome? " .. table.concat(names, ", "))
+      return
+    end
+    B.edit(ctx, op, id, zoneWide)
+    ctx = self.Conditions.context()
+  elseif op == "clear" or op == "reset" then
+    B.edit(ctx, op, nil, zoneWide)
+    ctx = self.Conditions.context()
+  end
+  local names = {}
+  for _, b in ipairs(B.LIST) do
+    if ctx.biomes[b.id] then names[#names + 1] = b.name end
+  end
+  self:Print(B.areaName(ctx) .. ": " .. (#names > 0 and table.concat(names, ", ") or "no biome known")
+    .. " (" .. tostring(ctx.biomeSource) .. ")")
+end
+
+function IS:Slash(msg)
+  local cmd, rest = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
+  cmd, rest = cmd or "", rest or ""
+  if cmd == "" then
+    if self.UI then self.UI:Toggle() end
+  elseif cmd == "pause" then
+    self:SetPaused(true)
+  elseif cmd == "resume" or cmd == "unpause" then
+    self:SetPaused(false)
+  elseif cmd == "status" then
+    self.Engine.printStatus()
+  elseif cmd == "normal" or cmd == "base" then
+    self.Engine.captureBase()
+    self:Print("normal gear saved from what you're wearing.")
+  elseif cmd == "where" then
+    local ctx = self.Conditions.context()
+    self:Print(string.format("%s (type %s, instance id %s), zone %s / %s",
+      tostring(ctx.instanceName), tostring(ctx.instanceType), tostring(ctx.instanceID),
+      tostring(ctx.zone), tostring(ctx.subzone)))
+  elseif cmd == "biome" or cmd == "biomes" then
+    self:BiomeSlash(rest)
+  elseif cmd == "biomeapi" then
+    local hits = self.Biomes.probe()
+    self:Print(#hits > 0 and ("found: " .. table.concat(hits, ", ")) or "the client has no function named after biomes.")
+    local auras = self.Biomes.auras()
+    self:Print("your buffs/debuffs: " .. (#auras > 0 and table.concat(auras, ", ") or "none"))
+  elseif cmd == "night" then
+    local s, e = rest:match("^(%d+)%s+(%d+)$")
+    s, e = tonumber(s), tonumber(e)
+    if s and e and s < 24 and e < 24 then
+      self.db.night = { start = s, stop = e }
+      self:Fire("RULES")
+    elseif rest ~= "" then
+      self:Print("use /isw night <start hour> <end hour>, e.g. /isw night 21 6 (server time, 0-23)")
+      return
+    end
+    local cs, ce = self.Conditions.nightHours()
+    local h, m = GetGameTime()
+    self:Print(string.format("night is %02d:00-%02d:00 server time. Server time now %02d:%02d, so it's %s.",
+      cs, ce, h, m, self.Conditions.isNight() and "night" or "day"))
+  elseif cmd == "minimap" then
+    if self.Minimap then self.Minimap.toggle() end
+  elseif cmd == "quiet" then
+    self.char.quiet = not self.char.quiet
+    self:Print(self.char.quiet and "swap messages off." or "swap messages on.")
+  else
+    for _, line in ipairs(self.SLASH_HELP) do self:Print(line) end
+  end
+end
+
+SLASH_ITEMSWAPPER1 = "/isw"
+SLASH_ITEMSWAPPER2 = "/itemswapper"
+SlashCmdList = SlashCmdList or {}
+SlashCmdList["ITEMSWAPPER"] = function(msg) IS:Slash(msg) end
+
+----------------------------------------------------------------------
+-- Startup
+----------------------------------------------------------------------
+local boot = CreateFrame("Frame")
+boot:RegisterEvent("ADDON_LOADED")
+boot:RegisterEvent("PLAYER_LOGIN")
+boot:SetScript("OnEvent", function(self, event, name)
+  if event == "ADDON_LOADED" and name == ADDON then
+    IS:InitDB()
+  elseif event == "PLAYER_LOGIN" then
+    if not IS.char then IS:InitDB() end
+    if IS.Engine then IS.Engine.start() end
+  end
+end)
