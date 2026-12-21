@@ -472,7 +472,7 @@ T.BIOME = { FOREST = "forest", MARSH = "marsh", WASTELAND = "waste", DESERT = "d
 local CREATURE_NAME = { BEAST = "Beast", DRAGONKIN = "Dragonkin", DEMON = "Demon", ELEMENTAL = "Elemental",
   GIANT = "Giant", UNDEAD = "Undead", HUMANOID = "Humanoid", MECHANICAL = "Mechanical" }
 
-local FAMILY_NAME = { DINOSAUR = "Dinosaurs", PLANT = "Plants", AQUATIC = "Aquatic creatures", MURLOC = "Murlocs",
+local FAMILY_NAME = { DINOSAUR = "Dinosaurs", PLANT = "Plants", AQUATIC = "Aquatic", MURLOC = "Murlocs",
   NAGA = "Naga", SATYR = "Satyrs", TROLL = "Trolls", ORC = "Orcs", OGRE = "Ogres", GNOME = "Gnomes",
   DWARF = "Dwarves", FURBOLG = "Furbolgs", WOLF = "Wolves", WORGEN = "Worgen", SWINE = "Swine", QIRAJI = "Qiraji",
   SILITHID = "Silithids", EARTH_ELEMENTAL = "Earth elementals", FIRE_ELEMENTAL = "Fire elementals",
@@ -510,61 +510,152 @@ for _, id in ipairs({ 279851, 279861, 279862, 279929 }) do
   T.ITEMS[id] = T.ITEMS[id] or { "Krol'dok Speed", zones = { 33, "Riverglades" } }
 end
 
+-- Short biome words for tags.
+T.BIOME_SHORT = { forest = "Forest", marsh = "Swamp", waste = "Wasteland", desert = "Desert", snowy = "Snowy",
+  mountain = "Mountain", haunted = "Haunted", cave = "Cavern", city = "City", volcanic = "Volcanic" }
+-- Words an item's Equip: line uses for each condition (lower case).
+local BIOME_WORDS = { forest = { "forest", "grassland" }, marsh = { "swamp", "marsh" }, waste = { "wasteland" },
+  desert = { "desert" }, snowy = { "snow" }, mountain = { "mountain" }, haunted = { "haunt" },
+  cave = { "cavern", "underground", "cave" }, city = { "city", "cities", "stronghold" }, volcanic = { "volcan" } }
+
+-- The item's "Equip:" lines (lower case), cached once the client has them.
+local equipCache = {}
+local function equipLines(itemId)
+  if equipCache[itemId] then return equipCache[itemId] end
+  local out = {}
+  if C_TooltipInfo and C_TooltipInfo.GetHyperlink then
+    local ok, data = pcall(C_TooltipInfo.GetHyperlink, "item:" .. itemId)
+    if ok and type(data) == "table" and data.lines and #data.lines > 0 then
+      for _, l in ipairs(data.lines) do
+        local t = l.leftText
+        if type(t) == "string" and not (issecretvalue and issecretvalue(t)) then
+          local lt = t:lower()
+          if lt:find("^equip:") or lt:find("^use:") or lt:find("^chance on hit:") or lt:find("while") or lt:find(" in ") then
+            out[#out + 1] = lt
+          end
+        end
+      end
+      equipCache[itemId] = out
+    end
+  end
+  return out
+end
+
+local function titleCase(s)
+  return (s:gsub("(%a)(%a*)", function(a, b) return a:upper() .. b end))
+end
+
+-- "+4% Speed" from the first Equip: line that mentions one of `words`, or nil.
+function T.bonus(itemId, words)
+  for _, line in ipairs(equipLines(itemId)) do
+    local hit = false
+    for _, w in ipairs(words) do
+      if line:find(w, 1, true) then hit = true break end
+    end
+    if hit then
+      local stat, amt = line:match("increases? y?o?u?r? ?([%a ]-) by (%d+%.?%d*%%?)")
+      if not amt then amt, stat = line:match("%+(%d+%.?%d*%%?) ([%a ]+)") end
+      if not amt then amt = line:match("(%d+%.?%d*%%)") end
+      if amt then
+        stat = stat and stat:gsub("^%s+", ""):gsub("%s+$", "") or ""
+        stat = stat:gsub("^.*movement speed$", "speed"):gsub("^.*run speed$", "speed"):gsub("^mounted speed$", "speed")
+        if stat:find("chance to hit") then stat = "hit"
+        elseif stat:find("critical") then stat = "crit" end
+        for _, cut in ipairs({ " when", " while", " against", " versus", " vs", " in ", " and " }) do
+          local i = stat:find(cut, 1, true)
+          if i then stat = stat:sub(1, i - 1) end
+        end
+        if #stat > 18 then stat = stat:match("^(%a+)") or "" end
+        return "+" .. amt .. (stat ~= "" and (" " .. titleCase(stat)) or "")
+      end
+      return nil
+    end
+  end
+end
+
+-- Short tags: what the item gives and when. { text, on, detail } where
+-- detail is the longer form (zone names) for tooltips.
 function T.tags(itemId, ctx)
   local out = {}
   itemId = tonumber(itemId)
   if not itemId then return out end
-  local function add(text, on) out[#out + 1] = { text = text, on = on and true or false } end
-  local function zonesTag(prefix, zones)
-    local names, on = {}, false
+  local function add(cond, words, on, detail)
+    local amt = T.bonus(itemId, words)
+    out[#out + 1] = { text = cond .. (amt and (" " .. amt) or ""), on = on and true or false, detail = detail }
+  end
+  local function zoneInfo(zones)
+    local names, words, on = {}, {}, false
     for _, id in ipairs(zones) do
       local n = areaName(id)
       if n then
         names[#names + 1] = n
+        words[#words + 1] = lower(n)
         if ctx and (lower(n) == lower(ctx.zone) or lower(n) == lower(ctx.subzone) or lower(n) == lower(ctx.instanceName)) then on = true end
       end
     end
-    if #names > 0 then add(prefix .. table.concat(names, ", "), on) end
-    return on
+    return names, words, on
   end
-  local function biomesTag(prefix, entry)
+  local function biomeList(entry)
+    local list = {}
     for i = 2, #entry do
       local id = T.BIOME[entry[i]]
-      local b = id and IS.Biomes and IS.Biomes.name(id)
-      if b then add(prefix .. b, ctx and ctx.biomes and ctx.biomes[id]) end
+      if id and T.BIOME_SHORT[id] then list[#list + 1] = id end
     end
+    return list
   end
 
   local e = T.ITEMS[itemId]
   if e then
-    if e.zones then zonesTag("", e.zones) else biomesTag("", e) end
+    if e.zones then
+      local names, words, on = zoneInfo(e.zones)
+      if #names > 0 then add("Zone", words, on, table.concat(names, ", ")) end
+    else
+      for _, id in ipairs(biomeList(e)) do
+        add(T.BIOME_SHORT[id], BIOME_WORDS[id] or {}, ctx and ctx.biomes and ctx.biomes[id])
+      end
+    end
   end
   local states = {
-    { T.MOUNT_ITEMS, "Mounted", ctx and ctx.mounted },
-    { T.WATER_ITEMS, "Swimming", ctx and ctx.swimming },
-    { T.DAY_ITEMS, "Day", ctx and ctx.night == false },
-    { T.NIGHT_ITEMS, "Night", ctx and ctx.night },
+    { T.MOUNT_ITEMS, "Mounted", { "mount" }, ctx and ctx.mounted },
+    { T.WATER_ITEMS, "Swimming", { "swim", "water", "underwater" }, ctx and ctx.swimming },
+    { T.DAY_ITEMS, "Day", { "day" }, ctx and ctx.night == false },
+    { T.NIGHT_ITEMS, "Night", { "night" }, ctx and ctx.night },
   }
-  for _, s in ipairs(states) do
-    local se = s[1][itemId]
+  for _, st in ipairs(states) do
+    local se = st[1][itemId]
     if se then
-      add(s[2], s[3])
-      if se.zones then zonesTag(s[2] .. " in ", se.zones) end
-      if #se > 1 then biomesTag(s[2] .. " in ", se) end
+      local where, on, detail = {}, st[4], nil
+      if se.zones then
+        local names, _, zon = zoneInfo(se.zones)
+        if #names > 0 then where[#where + 1] = "Zone" detail = table.concat(names, ", ") on = on and zon end
+      end
+      local bl = biomeList(se)
+      if #bl > 0 then
+        local anyOn = false
+        for _, id in ipairs(bl) do
+          where[#where + 1] = T.BIOME_SHORT[id]
+          if ctx and ctx.biomes and ctx.biomes[id] then anyOn = true end
+        end
+        on = on and anyOn
+      end
+      add(st[2] .. (#where > 0 and (" (" .. table.concat(where, ", ") .. ")") or ""), st[3], on, detail)
     end
   end
   local m = T.MONSTER_ITEMS[itemId]
   if m then
     for i = 2, #m do
       local n = CREATURE_NAME[m[i]]
-      if n then add("vs " .. n, ctx and ((ctx.targetType and lower(ctx.targetType) == lower(n)) or (ctx.nearby and ctx.nearby[lower(n)]))) end
+      if n then
+        local word = lower(n):gsub("s$", "")
+        add(n, { word }, ctx and ((ctx.targetType and lower(ctx.targetType) == lower(n)) or (ctx.nearby and ctx.nearby[lower(n)])))
+      end
     end
   end
   local f = T.FAMILY_ITEMS[itemId]
   if f then
     for i = 2, #f do
       local n = FAMILY_NAME[f[i]]
-      if n then add("vs " .. n, false) end
+      if n then add(n, { (lower(n):gsub("s$", "")) }, false) end
     end
   end
   return out

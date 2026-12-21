@@ -1038,7 +1038,7 @@ local function slotMenu(btn)
   for _, e in ipairs(fittingItems(inv)) do
     carried[e.key] = true
     opts[#opts + 1] = { value = e.link, link = e.link,
-                        text = e.link .. (e.inv and " |cff777777(worn)|r" or "") .. IS.ItemTags.text(e.id, ctx),
+                        text = e.link .. IS.ItemTags.text(e.id, ctx),
                         checked = cur and cur.key == e.key }
   end
   if #opts == 1 then opts[#opts + 1] = { text = "Nothing in your bags fits.", disabled = true } end
@@ -1071,7 +1071,7 @@ local function slotTooltip(btn)
   if ref and not ref.empty then
     GameTooltip:SetHyperlink(ref.link or ("item:" .. ref.id))
     for _, tag in ipairs(IS.ItemTags.tags(ref.id, Cond.context())) do
-      GameTooltip:AddLine("GearSwapper+: " .. tag.text .. (tag.on and " (active here)" or ""),
+      GameTooltip:AddLine("GearSwapper+: " .. tag.text .. (tag.detail and (": " .. tag.detail) or "") .. (tag.on and " (active here)" or ""),
         tag.on and 0.4 or 0.6, tag.on and 0.85 or 0.62, tag.on and 0.45 or 0.66)
     end
   else

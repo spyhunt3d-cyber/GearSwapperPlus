@@ -711,13 +711,13 @@ test("item tags from Biome Ahead's tables", function()
     for _, t in ipairs(T.tags(id, ctx)) do out[#out + 1] = t.text .. (t.on and "*" or "") end
     return table.concat(out, "|")
   end
-  check("forest item", texts(18470, { biomes = { forest = true } }) == "Forest and Grassland*", texts(18470, { biomes = { forest = true } }))
-  check("forest item elsewhere", texts(18470, { biomes = {} }) == "Forest and Grassland")
+  check("forest item", texts(18470, { biomes = { forest = true } }) == "Forest*", texts(18470, { biomes = { forest = true } }))
+  check("forest item elsewhere", texts(18470, { biomes = {} }) == "Forest")
   check("carrot: mounted", texts(11122, { mounted = true }) == "Mounted*")
-  check("eskhandar: night, vs humanoid", texts(18205, { night = false }) == "Night|vs Humanoid", texts(18205, { night = false }))
+  check("eskhandar: night, vs humanoid", texts(18205, { night = false }) == "Night|Humanoid", texts(18205, { night = false }))
   check("plain item", texts(100, {}) == "")
   C_Map = { GetAreaInfo = function(id) return ({ [28] = "Western Plaguelands", [139] = "Eastern Plaguelands", [2057] = "Scholomance", [2017] = "Stratholme" })[id] end }
-  check("seal of the dawn: zones", texts(13209, { zone = "Eastern Plaguelands", subzone = "" }) == "Western Plaguelands, Eastern Plaguelands, Scholomance, Stratholme*|vs Undead",
+  check("seal of the dawn: zones", texts(13209, { zone = "Eastern Plaguelands", subzone = "" }) == "Zone*|Undead",
     texts(13209, { zone = "Eastern Plaguelands", subzone = "" }))
   C_Map = nil
   check("menu text colours", T.text(11122, { mounted = true }):find("|cff66d973Mounted|r", 1, true) ~= nil)
@@ -828,7 +828,7 @@ test("item tags: own additions (named zones, mountain pauldrons)", function()
   local T = IS.ItemTags
   local tags = T.tags(279851, { zone = "Riverglades", subzone = "" })
   local found
-  for _, t in ipairs(tags) do if t.text:find("Riverglades") then found = t end end
+  for _, t in ipairs(tags) do if t.detail and t.detail:find("Riverglades") then found = t end end
   check("riverglades tag", found and found.on, found and found.text)
   check("pauldrons mountain", #T.tags(278915, {}) == 1)
 end)
@@ -877,6 +877,24 @@ test("enchants: read from the item tooltip", function()
   check("typed line", I.enchant("|Hitem:100:929|h[x]|h") == "+7 Stamina")
   check("no enchant", I.enchant("|Hitem:100:0|h[x]|h") == nil)
   check("temp", I.tempEnchant(16) == "Brilliant Wizard Oil", I.tempEnchant(16))
+  _G.C_TooltipInfo = nil
+end)
+
+test("item tags: bonus amounts from the Equip: line", function()
+  load()
+  local T = IS.ItemTags
+  _G.C_TooltipInfo = { GetHyperlink = function(l)
+    if l == "item:11122" then return { lines = { { leftText = "Carrot on a Stick" }, { leftText = "Equip: Increases speed by 3% while mounted." } } } end
+    if l == "item:13209" then return { lines = { { leftText = "Equip: +81 Attack Power when fighting Undead." } } } end
+    return { lines = { { leftText = "x" } } }
+  end }
+  local t = T.tags(11122, {})
+  check("mounted speed", t[1].text == "Mounted +3% Speed", t[1].text)
+  local u
+  for _, x in ipairs(T.tags(13209, {})) do if x.text:find("^Undead") then u = x.text end end
+  check("undead ap", u == "Undead +81 Attack Power", u)
+  _G.C_TooltipInfo = { GetHyperlink = function() return { lines = { { leftText = "Equip: Increases your chance to hit by 2% while in a Snowy area." } } } end }
+  check("hit", T.bonus(5, { "snow" }) == "+2% Hit", T.bonus(5, { "snow" }))
   _G.C_TooltipInfo = nil
 end)
 

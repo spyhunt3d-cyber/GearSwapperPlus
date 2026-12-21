@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1 (December 2026)
+
+- Shorter item tags in the slot menu: what the item gives and when, such as "Mounted +3% Speed", "Undead +81 Attack Power", "Snowy" or "Ogres". Biomes are one word, and zone lists are just "Zone" (the zone names are in the slot's tooltip). The amount comes from the item's own Equip: line when the game has it.
+- The slot menu no longer marks the item you're wearing.
+
 ## 0.8.0 (December 2026)
 
 - **Stats panel shows the whole character sheet:** attributes, melee, ranged, spell, defense and resistances, as the game reports them for your character (NOW), with the outfit's value (OUTFIT) and the difference (CHANGE). Stats that are zero both ways are hidden, other item stats such as weapon DPS are listed at the end, and the panel scrolls with the mouse wheel. The outfit column adds its items' stats; talents and conversions such as Agility to crit aren't estimated. In combat, the last clean reading is shown.
