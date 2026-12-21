@@ -761,5 +761,54 @@ test("gathering node in front of you swaps gloves", function()
   C_TooltipInfo = nil
 end)
 
+test("outfits: worn by a rule, by hand, deleted; icons", function()
+  G.inv[13], G.inv[11] = link(100), link(200)
+  G.bags[0][1], G.bags[0][2], G.bags[0][3] = link(101), link(201), link(102)
+  load()
+  local R = IS.Rules
+  local o = R.newOutfit("Fire Resist")
+  R.setSlot("outfit:" .. o.id, 13, link(101))
+  R.setSlot("outfit:" .. o.id, 11, link(201))
+  check("outfit slots", R.slotsOf("outfit:" .. o.id)[13].id == 101)
+  -- a rule wearing it, with its own trinket on top
+  local r = R.new("Molten Core")
+  R.addCondition(r, "mounted")
+  R.setRuleOutfit(r, o.id)
+  R.setSlot(r, 13, link(102))
+  local merged = R.ruleSlots(r)
+  check("merged: rule wins", merged[13].id == 102 and merged[11].id == 201)
+  G.mounted = true
+  IS.Engine.tick() settle(1)
+  check("rule wears outfit ring", wears(11) == 201, wears(11))
+  check("rule's own trinket", wears(13) == 102, wears(13))
+  G.mounted = false
+  IS.Engine.tick() settle(1)
+  check("off again", wears(11) == 200 and wears(13) == 100)
+  -- by hand: beats rules and the set
+  R.wear(o.id)
+  settle(1)
+  check("worn by hand", wears(13) == 101 and wears(11) == 201, tostring(wears(13)) .. " " .. tostring(wears(11)))
+  check("status names it", IS.Engine.active[1].name == "Fire Resist (worn by hand)")
+  R.wear(nil)
+  settle(1)
+  check("taken off", wears(13) == 100 and wears(11) == 200)
+  -- icons: default from the first item, then chosen
+  IS.Items.icon = function() return "Interface\\Icons\\T" end
+  check("default icon", R.iconOf("outfit:" .. o.id) == "Interface\\Icons\\T")
+  R.setIcon(r, "Interface\\Icons\\Spell_Fire_Fire")
+  check("chosen icon", R.iconOf(r) == "Interface\\Icons\\Spell_Fire_Fire")
+  R.setIcon("base:1", "X")
+  check("set icon", IS:Set(1).icon == "X")
+  -- slash commands for macros
+  IS:Slash("wear Fire Resist")
+  check("/gsw wear", IS.char.wearing == o.id)
+  IS:Slash("takeoff")
+  check("/gsw takeoff", IS.char.wearing == nil)
+  -- deleting the outfit unhooks the rule
+  R.wear(o.id)
+  R.deleteOutfit(o.id)
+  check("deleted", R.getOutfit(o.id) == nil and r.outfit == nil and IS.char.wearing == nil)
+end)
+
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

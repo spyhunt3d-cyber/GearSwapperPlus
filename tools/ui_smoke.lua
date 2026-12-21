@@ -123,6 +123,38 @@ do
   UI:Refresh()
   print("stats ok")
 end
+-- outfits and icons in the window
+do
+  local UI, R = IS.UI, IS.Rules
+  local o = R.newOutfit("Gathering")
+  R.captureWorn("outfit:" .. o.id)
+  UI.sel = "outfit:" .. o.id
+  UI:Refresh()
+  R.wear(o.id)
+  UI:Refresh()
+  local r = R.new("Herbs")
+  R.setRuleOutfit(r, o.id)
+  UI.sel = r.id
+  UI:Refresh()
+  local picked
+  local realOpen = UI.openMenu
+  UI.openMenu = function(_, opts, onPick) picked = { opts = opts, pick = onPick } end
+  UI.iconMenu(obj(), "outfit:" .. o.id)
+  assert(picked and picked.opts[1].text == "Choose Icon", "icon menu")
+  picked.pick("Interface\\Icons\\INV_Pick_02")
+  assert(R.iconOf("outfit:" .. o.id) == "Interface\\Icons\\INV_Pick_02", "icon chosen")
+  UI.frame.outfitBtn:GetScript("OnClick")(UI.frame.outfitBtn)
+  assert(picked.opts[1].text == "Wear an Outfit", "outfit menu")
+  UI.frame.newBtn:GetScript("OnClick")(UI.frame.newBtn)
+  picked.pick("outfit")
+  assert(R.outfitId(UI.sel), "new outfit selected")
+  UI.openMenu = realOpen
+  R.deleteOutfit(o.id)
+  UI.sel = "outfit:" .. o.id
+  UI:Refresh()
+  assert(not R.outfitId(UI.sel) or R.getOutfit(R.outfitId(UI.sel)), "deleted outfit deselected")
+  print("outfits ok")
+end
 -- scale grip: drag bigger, then right-click back to normal
 do
   local f = IS.UI.frame

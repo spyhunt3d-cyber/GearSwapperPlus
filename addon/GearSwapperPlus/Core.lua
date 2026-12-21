@@ -44,6 +44,9 @@ local function newChar()
     nextId = 1,
     sets = {},       -- [talent group] = { name, slots = { [invSlot] = item ref }, init }:
                      -- what to wear when no rule claims a slot, one set per spec
+    outfits = {},    -- ordered list of { id, name, icon, slots }: named outfits (Rules.lua)
+    nextOutfitId = 1,
+    wearing = nil,   -- id of an outfit put on by hand (wins over every rule)
     paused = false,
     quiet = false,   -- true: no chat message per swap
   }
@@ -81,6 +84,8 @@ IS.SLASH_HELP = {
   "/gsw pause | resume - Stop or restart swapping.",
   "/gsw status - Where you are, which rules apply, and what's missing.",
   "/gsw normal - Save what you're wearing as this spec's set.",
+  "/gsw wear <outfit> - Put an outfit on by hand (it wins over every rule).",
+  "/gsw takeoff - Take that outfit off again.",
   "/gsw where - Print the current instance name and ID.",
   "/gsw node - What the game reports for the gathering node in front of you.",
   "/gsw quiet - Turn the chat message for each swap on or off.",
@@ -138,6 +143,21 @@ function IS:Slash(msg)
   elseif cmd == "normal" or cmd == "base" then
     self.Engine.captureBase()
     self:Print(self:Set().name .. " saved from what you're wearing.")
+  elseif cmd == "wear" then
+    local want = rest:lower():gsub("^%s+", ""):gsub("%s+$", "")
+    for _, o in ipairs(self.Rules.outfits()) do
+      if o.name:lower() == want then
+        self.Rules.wear(o.id)
+        self:Print("wearing " .. o.name .. " by hand (/gsw takeoff to stop).")
+        return
+      end
+    end
+    local names = {}
+    for _, o in ipairs(self.Rules.outfits()) do names[#names + 1] = o.name end
+    self:Print("no outfit called \"" .. want .. "\". Outfits: " .. (#names > 0 and table.concat(names, ", ") or "none yet"))
+  elseif cmd == "takeoff" then
+    self.Rules.wear(nil)
+    self:Print("outfit taken off.")
   elseif cmd == "node" then
     local G = self.Gather
     local on = G.softTargetOn()

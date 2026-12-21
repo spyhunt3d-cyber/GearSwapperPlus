@@ -56,10 +56,19 @@ end
 ----------------------------------------------------------------------
 function E.resolve(ctx)
   local claims, active = {}, {}
+  -- an outfit put on by hand wins over every rule
+  local worn = IS.char.wearing and IS.Rules.getOutfit(IS.char.wearing)
+  if worn then
+    local pseudo = { id = "outfit:" .. worn.id, name = worn.name .. " (worn by hand)", outfitWorn = worn.id }
+    active[#active + 1] = pseudo
+    for inv, ref in pairs(worn.slots) do
+      if S.byId[inv] then claims[inv] = { item = ref, rule = pseudo } end
+    end
+  end
   for _, rule in ipairs(IS.char.rules) do
     if rule.enabled ~= false and Cond.matches(rule, ctx) then
       active[#active + 1] = rule
-      for inv, ref in pairs(rule.slots or {}) do
+      for inv, ref in pairs(IS.Rules.ruleSlots(rule)) do
         if claims[inv] == nil and S.byId[inv] then
           claims[inv] = { item = ref, rule = rule }
         end

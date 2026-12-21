@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 (December 2026)
+
+- **Outfits:** save whole sets of gear under a name (New > New Outfit takes what you wear), in a new Outfits section. A rule can wear an outfit with its Outfit button, and the rule's own slots still go on top. Put one on by hand with Wear Now (right-click an outfit, or `/gsw wear <name>` for macros): it wins over every rule until you take it off (`/gsw takeoff`).
+- **Icons** for rules, talent sets and outfits: click the icon beside the name, or right-click > Choose Icon. Pick from the icons of its own items or a few common ones. Without a choice, the first item's icon is used.
+
 ## 0.5.0 (December 2026)
 
 - **Item tags in the slot menu:** each item shows what makes it special (its biome, a zone, Mounted, Swimming, Day or Night, or "vs Elemental" and other creature types), in green when it applies where you are now. Hover an item in the menu to see its tooltip beside it. Item data from Biome Ahead by Lahume-wow (MIT licence).

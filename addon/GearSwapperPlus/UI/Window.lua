@@ -247,24 +247,33 @@ end
 ----------------------------------------------------------------------
 -- Selection
 ----------------------------------------------------------------------
--- UI.sel is a rule id, or "base:<spec>" for a spec's normal set.
+-- UI.sel is a rule id, "base:<spec>" for a spec's set, or "outfit:<id>".
 UI.sel = nil
 
-local function isSet(x) return type(x) == "string" end
+local function isSet(x) return type(x) == "string" and x:find("^base:") ~= nil end
+local function isOutfit(x) return Rl.outfitId(x) ~= nil end
+local function outfitOf(key) return (Rl.getOutfit(Rl.outfitId(key))) end
 
 local function activeSetKey() return "base:" .. IS.Specs.active() end
 
 local function selRule()
-  if UI.sel == nil or isSet(UI.sel) then return nil end
+  if UI.sel == nil or type(UI.sel) == "string" then return nil end
   return (Rl.get(UI.sel))
 end
 
 local function target()
-  if isSet(UI.sel) then return UI.sel end
+  if type(UI.sel) == "string" then return UI.sel end
   return selRule()
 end
 
 local function setOf(key) return IS:Set(Rl.setGroup(key)) end
+
+-- Name of any list entry (set key, outfit key or rule).
+local function nameOf(e)
+  if isSet(e) then return setOf(e).name end
+  if isOutfit(e) then local o = outfitOf(e) return o and o.name or "?" end
+  return e.name
+end
 
 local function isActive(rule)
   for _, r in ipairs(IS.Engine.active or {}) do
@@ -276,13 +285,16 @@ end
 ----------------------------------------------------------------------
 -- Left: rule list
 ----------------------------------------------------------------------
--- Two sections: each talent spec's set, then the rules. Header and note rows
+-- Three sections: each talent spec's set, the outfits, then the rules. Header and note rows
 -- are tables with .header / .note and can't be selected.
 local function isLabelRow(e) return type(e) == "table" and (e.header or e.note) ~= nil end
 
 local function listEntries()
   local out = { { header = "TALENT SETS" } }
   for g = 1, IS.Specs.count() do out[#out + 1] = "base:" .. g end
+  out[#out + 1] = { header = "OUTFITS", gap = true }
+  for _, o in ipairs(Rl.outfits()) do out[#out + 1] = "outfit:" .. o.id end
+  if #Rl.outfits() == 0 then out[#out + 1] = { note = "No outfits yet." } end
   out[#out + 1] = { header = "RULES", gap = true }
   for _, r in ipairs(IS.char.rules) do out[#out + 1] = r end
   if #IS.char.rules == 0 then out[#out + 1] = { note = "No rules yet." } end
@@ -312,12 +324,25 @@ local function drawList()
       row.count:SetText("")
       setColor(row.dot, C.bg)
       setColor(row.bg, C.bg)
+      row.icon:Hide()
     elseif e then
       row:Show()
       row.entry = e
-      row.name:SetPoint("LEFT", 20, 0)
+      row.name:SetPoint("LEFT", 36, 0)
+      local icon = Rl.iconOf(e)
+      row.icon:SetTexture(icon or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+      row.icon:SetAlpha(icon and 1 or 0.35)
+      row.icon:Show()
       local selected
-      if isSet(e) then
+      if isOutfit(e) then
+        local o = outfitOf(e)
+        local worn = o and IS.char.wearing == o.id
+        row.name:SetText(o and o.name or "?")
+        textColor(row.name, worn and C.gold or C.text)
+        row.count:SetText(countSlots(o and o.slots))
+        setColor(row.dot, worn and C.gold or C.line)
+        selected = UI.sel == e
+      elseif isSet(e) then
         local set, worn = setOf(e), e == activeSetKey()
         row.name:SetText(set.name)
         textColor(row.name, worn and C.gold or C.muted)
@@ -341,7 +366,7 @@ local function drawList()
   local rule = selRule()
   local idx
   if rule then _, idx = Rl.get(rule.id) end
-  f.delBtn:SetActive(rule ~= nil)
+  f.delBtn:SetActive(rule ~= nil or isOutfit(UI.sel))
   f.upBtn:SetActive(idx ~= nil and idx > 1)
   f.downBtn:SetActive(idx ~= nil and idx < #IS.char.rules)
 end
@@ -350,8 +375,8 @@ function UI.startRename(row)
   local rb = UI.frame.renameBox
   rb.rule = row.entry
   rb:ClearAllPoints()
-  rb:SetPoint("LEFT", row, "LEFT", 16, 0)
-  rb:SetText(isSet(row.entry) and setOf(row.entry).name or row.entry.name)
+  rb:SetPoint("LEFT", row, "LEFT", 32, 0)
+  rb:SetText(nameOf(row.entry))
   rb:Show()
   rb:SetFocus()
   rb:HighlightText()
@@ -372,22 +397,49 @@ local function buildList(f)
     row.dot = row:CreateTexture(nil, "ARTWORK")
     row.dot:SetSize(6, 6)
     row.dot:SetPoint("LEFT", 8, 0)
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(14, 14)
+    row.icon:SetPoint("LEFT", 17, 0)
+    row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     row.name = label(row, 12, C.text)
-    row.name:SetPoint("LEFT", 20, 0)
+    row.name:SetPoint("LEFT", 36, 0)
     row.name:SetPoint("RIGHT", -28, 0)
     row.count = label(row, 10, C.muted, "RIGHT")
     row.count:SetPoint("RIGHT", -8, 0)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", function(self, mouse)
       if isLabelRow(self.entry) then return end
-      UI.sel = isSet(self.entry) and self.entry or self.entry.id
+      UI.sel = type(self.entry) == "string" and self.entry or self.entry.id
       UI:Refresh()
-      if mouse == "RightButton" and isSet(self.entry) then
+      if mouse == "RightButton" and isOutfit(self.entry) then
+        local o = outfitOf(self.entry)
+        if not o then return end
+        local wearing = IS.char.wearing == o.id
+        UI.openMenu(self, {
+          { title = true, text = o.name },
+          { value = "wear", text = wearing and "Take Off" or "Wear Now" },
+          { value = "rename", text = "Rename" },
+          { value = "icon", text = "Choose Icon" },
+          { value = "capture", text = "Save Current Gear" },
+          { value = "delete", text = "|cfff26666Delete|r" },
+        }, function(v)
+          if v == "wear" then Rl.wear(not wearing and o.id or nil)
+          elseif v == "rename" then UI.startRename(self)
+          elseif v == "icon" then UI.iconMenu(self, self.entry)
+          elseif v == "capture" then Rl.captureWorn(self.entry)
+          elseif v == "delete" then
+            Rl.deleteOutfit(o.id)
+            UI.sel = activeSetKey()
+            UI:Refresh()
+          end
+        end)
+      elseif mouse == "RightButton" and isSet(self.entry) then
         local key = self.entry
         local g = Rl.setGroup(key)
         local opts = {
           { title = true, text = setOf(key).name },
           { value = "rename", text = "Rename" },
+          { value = "icon", text = "Choose Icon" },
           { value = "capture", text = "Save Current Gear" },
         }
         local specName = IS.Specs.name(g)
@@ -396,6 +448,7 @@ local function buildList(f)
         end
         UI.openMenu(self, opts, function(v)
           if v == "rename" then UI.startRename(self)
+          elseif v == "icon" then UI.iconMenu(self, key)
           elseif v == "capture" then IS.Engine.captureBase(g)
           elseif v == "specname" then Rl.resetSetName(g) end
         end)
@@ -404,9 +457,11 @@ local function buildList(f)
         UI.openMenu(self, {
           { title = true, text = r.name },
           { value = "rename", text = "Rename" },
+          { value = "icon", text = "Choose Icon" },
           { value = "toggle", text = r.enabled == false and "Enable" or "Disable" },
         }, function(v)
           if v == "rename" then UI.startRename(self)
+          elseif v == "icon" then UI.iconMenu(self, r)
           elseif v == "toggle" then Rl.setEnabled(r, r.enabled == false) end
         end)
       end
@@ -417,6 +472,17 @@ local function buildList(f)
     row:SetScript("OnEnter", function(self)
       if isLabelRow(self.entry) then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      if isOutfit(self.entry) then
+        local o = outfitOf(self.entry)
+        GameTooltip:AddLine(o and o.name or "?")
+        GameTooltip:AddLine(o and IS.char.wearing == o.id and "Worn by hand now" or "A named outfit", 1, 1, 1)
+        local users = {}
+        for _, r in ipairs(IS.char.rules) do if o and r.outfit == o.id then users[#users + 1] = r.name end end
+        if #users > 0 then GameTooltip:AddLine("Worn by: " .. table.concat(users, ", "), 0.6, 0.62, 0.66, true) end
+        GameTooltip:AddLine("Double-click to rename. Right-click for more.", 0.31, 0.76, 0.97)
+        GameTooltip:Show()
+        return
+      end
       if isSet(self.entry) then
         local g = Rl.setGroup(self.entry)
         GameTooltip:AddLine(setOf(self.entry).name)
@@ -442,6 +508,7 @@ local function buildList(f)
   local rb = editBox(panel, LEFT_W - 24, LIST_ROW - 1, function(text)
     local r = f.renameBox.rule
     if isSet(r) then Rl.renameSet(Rl.setGroup(r), text)
+    elseif isOutfit(r) then Rl.renameOutfit(outfitOf(r), text)
     elseif r then Rl.rename(r, text) end
   end)
   rb:SetFrameLevel(panel:GetFrameLevel() + 10)
@@ -456,17 +523,28 @@ local function buildList(f)
 
   local y = -TITLE_H - 10 - LIST_ROWS * LIST_ROW - 8
   -- widths sized to their words (New, Delete/Confirm, Up, Down), 200 px in all
-  f.newBtn = button(f, 50, 22, "New", function()
-    local r = Rl.new()
-    UI.sel = r.id
-    UI:Refresh()
-    f.nameBox:SetFocus()
-    f.nameBox:HighlightText()
+  f.newBtn = button(f, 50, 22, "New", function(self)
+    UI.openMenu(self, {
+      { value = "rule", text = "New Rule" },
+      { value = "outfit", text = "New Outfit (from what you wear)" },
+    }, function(v)
+      if v == "outfit" then
+        local o = Rl.newOutfit()
+        Rl.captureWorn("outfit:" .. o.id)
+        UI.sel = "outfit:" .. o.id
+      else
+        UI.sel = Rl.new().id
+      end
+      UI:Refresh()
+      f.nameBox:SetFocus()
+      f.nameBox:HighlightText()
+    end)
   end)
   f.newBtn:SetPoint("TOPLEFT", 10, y)
   f.delBtn = button(f, 60, 22, "Delete", function(self)
     local rule = selRule()
-    if not rule then return end
+    local outfit = isOutfit(UI.sel) and outfitOf(UI.sel)
+    if not rule and not outfit then return end
     if not self.armed then
       self.armed = true
       self.text:SetText("Confirm")
@@ -475,7 +553,7 @@ local function buildList(f)
     end
     self.armed = false
     self.text:SetText("Delete")
-    Rl.delete(rule.id)
+    if outfit then Rl.deleteOutfit(outfit.id) else Rl.delete(rule.id) end
     UI.sel = activeSetKey()
     UI:Refresh()
   end)
@@ -508,16 +586,37 @@ local SW = W - SX - 12                -- slots column width
 local TOP = -TITLE_H - 10
 
 local function buildHeader(f)
-  f.nameBox = editBox(f, 200, 24, function(text)
+  -- icon of the selected rule, set or outfit: click to choose another
+  f.iconBtn = CreateFrame("Button", nil, f)
+  f.iconBtn:SetSize(24, 24)
+  f.iconBtn:SetPoint("TOPLEFT", CX, TOP)
+  fill(f.iconBtn, C.panel)
+  f.iconBtn.edges = border(f.iconBtn, C.line)
+  f.iconBtn.tex = f.iconBtn:CreateTexture(nil, "ARTWORK")
+  f.iconBtn.tex:SetPoint("TOPLEFT", 1, -1)
+  f.iconBtn.tex:SetPoint("BOTTOMRIGHT", -1, 1)
+  f.iconBtn.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  f.iconBtn:SetScript("OnClick", function(self) local t = target() if t then UI.iconMenu(self, t) end end)
+  f.iconBtn:SetScript("OnEnter", function(self)
+    recolor(self.edges, C.accent)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine("Choose Icon")
+    GameTooltip:Show()
+  end)
+  f.iconBtn:SetScript("OnLeave", function(self) recolor(self.edges, C.line) GameTooltip:Hide() end)
+
+  f.nameBox = editBox(f, 172, 24, function(text)
     if isSet(UI.sel) then
       Rl.renameSet(Rl.setGroup(UI.sel), text)
+    elseif isOutfit(UI.sel) then
+      Rl.renameOutfit(outfitOf(UI.sel), text)
     else
       local r = selRule()
       if r then Rl.rename(r, text) end
     end
     UI:Refresh()
   end)
-  f.nameBox:SetPoint("TOPLEFT", CX, TOP)
+  f.nameBox:SetPoint("LEFT", f.iconBtn, "RIGHT", 4, 0)
 
   f.enabledBtn = button(f, 76, 24, "", function()
     local r = selRule()
@@ -534,6 +633,20 @@ local function buildHeader(f)
     }, function(v) Rl.setMatch(r, v) end)
   end)
   f.matchBtn:SetPoint("LEFT", f.enabledBtn, "RIGHT", 8, 0)
+
+  -- a rule can wear an outfit; its own slots go on top
+  f.outfitBtn = button(f, 170, 24, "", function(self)
+    local r = selRule()
+    if not r then return end
+    local opts = { { title = true, text = "Wear an Outfit" }, { value = 0, text = "No Outfit", checked = r.outfit == nil } }
+    for _, o in ipairs(Rl.outfits()) do
+      local icon = Rl.iconOf("outfit:" .. o.id)
+      opts[#opts + 1] = { value = o.id, text = (icon and ("|T" .. icon .. ":14:14|t ") or "") .. o.name, checked = r.outfit == o.id }
+    end
+    if #Rl.outfits() == 0 then opts[#opts + 1] = { text = "No outfits yet: New > New Outfit.", disabled = true } end
+    UI.openMenu(self, opts, function(v) Rl.setRuleOutfit(r, v ~= 0 and v or nil) end)
+  end)
+  f.outfitBtn:SetPoint("LEFT", f.matchBtn, "RIGHT", 8, 0)
 
   -- for a spec's set: which spec it belongs to, beside the name box
   f.baseTitle = label(f, 11, C.gold)
@@ -731,6 +844,25 @@ local function buildConditions(f)
     end
   end)
   f.captureBtn:SetPoint("TOPLEFT", f.baseHelp, "BOTTOMLEFT", 0, -10)
+
+  -- Outfit explanation and Wear Now / Take Off
+  f.outfitHelp = label(f, 11, C.text)
+  f.outfitHelp:SetPoint("TOPLEFT", CX, TOP - 56)
+  f.outfitHelp:SetWidth(CW)
+  if f.outfitHelp.SetWordWrap then f.outfitHelp:SetWordWrap(true) end
+  f.outfitHelp:SetText("A named outfit. Put it on by hand, or pick it in a rule's Outfit button so the rule wears it.")
+  f.wearBtn = button(f, 180, 24, "Wear Now", function()
+    local o = outfitOf(UI.sel)
+    if o then Rl.wear(IS.char.wearing ~= o.id and o.id or nil) end
+  end)
+  f.wearBtn:SetPoint("TOPLEFT", f.outfitHelp, "BOTTOMLEFT", 0, -10)
+  f.wearBtn:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(IS.char.wearing and "Take Off" or "Wear Now")
+    GameTooltip:AddLine("Worn by hand, an outfit wins over every rule until you take it off.", 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  f.wearBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
   f.captureBtn:HookScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine("Save Current Gear")
@@ -1002,7 +1134,7 @@ end
 local function drawSlots()
   local f = UI.frame
   local t = target()
-  local slots = t and Rl.slotsOf(t) or {}
+  local slots = t and (type(t) == "table" and Rl.ruleSlots(t) or Rl.slotsOf(t)) or {}
   local have = {}
   for _, e in ipairs(I.scan()) do
     have[e.key] = true
@@ -1082,8 +1214,8 @@ end
 -- inv -> link of what the outfit wears there (nil = nothing)
 function UI.outfit(t)
   local out = {}
-  local slots = t and Rl.slotsOf(t) or {}
-  local base = (t and not isSet(t)) and Rl.slotsOf(activeSetKey()) or {}
+  local slots = t and (type(t) == "table" and Rl.ruleSlots(t) or Rl.slotsOf(t)) or {}
+  local base = (t and type(t) == "table") and Rl.slotsOf(activeSetKey()) or {}
   for _, s in ipairs(S.LIST) do
     local ref = slots[s.id] or base[s.id]
     if ref then
@@ -1295,17 +1427,32 @@ end
 function UI:Refresh()
   local f = self.frame
   if not f or not f:IsShown() then return end
-  if not isSet(UI.sel) and not selRule() then UI.sel = activeSetKey() end
+  if not isSet(UI.sel) and not isOutfit(UI.sel) and not selRule() then UI.sel = activeSetKey() end
   if isSet(UI.sel) and Rl.setGroup(UI.sel) > IS.Specs.count() then UI.sel = activeSetKey() end
+  if isOutfit(UI.sel) and not outfitOf(UI.sel) then UI.sel = activeSetKey() end
   local rule = selRule()
-  local isBase = rule == nil
+  local outfit = isOutfit(UI.sel) and outfitOf(UI.sel)
+  local isBase = rule == nil and not outfit
 
+  local icon = Rl.iconOf(target())
+  f.iconBtn.tex:SetTexture(icon or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+  f.iconBtn.tex:SetAlpha(icon and 1 or 0.4)
   f.baseTitle:SetShown(isBase)
   f.baseHelp:SetShown(isBase)
   f.captureBtn:SetShown(isBase)
-  f.enabledBtn:SetShown(not isBase)
-  f.matchBtn:SetShown(not isBase)
-  f.whenLabel:SetShown(not isBase)
+  f.outfitHelp:SetShown(outfit and true or false)
+  f.wearBtn:SetShown(outfit and true or false)
+  f.enabledBtn:SetShown(rule ~= nil)
+  f.matchBtn:SetShown(rule ~= nil)
+  f.outfitBtn:SetShown(rule ~= nil)
+  f.whenLabel:SetShown(rule ~= nil)
+  if outfit then
+    if not f.nameBox:HasFocus() then f.nameBox:SetText(outfit.name) end
+    local wearing = IS.char.wearing == outfit.id
+    f.wearBtn.text:SetText(wearing and "Take Off" or "Wear Now")
+    f.wearBtn.color = wearing and C.gold or C.text
+    textColor(f.wearBtn.text, f.wearBtn.color)
+  end
   if isBase then
     local g = Rl.setGroup(UI.sel)
     if not f.nameBox:HasFocus() then f.nameBox:SetText(setOf(UI.sel).name) end
@@ -1318,6 +1465,9 @@ function UI:Refresh()
     f.enabledBtn.color = on and C.green or C.red
     textColor(f.enabledBtn.text, f.enabledBtn.color)
     f.matchBtn.text:SetText(rule.match == "any" and "Match Any" or "Match All")
+    local o = rule.outfit and Rl.getOutfit(rule.outfit)
+    f.outfitBtn.text:SetText(o and ("Outfit: " .. o.name) or "Outfit: None")
+    textColor(f.outfitBtn.text, o and C.text or C.muted)
   end
 
   drawList()
@@ -1330,6 +1480,59 @@ end
 
 function UI:Open()
   self:Build():Show()
+end
+
+----------------------------------------------------------------------
+-- Icon picker: the icons of the target's own items, then a few common ones.
+----------------------------------------------------------------------
+UI.COMMON_ICONS = {
+  { "Interface\\Icons\\INV_Misc_Gear_01", "Gear" },
+  { "Interface\\Icons\\Ability_Mount_RidingHorse", "Mount" },
+  { "Interface\\Icons\\INV_Misc_Flower_02", "Herbs" },
+  { "Interface\\Icons\\INV_Pick_02", "Mining" },
+  { "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", "Skinning" },
+  { "Interface\\Icons\\INV_Shield_06", "Tank" },
+  { "Interface\\Icons\\INV_Sword_04", "Damage" },
+  { "Interface\\Icons\\Spell_Holy_HolyBolt", "Healing" },
+  { "Interface\\Icons\\Spell_Fire_Fire", "Fire" },
+  { "Interface\\Icons\\Spell_Frost_FrostShock", "Frost" },
+  { "Interface\\Icons\\Spell_Nature_Regeneration", "Nature" },
+  { "Interface\\Icons\\Spell_Shadow_ShadowBolt", "Shadow" },
+  { "Interface\\Icons\\Spell_Arcane_StarFire", "Arcane" },
+  { "Interface\\Icons\\INV_Misc_Fish_02", "Fishing" },
+  { "Interface\\Icons\\Ability_Hunter_SniperShot", "PvP" },
+}
+
+function UI.iconMenu(anchor, t)
+  local obj = Rl.objOf(t)
+  if not obj then return end
+  local opts = { { title = true, text = "Choose Icon" },
+    { value = "#default", text = "First Item's Icon", checked = obj.icon == nil } }
+  local slots = type(t) == "table" and Rl.ruleSlots(t) or Rl.slotsOf(t)
+  local seen = {}
+  local items = {}
+  for _, sl in ipairs(S.LIST) do
+    local ref = slots[sl.id]
+    if ref and not ref.empty then
+      local icon = I.icon(ref.link or ref.id)
+      if icon and not seen[icon] then
+        seen[icon] = true
+        items[#items + 1] = { value = icon, text = "|T" .. icon .. ":16:16|t  " .. (I.plainName(ref) or S.name(sl.id)),
+                              checked = obj.icon == icon }
+      end
+    end
+  end
+  if #items > 0 then
+    opts[#opts + 1] = { title = true, text = "From Its Items" }
+    for _, o in ipairs(items) do opts[#opts + 1] = o end
+  end
+  opts[#opts + 1] = { title = true, text = "Common" }
+  for _, c in ipairs(UI.COMMON_ICONS) do
+    if not seen[c[1]] then
+      opts[#opts + 1] = { value = c[1], text = "|T" .. c[1] .. ":16:16|t  " .. c[2], checked = obj.icon == c[1] }
+    end
+  end
+  UI.openMenu(anchor, opts, function(v) Rl.setIcon(t, v ~= "#default" and v or nil) end)
 end
 
 ----------------------------------------------------------------------
