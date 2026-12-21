@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2 (December 2026)
+
+- **Movement Speed** in the stats panel: your run speed now (100% is normal), and the outfit's, from run-speed items and the Minor Speed boot enchant. Speed bonuses don't stack, so the biggest one counts.
+
 ## 0.8.1 (December 2026)
 
 - Shorter item tags in the slot menu: what the item gives and when, such as "Mounted +3% Speed", "Undead +81 Attack Power", "Snowy" or "Ogres". Biomes are one word, and zone lists are just "Zone" (the zone names are in the slot's tooltip). The amount comes from the item's own Equip: line when the game has it.

@@ -1395,6 +1395,42 @@ local function bestSpellCrit()
   return best or num(call(GetSpellCritChance))
 end
 
+-- Run speed % from an item's tooltip (unconditional bonuses only; mounted,
+-- swimming and area bonuses are left to the item tags). Cached per link.
+local speedCache = {}
+local function itemRunSpeed(link)
+  if not link then return 0 end
+  if speedCache[link] then return speedCache[link] end
+  local best, read = 0, false
+  if C_TooltipInfo and C_TooltipInfo.GetHyperlink then
+    local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
+    if ok and type(data) == "table" and data.lines and #data.lines > 0 then
+      read = true
+      for _, l in ipairs(data.lines) do
+        local t = type(l.leftText) == "string" and not (issecretvalue and issecretvalue(l.leftText)) and l.leftText:lower()
+        if t and not t:find("mount") and not t:find("swim") and not t:find("while") and not t:find(" in ") then
+          local v = t:match("run speed by (%d+)%%") or t:match("movement speed by (%d+)%%")
+            or t:match("speed by (%d+)%%") or t:match("%+(%d+)%% run speed") or t:match("%+(%d+)%% movement speed")
+          v = tonumber(v) or (t:find("minor speed increase") and 8) or (t:find("^minor speed") and 8)
+          if v and v > best then best = v end
+        end
+      end
+    end
+  end
+  if read then speedCache[link] = best end
+  return best
+end
+
+-- Speed bonuses don't stack: an outfit gives its biggest one.
+local function outfitRunSpeed(links)
+  local best = 0
+  for _, link in pairs(links) do
+    local v = itemRunSpeed(link)
+    if v > best then best = v end
+  end
+  return best
+end
+
 -- Item stat keys (GetItemStats) that feed a sheet stat, matched by pattern.
 -- Groups and rows follow the character sheet; pct = shown as a percentage.
 UI.SHEET = {
@@ -1436,6 +1472,14 @@ UI.SHEET = {
     { "Block Value", function() return num(call(GetShieldBlock)) end, keys = { "^ITEM_MOD_BLOCK_VALUE" } },
     { "Health Regen (5 sec)", function() local r = num(call(GetHealthRegen)) return r and math.floor(r * 5 + 0.5) end,
       keys = { "^ITEM_MOD_HEALTH_REGEN" } },
+  } },
+  { "MOVEMENT", {
+    { "Movement Speed", function()
+        local run = num((select(2, call(GetUnitSpeed, "player"))))
+        return run and math.floor(run / 7 * 100 + 0.5)
+      end, pct = true, whole = true,
+      -- outfit: swap the worn speed bonus for the outfit's
+      extra = function(t) return outfitRunSpeed(UI.outfit(t)) - outfitRunSpeed(UI.outfit(nil)) end },
   } },
   { "RESISTANCES", {
     { "Fire Resistance", resist(2), keys = { "^RESISTANCE2_NAME$", "^ITEM_MOD_FIRE_RESISTANCE" } },
@@ -1493,9 +1537,10 @@ function UI.sheetRows(t)
       end
       for k in pairs(mine) do if keyMatches(r, k) then used[k] = true end end
       for k in pairs(worn) do if keyMatches(r, k) then used[k] = true end end
+      if r.extra then d = d + (r.extra(t) or 0) end
       local outfit = now and (now + d) or nil
       if (now and now ~= 0) or d ~= 0 then
-        rows[#rows + 1] = { name = r[1], now = now, outfit = outfit, change = d, pct = r.pct }
+        rows[#rows + 1] = { name = r[1], now = now, outfit = outfit, change = d, pct = r.pct, whole = r.whole }
       end
     end
     if #rows > 0 then
@@ -1520,8 +1565,9 @@ function UI.sheetRows(t)
   return out
 end
 
-local function fmtStat(v, pct)
+local function fmtStat(v, pct, whole)
   if v == nil then return "?" end
+  if pct and whole then return string.format("%d%%", v) end
   if pct then return string.format("%.2f%%", v) end
   return UI.statNum(v)
 end
@@ -1649,11 +1695,11 @@ local function drawStats()
     elseif e then
       r.name:SetText(e.name)
       textColor(r.name, C.text)
-      r.now:SetText(fmtStat(e.now, e.pct))
-      r.value:SetText(fmtStat(e.outfit, e.pct))
+      r.now:SetText(fmtStat(e.now, e.pct, e.whole))
+      r.value:SetText(fmtStat(e.outfit, e.pct, e.whole))
       local d = e.change or 0
       local txt = ""
-      if d > 0.005 then txt = "+" .. fmtStat(d, e.pct) elseif d < -0.005 then txt = fmtStat(d, e.pct) end
+      if d > 0.005 then txt = "+" .. fmtStat(d, e.pct, e.whole) elseif d < -0.005 then txt = fmtStat(d, e.pct, e.whole) end
       r.diff:SetText(txt)
       textColor(r.diff, d > 0 and C.green or C.red)
       textColor(r.value, d > 0.005 and C.green or (d < -0.005 and C.red or C.text))

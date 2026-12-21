@@ -170,12 +170,14 @@ do
   UnitArmor = function() return 900, 1043 end
   GetCritChance = function() return 5.5 end
   GetDodgeChance = function() return 4.25 end
+  GetUnitSpeed = function() return 0, 7, 7, 4.72 end
   local rows = IS.UI.sheetRows(nil)
   local names = {}
   for _, r in ipairs(rows) do names[#names + 1] = r.header or r.name end
   local list = table.concat(names, ",")
   assert(list:find("ATTRIBUTES,Strength") and list:find("Crit Chance") and list:find("DEFENSE,Armor") and list:find("Dodge"), list)
   assert(not list:find("Parry"), "zero rows hidden: " .. list)
+  assert(list:find("MOVEMENT,Movement Speed"), "speed row: " .. list)
   IS.UI.drawStats()
   print("sheet ok")
 end
