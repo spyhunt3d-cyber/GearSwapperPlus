@@ -1,4 +1,4 @@
-﻿-- tools/ui_smoke.lua: builds the window against do-nothing frames and refreshes it
+-- tools/ui_smoke.lua: builds the window against do-nothing frames and refreshes it
 -- in every mode, to catch nil errors. It draws nothing. Run from tools/: lua ui_smoke.lua
 local ADDON_DIR = os.getenv("IS_ADDON") or "../addon/ItemSwapper/"
 unpack = unpack or table.unpack
@@ -102,6 +102,27 @@ do
   assert(IS.Conditions.context().biomes.waste and not IS.Conditions.context().biomes.haunted, "all reset")
   IS.UI.openMenu = realOpen
   print("biome menu ok")
+end
+-- scale grip: drag bigger, then right-click back to normal
+do
+  local f = IS.UI.frame
+  local scale, cursor = 1, 600
+  f.GetScale = function() return scale end
+  f.SetScale = function(_, s) scale = s end
+  f.GetEffectiveScale = function() return scale end
+  f.GetLeft = function() return 100 end
+  f.GetTop = function() return 700 end
+  GetCursorPosition = function() return cursor end
+  local g = f.scaleGrip
+  g._scripts.OnMouseDown(g, "LeftButton")
+  cursor = 900
+  g._scripts.OnUpdate(g)
+  assert(scale > 1 and scale <= IS.UI.SCALE_MAX, "grip scales up: " .. scale)
+  g._scripts.OnMouseUp(g, "LeftButton")
+  assert(IS.db.ui.scale == scale and IS.db.ui.pos[4] == "BOTTOMLEFT", "scale and position saved")
+  g._scripts.OnMouseUp(g, "RightButton")
+  assert(scale == 1 and IS.db.ui.scale == 1, "right-click resets")
+  print("scale grip ok")
 end
 IS.Minimap.build()
 IS.Minimap.toggle()

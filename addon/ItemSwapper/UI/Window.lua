@@ -11,9 +11,9 @@ IS.UI = UI
 
 local Rl, S, I, Cond = IS.Rules, IS.Slots, IS.Items, IS.Conditions
 
-local W, H = 860, 560
+local W, H = 940, 560
 local TITLE_H = 26
-local LEFT_W = 190
+local LEFT_W = 200
 local LIST_ROW = 22
 local LIST_ROWS = 19
 local COND_ROWS = 8
@@ -266,7 +266,7 @@ local function listEntries()
   for g = 1, IS.Specs.count() do out[#out + 1] = "base:" .. g end
   out[#out + 1] = { header = "RULES", gap = true }
   for _, r in ipairs(IS.char.rules) do out[#out + 1] = r end
-  if #IS.char.rules == 0 then out[#out + 1] = { note = "No rules yet. Click New." } end
+  if #IS.char.rules == 0 then out[#out + 1] = { note = "No rules yet." } end
   return out
 end
 
@@ -436,8 +436,8 @@ local function buildList(f)
   end)
 
   local y = -TITLE_H - 10 - LIST_ROWS * LIST_ROW - 8
-  local bw = (LEFT_W - 6) / 4
-  f.newBtn = button(f, bw, 22, "New", function()
+  -- widths sized to their words (New, Delete/Confirm, Up, Down), 200 px in all
+  f.newBtn = button(f, 50, 22, "New", function()
     local r = Rl.new()
     UI.sel = r.id
     UI:Refresh()
@@ -445,7 +445,7 @@ local function buildList(f)
     f.nameBox:HighlightText()
   end)
   f.newBtn:SetPoint("TOPLEFT", 10, y)
-  f.delBtn = button(f, bw, 22, "Delete", function(self)
+  f.delBtn = button(f, 60, 22, "Delete", function(self)
     local rule = selRule()
     if not rule then return end
     if not self.armed then
@@ -467,9 +467,9 @@ local function buildList(f)
     self.text:SetText("Delete")
     if self:IsEnabled() then textColor(self.text, C.text) end
   end)
-  f.upBtn = button(f, bw, 22, "Up", function() local r = selRule() if r then Rl.move(r.id, -1) end end)
+  f.upBtn = button(f, 40, 22, "Up", function() local r = selRule() if r then Rl.move(r.id, -1) end end)
   f.upBtn:SetPoint("LEFT", f.delBtn, "RIGHT", 2, 0)
-  f.downBtn = button(f, bw, 22, "Down", function() local r = selRule() if r then Rl.move(r.id, 1) end end)
+  f.downBtn = button(f, 44, 22, "Down", function() local r = selRule() if r then Rl.move(r.id, 1) end end)
   f.downBtn:SetPoint("LEFT", f.upBtn, "RIGHT", 2, 0)
 
   local hint = label(f, 10, C.muted)
@@ -994,7 +994,7 @@ local function buildStatus(f)
   f.status:SetPoint("LEFT", 10, 0)
   f.status:SetPoint("RIGHT", -160, 0)
   f.statusRight = label(bar, 11, C.muted, "RIGHT")
-  f.statusRight:SetPoint("RIGHT", -10, 0)
+  f.statusRight:SetPoint("RIGHT", -28, 0)   -- clear of the scale grip
 end
 
 local function drawStatus()
@@ -1031,8 +1031,11 @@ function UI:Build()
   f:EnableMouse(true)
   fill(f, C.bg)
   border(f, C.line)
+  -- scale before position: the saved position is in scaled units
+  local sc = tonumber(IS.db.ui.scale)
+  if sc and sc >= UI.SCALE_MIN and sc <= UI.SCALE_MAX then f:SetScale(sc) end
   local pos = IS.db.ui.pos
-  if pos then f:SetPoint(pos[1], UIParent, pos[1], pos[2], pos[3]) else f:SetPoint("CENTER") end
+  if pos then f:SetPoint(pos[1], UIParent, pos[4] or pos[1], pos[2], pos[3]) else f:SetPoint("CENTER") end
 
   local tb = CreateFrame("Frame", nil, f)
   tb:SetPoint("TOPLEFT", 1, -1)
@@ -1044,8 +1047,8 @@ function UI:Build()
   tb:SetScript("OnDragStart", function() f:StartMoving() end)
   tb:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
-    local p, _, _, x, y = f:GetPoint()
-    IS.db.ui.pos = { p, x, y }
+    local p, _, rp, x, y = f:GetPoint()
+    IS.db.ui.pos = { p, x, y, rp }
   end)
   local title = label(tb, 13, C.accent)
   title:SetPoint("LEFT", 10, 0)
@@ -1066,6 +1069,7 @@ function UI:Build()
   buildConditions(f)
   buildSlots(f)
   buildStatus(f)
+  UI.scaleGrip(f)
 
   f:SetScript("OnShow", function() UI:Refresh() end)
   f:SetScript("OnHide", function() UI.closeMenu() end)
@@ -1124,6 +1128,79 @@ end
 
 function UI:Open()
   self:Build():Show()
+end
+
+----------------------------------------------------------------------
+-- Scale grip (as in PineappleExpressLoot): drag the bottom-right corner to
+-- make the whole window bigger or smaller; the layout scales with it, so
+-- nothing reflows. Right-click: normal size. Saved in ItemSwapperDB.ui.scale.
+----------------------------------------------------------------------
+UI.SCALE_MIN, UI.SCALE_MAX = 0.6, 1.6
+
+local function savePos(f)
+  local left, top = tonumber(f:GetLeft()), tonumber(f:GetTop())
+  if left and top then IS.db.ui.pos = { "TOPLEFT", left, top, "BOTTOMLEFT" } end
+  IS.db.ui.scale = tonumber(f:GetScale()) or 1
+end
+
+function UI.scaleGrip(f)
+  local g = CreateFrame("Button", nil, f)
+  g:SetSize(20, 20)
+  g:SetPoint("BOTTOMRIGHT", -2, 2)
+  g:SetFrameLevel((tonumber(f:GetFrameLevel()) or 1) + 20)
+  g.dots = {}
+  for _, d in ipairs({ { 14, 4 }, { 9, 9 }, { 14, 9 }, { 4, 14 }, { 9, 14 }, { 14, 14 } }) do
+    local t = g:CreateTexture(nil, "OVERLAY")
+    t:SetSize(3, 3)
+    t:SetPoint("TOPLEFT", d[1], -d[2])
+    setColor(t, C.muted)
+    g.dots[#g.dots + 1] = t
+  end
+  local function tint(c) for _, t in ipairs(g.dots) do setColor(t, c) end end
+  g:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  g:SetScript("OnEnter", function(self)
+    tint(C.gold)
+    GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+    GameTooltip:AddLine("Resize")
+    GameTooltip:AddLine("Drag to make the window bigger or smaller.", 1, 1, 1)
+    GameTooltip:AddLine("Right-Click: Normal Size", 0.6, 0.62, 0.66)
+    GameTooltip:Show()
+  end)
+  g:SetScript("OnLeave", function() tint(C.muted) GameTooltip:Hide() end)
+  g:SetScript("OnMouseDown", function(self, btn)
+    if btn ~= "LeftButton" or not GetCursorPosition then return end
+    local s, left, top = tonumber(f:GetScale()) or 1, tonumber(f:GetLeft()), tonumber(f:GetTop())
+    if not (left and top) then return end
+    UI.closeMenu()
+    -- work in the parent's units, where the frame's size is size * scale
+    local pe = (tonumber(f:GetEffectiveScale()) or s) / s
+    local cx = GetCursorPosition() / pe
+    self.drag = { s = s, left = left * s, top = top * s, dist = math.max(cx - left * s, 40), pe = pe }
+    self:SetScript("OnUpdate", function()
+      local d = self.drag
+      if not d then return end
+      local ns = d.s * (GetCursorPosition() / d.pe - d.left) / d.dist
+      ns = math.max(UI.SCALE_MIN, math.min(UI.SCALE_MAX, ns))
+      f:SetScale(ns)
+      f:ClearAllPoints()
+      f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", d.left / ns, d.top / ns)
+    end)
+  end)
+  g:SetScript("OnMouseUp", function(self, btn)
+    self:SetScript("OnUpdate", nil)
+    self.drag = nil
+    if btn == "RightButton" then
+      local s, left, top = tonumber(f:GetScale()) or 1, tonumber(f:GetLeft()), tonumber(f:GetTop())
+      f:SetScale(1)
+      if left and top then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * s, top * s)
+      end
+    end
+    savePos(f)
+  end)
+  f.scaleGrip = g
+  return g
 end
 
 function UI:Toggle()
