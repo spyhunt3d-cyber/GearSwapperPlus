@@ -32,4 +32,4 @@ Copy `addon/GearSwapperPlus` into `World of Warcraft\_forever_\Interface\AddOns\
 `/gsw` opens the window (or click the minimap button; right-click pauses). `/gsw status`, `/gsw pause`, `/gsw resume`, `/gsw normal`, `/gsw where`, `/gsw quiet`, `/gsw minimap`, `/gsw help`.
 
 ## License
-MIT. See `LICENSE`. Item tag data from Biome Ahead (MIT): see `THIRD-PARTY-NOTICES.md`.
+MIT. See `LICENSE`. Item tag data from Biome Ahead (MIT), and Raid-Helper's General emotes in `Art/RaidHelper` (used with Raid-Helper's permission, not MIT): see `THIRD-PARTY-NOTICES.md`.

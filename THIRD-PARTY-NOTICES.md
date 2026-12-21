@@ -27,3 +27,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Raid-Helper emotes
+
+The icons in `addon/GearSwapperPlus/Art/RaidHelper/` are Raid-Helper's General emotes (https://raid-helper.dev), resized to 64x64 TGA. They are used with permission from Raid-Helper, given to the GearSwapper+ author in December 2026. They are not covered by this project's MIT license: they remain Raid-Helper's, and you may not reuse them outside GearSwapper+ without Raid-Helper's own permission.

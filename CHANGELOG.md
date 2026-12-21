@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 (December 2026)
+
+- Raid-Helper's General emotes as icons for rules, sets and outfits (accepted, maybe, declined, tentative, late, bench, roles, coloured stars and more), used with Raid-Helper's permission.
+
 ## 0.7.1 (December 2026)
 
 - More icons to choose from for rules, sets and outfits, grouped like Raid-Helper's emotes: General (ready, not ready, tentative and others), Raid Markers, Roles, Classes, every class's Specs, and magic schools. All are the game's own icons.

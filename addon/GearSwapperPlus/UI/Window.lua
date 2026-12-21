@@ -1626,8 +1626,9 @@ end
 ----------------------------------------------------------------------
 -- Icon picker: the icons of the target's own items, then a few common ones.
 ----------------------------------------------------------------------
--- Icons from the game itself, grouped like Raid-Helper's emote sets
--- (general, raid markers, roles, classes, specs), plus magic schools.
+-- Icon groups: the game's own icons, grouped like Raid-Helper's emote sets
+-- (general, raid markers, roles, classes, specs), magic schools, and
+-- Raid-Helper's General emotes (Art/RaidHelper, with permission).
 UI.ICON_GROUPS = {
   { "General", {
     { "Interface\\Icons\\INV_Misc_Gear_01", "Gear" },
@@ -1640,6 +1641,40 @@ UI.ICON_GROUPS = {
     { "Interface\\Icons\\INV_Pick_02", "Mining" },
     { "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", "Skinning" },
     { "Interface\\Icons\\Ability_Hunter_SniperShot", "PvP" },
+  } },
+  -- Raid-Helper's General emotes, used with Raid-Helper's permission
+  { "Raid-Helper", {
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Accepted", "Accepted" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Maybe", "Maybe" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Declined", "Declined" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Tentative", "Tentative" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Late", "Late" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Bench", "Bench" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Absence", "Absence" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Yes", "Yes" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\No", "No" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Leader", "Leader" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\SignUps", "Sign-Ups" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Date", "Date" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Time", "Time" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Countdown", "Countdown" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Tank", "Tank" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Healer", "Healer" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Support", "Support" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Dps", "DPS" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Melee", "Melee" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Ranged", "Ranged" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Mage", "Caster" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Artillery", "Artillery" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Special", "Special" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Red", "Red Star" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Blue", "Blue Star" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Green", "Green Star" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Yellow", "Yellow Star" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Pink", "Pink Star" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\White", "White Star" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Grey", "Grey Star" },
+    { "Interface\\AddOns\\GearSwapperPlus\\Art\\RaidHelper\\Black", "Black Star" },
   } },
   { "Raid Markers", {
     { "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1", "Star" },
