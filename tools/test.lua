@@ -25,7 +25,7 @@ reset()
 
 -- item id -> equip location
 local LOC = {
-  [100] = "INVTYPE_TRINKET", [101] = "INVTYPE_TRINKET", [102] = "INVTYPE_TRINKET", [11122] = "INVTYPE_TRINKET",
+  [100] = "INVTYPE_TRINKET", [101] = "INVTYPE_TRINKET", [102] = "INVTYPE_TRINKET", [11122] = "INVTYPE_TRINKET", [280071] = "INVTYPE_TRINKET",
   [200] = "INVTYPE_FINGER", [201] = "INVTYPE_FINGER",
   [300] = "INVTYPE_WEAPONMAINHAND", [301] = "INVTYPE_SHIELD", [302] = "INVTYPE_2HWEAPON",
   [400] = "INVTYPE_FEET", [500] = "INVTYPE_HEAD", [600] = "INVTYPE_TABARD",
@@ -615,6 +615,34 @@ test("item names and quality colours", function()
   check("load requested", asked == 777)
   check("unknown colour nil", I.color({ id = 778, key = "778:0" }) == nil)
   C_Item, ITEM_QUALITY_COLORS, GetItemInfo = nil, nil, oldGII
+end)
+
+test("click an elemental: Flamebreak Talisman goes on, waits out combat", function()
+  G.inv[13] = link(100)            -- normal trinket
+  G.bags[0][1] = link(280071)      -- Flamebreak Talisman
+  load()
+  local target
+  UnitExists = function(u) return u == "target" and target ~= nil end
+  UnitCreatureType = function(u) return u == "target" and target or nil end
+  local r = IS.Rules.new("Elemental Talisman")
+  IS.Rules.addCondition(r, "targettype")
+  IS.Rules.setCondition(r, 1, "Elemental")
+  IS.Rules.setSlot(r, 13, link(280071))
+  target = "Beast" fire("PLAYER_TARGET_CHANGED") settle()
+  check("beast: normal trinket", wears(13) == 100)
+  target = "Elemental" fire("PLAYER_TARGET_CHANGED") settle()
+  check("elemental: talisman", wears(13) == 280071, wears(13))
+  target = nil fire("PLAYER_TARGET_CHANGED") settle()
+  check("no target: back", wears(13) == 100, wears(13))
+  -- in combat the trinket (armor) has to wait
+  G.combat = true
+  target = "Elemental" fire("PLAYER_TARGET_CHANGED") settle()
+  check("combat: waits", wears(13) == 100)
+  G.combat = false
+  fire("PLAYER_REGEN_ENABLED") settle()
+  check("after combat: talisman", wears(13) == 280071, wears(13))
+  UnitExists = function() return false end
+  UnitCreatureType = nil
 end)
 
 print_(string.format("%d passed, %d failed", passed, failed))
