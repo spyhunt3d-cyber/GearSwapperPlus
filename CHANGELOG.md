@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 (December 2026)
+
+- **Stats panel shows the whole character sheet:** attributes, melee, ranged, spell, defense and resistances, as the game reports them for your character (NOW), with the outfit's value (OUTFIT) and the difference (CHANGE). Stats that are zero both ways are hidden, other item stats such as weapon DPS are listed at the end, and the panel scrolls with the mouse wheel. The outfit column adds its items' stats; talents and conversions such as Agility to crit aren't estimated. In combat, the last clean reading is shown.
+- **Enchants on the character sheet:** a green E on each enchanted slot (armor kits and weapon chains included), and the enchant beside the slot name. Worn weapons with an oil or sharpening stone show a T and the temporary enchant.
+
 ## 0.7.2 (December 2026)
 
 - Raid-Helper's General emotes as icons for rules, sets and outfits (accepted, maybe, declined, tentative, late, bench, roles, coloured stars and more), used with Raid-Helper's permission.

@@ -339,3 +339,56 @@ if bankFrame then
     elseif I.bankOpen then later() end
   end)
 end
+
+----------------------------------------------------------------------
+-- Enchants (including armor kits and weapon chains: the permanent enchant
+-- slot) and temporary weapon enchants (oils, stones), read from tooltips.
+----------------------------------------------------------------------
+local enchantCache = {}
+
+local function lineType(name)
+  local E = Enum and Enum.TooltipDataLineType
+  return E and E[name]
+end
+
+-- The enchant text from tooltip lines: "Enchanted: +8 Armor" -> "+8 Armor".
+local function enchantFromLines(lines, wantTemp)
+  local perm, temp = lineType("ItemEnchantmentPermanent"), lineType("ItemEnchantmentTemporary")
+  for _, l in ipairs(lines or {}) do
+    local text = l.leftText
+    if type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
+      local stripped = text:match("^" .. (ENCHANTED_TOOLTIP_LINE and ENCHANTED_TOOLTIP_LINE:gsub("%%s", "(.+)") or "Enchanted: (.+)") .. "$")
+        or text:match("^Enchanted: (.+)$")
+      if wantTemp then
+        if temp and l.type == temp then return (text:gsub("%s*%(%d+.-%)$", "")) end
+      else
+        if perm and l.type == perm then return stripped or text end
+        if stripped then return stripped end
+      end
+    end
+  end
+end
+
+-- Permanent enchant of an item link, or nil (none / not readable yet).
+function I.enchant(link)
+  if type(link) ~= "string" then return nil end
+  local key = I.key(link)
+  local _, ench = I.parse(link)
+  if not ench or ench == 0 then return nil end
+  if enchantCache[key] ~= nil then return enchantCache[key] or nil end
+  local text
+  if C_TooltipInfo and C_TooltipInfo.GetHyperlink then
+    local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
+    if ok and type(data) == "table" then text = enchantFromLines(data.lines) end
+  end
+  text = text or "Enchanted"
+  if text ~= "Enchanted" then enchantCache[key] = text end
+  return text
+end
+
+-- Temporary enchant on a worn item (weapons): "Brilliant Wizard Oil", or nil.
+function I.tempEnchant(inv)
+  if not (C_TooltipInfo and C_TooltipInfo.GetInventoryItem) then return nil end
+  local ok, data = pcall(C_TooltipInfo.GetInventoryItem, "player", inv)
+  if ok and type(data) == "table" then return enchantFromLines(data.lines, true) end
+end

@@ -1104,6 +1104,9 @@ local function makeSlot(f, inv, x, y, rightSide)
   b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   b.mark = label(b, 9, C.red, "CENTER")
   b.mark:SetPoint("CENTER")
+  -- enchant badge: a green E in the corner (armor kits and weapon chains count)
+  b.ench = label(b, 10, { 0.12, 1, 0, 1 }, "CENTER")
+  b.ench:SetPoint("BOTTOMLEFT", 2, 1)
   b.slotName = label(f, 10, C.muted, rightSide and "RIGHT" or "LEFT")
   b.itemName = label(f, 12, C.text, rightSide and "RIGHT" or "LEFT")
   b.slotName:SetWidth(SW / 2 - ICON - 12)
@@ -1193,6 +1196,8 @@ local function drawSlots()
     local s = S.byId[inv]
     b.missing = false
     b.mark:SetText("")
+    b.ench:SetText("")
+    local slotText = S.name(inv)
     if ref and not ref.empty then
       b.icon:SetTexture(I.icon(I.refItem(ref)) or "Interface\\Icons\\INV_Misc_QuestionMark")
       b.icon:SetDesaturated(false)
@@ -1204,6 +1209,17 @@ local function drawSlots()
       local n = I.plainName(ref)
       b.itemName:SetText(n or "Loading...")
       textColor(b.itemName, b.quality or C.muted)
+      -- enchant (permanent), plus a temporary one if this is the worn item
+      local ench = I.enchant(ref.link)
+      local worn = I.invLink(inv)
+      local temp = worn and I.key(worn) == ref.key and I.tempEnchant(inv)
+      local bits = {}
+      if ench then bits[#bits + 1] = ench end
+      if temp then bits[#bits + 1] = temp end
+      if #bits > 0 then
+        b.ench:SetText(temp and not ench and "T" or "E")
+        slotText = slotText .. " |cff1eff00\194\183 " .. table.concat(bits, ", ") .. "|r"
+      end
     else
       b.icon:SetTexture(s.emptyTexture or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
       b.icon:SetDesaturated(true)
@@ -1214,6 +1230,7 @@ local function drawSlots()
         textColor(b.itemName, C.muted)
       end
     end
+    b.slotName:SetText(slotText)
     local filled = ref and not ref.empty
     b.edgeColor = b.missing and (inBank(ref) and C.gold or C.red) or (filled and b.quality) or (ref and C.accent) or C.line
     if not filled then b.quality = nil end
@@ -1230,7 +1247,7 @@ end
 -- fill unmanaged slots) next to what you wear now. Item stats only, so
 -- biome and other conditional bonuses aren't counted.
 ----------------------------------------------------------------------
-local STATS_W, STAT_ROWS, STAT_PITCH = 236, 26, 17
+local STATS_W, STAT_ROWS, STAT_PITCH = 290, 27, 16
 local FIRST_STATS = { "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT",
   "ITEM_MOD_INTELLECT_SHORT", "ITEM_MOD_SPIRIT_SHORT", "RESISTANCE0_NAME" }
 local FIRST_RANK   -- by stat name, filled on first use (names come from game globals)
@@ -1327,6 +1344,188 @@ function UI.sumStats(links)
   return total
 end
 
+-- The character sheet's stats. "now" reads the live character (as the game's
+-- own sheet does); the outfit column adds the difference between the
+-- outfit's items and what you wear. Values can be secret in combat: the last
+-- clean reading is shown then.
+local function num(v)
+  if v == nil or (issecretvalue and issecretvalue(v)) or type(v) ~= "number" then return nil end
+  return v
+end
+local function call(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, a, b, c, d = pcall(fn, ...)
+  if not ok then return nil end
+  return a, b, c, d
+end
+local function sum(...)
+  local t = 0
+  for i = 1, select("#", ...) do
+    local v = select(i, ...)
+    if v ~= nil then
+      v = num(v)
+      if v == nil then return nil end
+      t = t + v
+    end
+  end
+  return t
+end
+local function unitStat(i) return function() return num((select(2, call(UnitStat, "player", i)))) end end
+local function resist(i) return function() return num((select(2, call(UnitResistance, "player", i)))) end end
+local function ratingPlus(cr, modFn)
+  return function()
+    local r = (GetCombatRatingBonus and cr) and call(GetCombatRatingBonus, cr) or 0
+    return sum(r, call(modFn) or 0)
+  end
+end
+local function bestSchool()
+  local best
+  for i = 2, 7 do
+    local v = num(call(GetSpellBonusDamage, i))
+    if v and (not best or v > best) then best = v end
+  end
+  return best
+end
+local function bestSpellCrit()
+  local best
+  for i = 2, 7 do
+    local v = num(call(GetSpellCritChance, i))
+    if v and (not best or v > best) then best = v end
+  end
+  return best or num(call(GetSpellCritChance))
+end
+
+-- Item stat keys (GetItemStats) that feed a sheet stat, matched by pattern.
+-- Groups and rows follow the character sheet; pct = shown as a percentage.
+UI.SHEET = {
+  { "ATTRIBUTES", {
+    { "Strength", unitStat(1), keys = { "^ITEM_MOD_STRENGTH" } },
+    { "Agility", unitStat(2), keys = { "^ITEM_MOD_AGILITY" } },
+    { "Stamina", unitStat(3), keys = { "^ITEM_MOD_STAMINA" } },
+    { "Intellect", unitStat(4), keys = { "^ITEM_MOD_INTELLECT" } },
+    { "Spirit", unitStat(5), keys = { "^ITEM_MOD_SPIRIT" } },
+  } },
+  { "MELEE", {
+    { "Attack Power", function() return sum(call(UnitAttackPower, "player")) end, keys = { "^ITEM_MOD_ATTACK_POWER" } },
+    { "Crit Chance", function() return num(call(GetCritChance)) end, pct = true, keys = { "^ITEM_MOD_CRIT_MELEE", "^ITEM_MOD_CRIT_RATING" } },
+    { "Hit Chance", ratingPlus(CR_HIT_MELEE, GetHitModifier), pct = true, keys = { "^ITEM_MOD_HIT_MELEE", "^ITEM_MOD_HIT_RATING" } },
+    { "Haste", function() return num(call(GetMeleeHaste)) end, pct = true, keys = { "^ITEM_MOD_HASTE_MELEE", "^ITEM_MOD_HASTE_RATING" } },
+  } },
+  { "RANGED", {
+    { "Ranged Attack Power", function() return sum(call(UnitRangedAttackPower, "player")) end,
+      keys = { "^ITEM_MOD_RANGED_ATTACK_POWER", "^ITEM_MOD_ATTACK_POWER" } },
+    { "Ranged Crit", function() return num(call(GetRangedCritChance)) end, pct = true, keys = { "^ITEM_MOD_CRIT_RANGED", "^ITEM_MOD_CRIT_RATING" } },
+    { "Ranged Haste", function() return sum(call(GetRangedHaste)) end, pct = true, keys = { "^ITEM_MOD_HASTE_RANGED" } },
+  } },
+  { "SPELL", {
+    { "Spell Power", bestSchool, keys = { "^ITEM_MOD_SPELL_POWER", "^ITEM_MOD_SPELL_DAMAGE_DONE" } },
+    { "Healing", function() return num(call(GetSpellBonusHealing)) end, keys = { "^ITEM_MOD_SPELL_HEALING_DONE", "^ITEM_MOD_SPELL_POWER" } },
+    { "Spell Crit", bestSpellCrit, pct = true, keys = { "^ITEM_MOD_CRIT_SPELL", "^ITEM_MOD_SPELL_CRIT" } },
+    { "Spell Hit", ratingPlus(CR_HIT_SPELL, GetSpellHitModifier), pct = true, keys = { "^ITEM_MOD_HIT_SPELL", "^ITEM_MOD_SPELL_HIT" } },
+    { "Spell Haste", function() return num(call(UnitSpellHaste, "player")) end, pct = true, keys = { "^ITEM_MOD_HASTE_SPELL" } },
+    { "Spell Penetration", function() return num(call(GetSpellPenetration)) end, keys = { "^ITEM_MOD_SPELL_PENETRATION" } },
+    { "Mana Regen (5 sec)", function() local r = num(call(GetManaRegen)) return r and math.floor(r * 5 + 0.5) end,
+      keys = { "^ITEM_MOD_MANA_REGENERATION", "^ITEM_MOD_POWER_REGEN0" } },
+  } },
+  { "DEFENSE", {
+    { "Armor", function() return num((select(2, call(UnitArmor, "player")))) end, keys = { "^RESISTANCE0_NAME$", "^ITEM_MOD_EXTRA_ARMOR" } },
+    { "Defense", function() return sum(call(UnitDefense or UnitDefenseSkill, "player")) end, keys = { "^ITEM_MOD_DEFENSE_SKILL" } },
+    { "Dodge", function() return num(call(GetDodgeChance)) end, pct = true, keys = { "^ITEM_MOD_DODGE" } },
+    { "Parry", function() return num(call(GetParryChance)) end, pct = true, keys = { "^ITEM_MOD_PARRY" } },
+    { "Block", function() return num(call(GetBlockChance)) end, pct = true, keys = { "^ITEM_MOD_BLOCK_RATING", "^ITEM_MOD_BLOCK_CHANCE" } },
+    { "Block Value", function() return num(call(GetShieldBlock)) end, keys = { "^ITEM_MOD_BLOCK_VALUE" } },
+    { "Health Regen (5 sec)", function() local r = num(call(GetHealthRegen)) return r and math.floor(r * 5 + 0.5) end,
+      keys = { "^ITEM_MOD_HEALTH_REGEN" } },
+  } },
+  { "RESISTANCES", {
+    { "Fire Resistance", resist(2), keys = { "^RESISTANCE2_NAME$", "^ITEM_MOD_FIRE_RESISTANCE" } },
+    { "Nature Resistance", resist(3), keys = { "^RESISTANCE3_NAME$", "^ITEM_MOD_NATURE_RESISTANCE" } },
+    { "Frost Resistance", resist(4), keys = { "^RESISTANCE4_NAME$", "^ITEM_MOD_FROST_RESISTANCE" } },
+    { "Shadow Resistance", resist(5), keys = { "^RESISTANCE5_NAME$", "^ITEM_MOD_SHADOW_RESISTANCE" } },
+    { "Arcane Resistance", resist(6), keys = { "^RESISTANCE6_NAME$", "^ITEM_MOD_ARCANE_RESISTANCE" } },
+  } },
+}
+
+-- Raw key totals of item stats. One stat reported under two keys on the same
+-- item (same display name) counts once.
+function UI.sumRaw(links)
+  local total = {}
+  for _, link in pairs(links) do
+    local pick = {}   -- display name -> { key, v }
+    for k, v in pairs(itemStats(link) or {}) do
+      if type(v) == "number" then
+        local n = UI.statName(k)
+        if not pick[n] or v > pick[n][2] then pick[n] = { k, v } end
+      end
+    end
+    for _, kv in pairs(pick) do total[kv[1]] = (total[kv[1]] or 0) + kv[2] end
+  end
+  return total
+end
+
+local function keyMatches(row, key)
+  for _, p in ipairs(row.keys or {}) do
+    if key:find(p) then return true end
+  end
+  return false
+end
+
+local lastClean = {}
+
+-- Rows to draw: { header = "MELEE" } or { name, now, outfit, pct }.
+-- Rows that are 0 now and 0 in the outfit are left out. Item stats no sheet
+-- row covers (weapon DPS and such) go under OTHER ITEM STATS.
+function UI.sheetRows(t)
+  local worn = UI.sumRaw(UI.outfit(nil))
+  local mine = UI.sumRaw(UI.outfit(t))
+  local delta, used = {}, {}
+  for k, v in pairs(mine) do delta[k] = v end
+  for k, v in pairs(worn) do delta[k] = (delta[k] or 0) - v end
+  local out = {}
+  for _, g in ipairs(UI.SHEET) do
+    local rows = {}
+    for _, r in ipairs(g[2]) do
+      local now = r[2]()
+      if now == nil then now = lastClean[r[1]] else lastClean[r[1]] = now end
+      local d = 0
+      for k, v in pairs(delta) do
+        if keyMatches(r, k) then d = d + v used[k] = true end
+      end
+      for k in pairs(mine) do if keyMatches(r, k) then used[k] = true end end
+      for k in pairs(worn) do if keyMatches(r, k) then used[k] = true end end
+      local outfit = now and (now + d) or nil
+      if (now and now ~= 0) or d ~= 0 then
+        rows[#rows + 1] = { name = r[1], now = now, outfit = outfit, change = d, pct = r.pct }
+      end
+    end
+    if #rows > 0 then
+      out[#out + 1] = { header = g[1] }
+      for _, r in ipairs(rows) do out[#out + 1] = r end
+    end
+  end
+  -- everything else the items carry
+  local other = {}
+  for k in pairs(mine) do if not used[k] then other[k] = true end end
+  for k in pairs(worn) do if not used[k] then other[k] = true end end
+  local keys = {}
+  for k in pairs(other) do keys[#keys + 1] = k end
+  table.sort(keys, function(a, b) return UI.statName(a) < UI.statName(b) end)
+  if #keys > 0 then
+    out[#out + 1] = { header = "OTHER ITEM STATS" }
+    for _, k in ipairs(keys) do
+      local n, m = worn[k] or 0, mine[k] or 0
+      out[#out + 1] = { name = UI.statName(k), now = n, outfit = m, change = m - n }
+    end
+  end
+  return out
+end
+
+local function fmtStat(v, pct)
+  if v == nil then return "?" end
+  if pct then return string.format("%.2f%%", v) end
+  return UI.statNum(v)
+end
+
 local function buildStats(f)
   local p = CreateFrame("Frame", nil, f)
   p:SetSize(STATS_W, H - 40)
@@ -1334,6 +1533,7 @@ local function buildStats(f)
   fill(p, C.bg)
   border(p, C.line)
   p:EnableMouse(true)
+  p.offset = 0
   p.title = label(p, 10, C.accent)
   p.title:SetPoint("TOPLEFT", 10, -10)
   p.title:SetText("STATS")
@@ -1353,16 +1553,16 @@ local function buildStats(f)
     GameTooltip:Show()
   end)
   p.close:SetScript("OnLeave", function(self) textColor(self.text, C.muted) GameTooltip:Hide() end)
-  -- column heads: stat, this outfit's total, change from what you wear now
-  local VAL_X, DIFF_X, NUM_W = -58, -10, 44
-  p.hTotal = label(p, 9, C.muted, "RIGHT")
-  p.hTotal:SetPoint("TOPRIGHT", VAL_X, -30)
-  p.hTotal:SetWidth(NUM_W)
-  p.hTotal:SetText("OUTFIT")
-  p.hDiff = label(p, 9, C.muted, "RIGHT")
-  p.hDiff:SetPoint("TOPRIGHT", DIFF_X, -30)
-  p.hDiff:SetWidth(NUM_W)
-  p.hDiff:SetText("CHANGE")
+  -- columns: stat, now (live), this outfit, change
+  local NOW_X, OUT_X, CHG_X, NUM_W = -100, -50, -8, 50
+  local function head(x, text)
+    local h = label(p, 9, C.muted, "RIGHT")
+    h:SetPoint("TOPRIGHT", x, -30)
+    h:SetWidth(NUM_W)
+    h:SetText(text)
+    return h
+  end
+  p.hNow, p.hOut, p.hChg = head(NOW_X, "NOW"), head(OUT_X, "OUTFIT"), head(CHG_X, "CHANGE")
   p.rows = {}
   local y0 = -44
   for i = 1, STAT_ROWS do
@@ -1370,24 +1570,35 @@ local function buildStats(f)
     local y = y0 - (i - 1) * STAT_PITCH
     r.name = label(p, 11, C.text)
     r.name:SetPoint("TOPLEFT", 10, y)
-    r.name:SetWidth(STATS_W - 20 + VAL_X - NUM_W - 4)   -- stops short of the numbers
+    r.name:SetWidth(STATS_W - 18 + NOW_X - NUM_W)
     if r.name.SetWordWrap then r.name:SetWordWrap(false) end
+    r.now = label(p, 11, C.muted, "RIGHT")
+    r.now:SetPoint("TOPRIGHT", NOW_X, y)
+    r.now:SetWidth(NUM_W)
     r.value = label(p, 11, C.text, "RIGHT")
-    r.value:SetPoint("TOPRIGHT", VAL_X, y)
+    r.value:SetPoint("TOPRIGHT", OUT_X, y)
     r.value:SetWidth(NUM_W)
     r.diff = label(p, 11, C.muted, "RIGHT")
-    r.diff:SetPoint("TOPRIGHT", DIFF_X, y)
-    r.diff:SetWidth(NUM_W)
+    r.diff:SetPoint("TOPRIGHT", CHG_X, y)
+    r.diff:SetWidth(NUM_W - 8)
     p.rows[i] = r
   end
   p.empty = label(p, 11, C.muted)
   p.empty:SetPoint("TOPLEFT", 10, y0)
-  p.empty:SetText("No item stats to show.")
+  p.empty:SetText("No stats to show.")
+  p.more = label(p, 9, C.muted, "RIGHT")
+  p.more:SetPoint("BOTTOMRIGHT", -10, 34)
   p.note = label(p, 9, C.muted)
   p.note:SetPoint("BOTTOMLEFT", 10, 8)
   p.note:SetWidth(STATS_W - 20)
   if p.note.SetWordWrap then p.note:SetWordWrap(true) end
-  p.note:SetText("Item stats only: biome and other conditional bonuses aren't counted.")
+  p.note:SetText("Now is your character as the game reports it. Outfit adds its items' stats; " ..
+    "talents and stat conversions (Agility to crit) aren't estimated.")
+  p:EnableMouseWheel(true)
+  p:SetScript("OnMouseWheel", function(self, d)
+    self.offset = math.max(0, (self.offset or 0) - d * 3)
+    UI.drawStats()
+  end)
   f.stats = p
 
   f.statsBtn = button(f, 56, 22, "Stats", function()
@@ -1424,30 +1635,36 @@ local function drawStats()
   textColor(f.statsBtn.text, shown and C.accent or C.text)
   if not shown then return end
   placeStats(f)
-  local now = UI.sumStats(UI.outfit(nil))
-  local mine = UI.sumStats(UI.outfit(target()))
-  local keys = {}
-  for k in pairs(mine) do keys[#keys + 1] = k end
-  for k in pairs(now) do if mine[k] == nil then keys[#keys + 1] = k end end
-  table.sort(keys, function(a, b)
-    local ra, rb = firstRank(a), firstRank(b)
-    if ra ~= rb then return ra < rb end
-    return a < b
-  end)
-  f.stats.empty:SetShown(#keys == 0)
-  for i, r in ipairs(f.stats.rows) do
-    local k = keys[i]
-    if k then
-      local v, d = mine[k] or 0, (mine[k] or 0) - (now[k] or 0)
-      r.name:SetText(k)
-      r.value:SetText(UI.statNum(v))
-      r.diff:SetText(d > 0.05 and ("+" .. UI.statNum(d)) or (d < -0.05 and UI.statNum(d)) or "")
+  local p = f.stats
+  local list = UI.sheetRows(target())
+  local max = math.max(0, #list - STAT_ROWS)
+  if p.offset > max then p.offset = max end
+  p.empty:SetShown(#list == 0)
+  for i, r in ipairs(p.rows) do
+    local e = list[i + p.offset]
+    if e and e.header then
+      r.name:SetText(e.header)
+      textColor(r.name, C.accent)
+      r.now:SetText("") r.value:SetText("") r.diff:SetText("")
+    elseif e then
+      r.name:SetText(e.name)
+      textColor(r.name, C.text)
+      r.now:SetText(fmtStat(e.now, e.pct))
+      r.value:SetText(fmtStat(e.outfit, e.pct))
+      local d = e.change or 0
+      local txt = ""
+      if d > 0.005 then txt = "+" .. fmtStat(d, e.pct) elseif d < -0.005 then txt = fmtStat(d, e.pct) end
+      r.diff:SetText(txt)
       textColor(r.diff, d > 0 and C.green or C.red)
+      textColor(r.value, d > 0.005 and C.green or (d < -0.005 and C.red or C.text))
     else
-      r.name:SetText("") r.value:SetText("") r.diff:SetText("")
+      r.name:SetText("") r.now:SetText("") r.value:SetText("") r.diff:SetText("")
     end
   end
+  p.more:SetText(#list > STAT_ROWS and ("Scroll for more (" .. (p.offset + 1) .. "-" ..
+    math.min(#list, p.offset + STAT_ROWS) .. " of " .. #list .. ")") or "")
 end
+UI.drawStats = drawStats
 
 local function buildStatus(f)
   local bar = CreateFrame("Frame", nil, f)

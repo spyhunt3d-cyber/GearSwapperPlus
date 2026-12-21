@@ -860,5 +860,25 @@ test("biomes: raid rooms beat the raid's own biomes", function()
   check("hyjal room snowy", cur.snowy and not cur.forest)
 end)
 
+test("enchants: read from the item tooltip", function()
+  load()
+  local I = IS.Items
+  _G.Enum = _G.Enum or {}
+  Enum.TooltipDataLineType = { ItemEnchantmentPermanent = 15, ItemEnchantmentTemporary = 16 }
+  _G.C_TooltipInfo = {
+    GetHyperlink = function(l)
+      if l:find("item:100:1843") then return { lines = { { leftText = "Head" }, { leftText = "Enchanted: +8 Armor", type = 15 } } } end
+      if l:find("item:100:929") then return { lines = { { leftText = "+7 Stamina", type = 15 } } } end
+      return { lines = {} }
+    end,
+    GetInventoryItem = function() return { lines = { { leftText = "Brilliant Wizard Oil (30 min)", type = 16 } } } end,
+  }
+  check("armor kit", I.enchant("|Hitem:100:1843|h[x]|h") == "+8 Armor", I.enchant("|Hitem:100:1843|h[x]|h"))
+  check("typed line", I.enchant("|Hitem:100:929|h[x]|h") == "+7 Stamina")
+  check("no enchant", I.enchant("|Hitem:100:0|h[x]|h") == nil)
+  check("temp", I.tempEnchant(16) == "Brilliant Wizard Oil", I.tempEnchant(16))
+  _G.C_TooltipInfo = nil
+end)
+
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
