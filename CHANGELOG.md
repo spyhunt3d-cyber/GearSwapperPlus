@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.5 (December 2026)
+
+- **Mounted Speed** in the stats panel: the mount speed bonus from your gear (Carrot on a Stick, riding gloves, Mithril Spurs), and how the selected rule or outfit changes it. Mount speed items add up; run speed items don't.
+
 ## 0.8.4 (December 2026)
 
 - The slot menu names each item's enchant in green (Mithril Spurs, armor kits, weapon chains and other enchants), for items in your bags and bank too, plus a worn weapon's oil or stone. The same item with and without an enchant shows as two entries.

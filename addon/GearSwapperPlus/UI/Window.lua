@@ -1409,40 +1409,50 @@ local function bestSpellCrit()
   return best or num(call(GetSpellCritChance))
 end
 
--- Run speed % from an item's tooltip (unconditional bonuses only; mounted,
--- swimming and area bonuses are left to the item tags). Cached per link.
+-- Speed bonuses from an item's tooltip, cached per link: run = unconditional
+-- run speed %, mount = mounted speed % (Carrot on a Stick, riding gloves,
+-- Mithril Spurs, whose line is just its name).
 local speedCache = {}
-local function itemRunSpeed(link)
-  if not link then return 0 end
-  if speedCache[link] then return speedCache[link] end
-  local best, read = 0, false
+local MOUNT_ENCHANTS = { ["mithril spurs"] = 4 }
+local function itemSpeeds(link)
+  if not link then return 0, 0 end
+  local c = speedCache[link]
+  if c then return c[1], c[2] end
+  local run, mount, read = 0, 0, false
   if C_TooltipInfo and C_TooltipInfo.GetHyperlink then
     local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
     if ok and type(data) == "table" and data.lines and #data.lines > 0 then
       read = true
       for _, l in ipairs(data.lines) do
         local t = type(l.leftText) == "string" and not (issecretvalue and issecretvalue(l.leftText)) and l.leftText:lower()
-        if t and not t:find("mount") and not t:find("swim") and not t:find("while") and not t:find(" in ") then
-          local v = t:match("run speed by (%d+)%%") or t:match("movement speed by (%d+)%%")
-            or t:match("speed by (%d+)%%") or t:match("%+(%d+)%% run speed") or t:match("%+(%d+)%% movement speed")
-          v = tonumber(v) or (t:find("minor speed increase") and 8) or (t:find("^minor speed") and 8)
-          if v and v > best then best = v end
+        if t then
+          t = t:gsub("^enchanted: ", "")
+          local pct = tonumber(t:match("(%d+)%%"))
+          if MOUNT_ENCHANTS[t] then
+            mount = math.max(mount, MOUNT_ENCHANTS[t])
+          elseif t:find("mount") and pct then
+            mount = math.max(mount, pct)
+          elseif not t:find("swim") and not t:find("while") and not t:find(" in ") and t:find("speed") then
+            local v = pct or ((t:find("minor speed") or t:find("cat's swiftness") or t:find("boar's speed")) and 8)
+            if v and v > run then run = v end
+          end
         end
       end
     end
   end
-  if read then speedCache[link] = best end
-  return best
+  if read then speedCache[link] = { run, mount } end
+  return run, mount
 end
 
--- Speed bonuses don't stack: an outfit gives its biggest one.
-local function outfitRunSpeed(links)
-  local best = 0
+-- Run speed bonuses don't stack (the biggest counts); mount speed items do.
+local function outfitSpeeds(links)
+  local run, mount = 0, 0
   for _, link in pairs(links) do
-    local v = itemRunSpeed(link)
-    if v > best then best = v end
+    local r, m = itemSpeeds(link)
+    if r > run then run = r end
+    mount = mount + m
   end
-  return best
+  return run, mount
 end
 
 -- Item stat keys (GetItemStats) that feed a sheet stat, matched by pattern.
@@ -1492,8 +1502,14 @@ UI.SHEET = {
         local run = num((select(2, call(GetUnitSpeed, "player"))))
         return run and math.floor(run / 7 * 100 + 0.5)
       end, pct = true, whole = true,
-      -- outfit: swap the worn speed bonus for the outfit's
-      extra = function(t) return outfitRunSpeed(UI.outfit(t)) - outfitRunSpeed(UI.outfit(nil)) end },
+      -- outfit: swap the worn run speed bonus for the outfit's
+      extra = function(t)
+        local a = outfitSpeeds(UI.outfit(t))
+        local b = outfitSpeeds(UI.outfit(nil))
+        return a - b
+      end },
+    { "Mounted Speed", function() return select(2, outfitSpeeds(UI.outfit(nil))) end, pct = true, whole = true,
+      extra = function(t) return select(2, outfitSpeeds(UI.outfit(t))) - select(2, outfitSpeeds(UI.outfit(nil))) end },
   } },
   { "RESISTANCES", {
     { "Fire Resistance", resist(2), keys = { "^RESISTANCE2_NAME$", "^ITEM_MOD_FIRE_RESISTANCE" } },

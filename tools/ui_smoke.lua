@@ -178,6 +178,20 @@ do
   assert(list:find("ATTRIBUTES,Strength") and list:find("Crit Chance") and list:find("DEFENSE,Armor") and list:find("Dodge"), list)
   assert(not list:find("Parry"), "zero rows hidden: " .. list)
   assert(list:find("MOVEMENT,Movement Speed"), "speed row: " .. list)
+  -- a mounted rule with spurs and a carrot: Mounted Speed changes
+  C_TooltipInfo = { GetHyperlink = function(l)
+    if l:find("item:11122") then return { lines = { { leftText = "Equip: Increases speed by 3% while mounted." } } } end
+    if l:find("item:8:464") then return { lines = { { leftText = "Boots" }, { leftText = "Mithril Spurs" } } } end
+    return { lines = { { leftText = "x" } } }
+  end }
+  local r = IS.Rules.new("Riding")
+  IS.Rules.setSlot(r, 13, "|Hitem:11122:0|h[Carrot]|h")
+  IS.Rules.setSlot(r, 14, "|Hitem:8:464|h[Boots]|h")
+  local ms
+  for _, row in ipairs(IS.UI.sheetRows(r)) do if row.name == "Mounted Speed" then ms = row end end
+  assert(ms and ms.change == 7, "mounted speed change: " .. tostring(ms and ms.change))
+  C_TooltipInfo = nil
+  IS.Rules.delete(r.id)
   IS.UI.drawStats()
   print("sheet ok")
 end
