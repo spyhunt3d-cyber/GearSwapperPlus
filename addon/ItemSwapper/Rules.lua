@@ -77,7 +77,15 @@ end
 function R.renameSet(group, name)
   name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
   if name == "" then return end
-  IS:Set(group).name = name
+  local set = IS:Set(group)
+  set.name, set.custom = name, true
+  IS:Fire("BASE")
+end
+
+-- Back to the spec's own name (EllesmereUI's label or the leading tree).
+function R.resetSetName(group)
+  local set = IS:Set(group)
+  set.custom = nil
   IS:Fire("BASE")
 end
 

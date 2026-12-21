@@ -348,13 +348,20 @@ local function buildList(f)
       UI:Refresh()
       if mouse == "RightButton" and isSet(self.entry) then
         local key = self.entry
-        UI.openMenu(self, {
+        local g = Rl.setGroup(key)
+        local opts = {
           { title = true, text = setOf(key).name },
           { value = "rename", text = "Rename" },
           { value = "capture", text = "Save what I'm wearing into it" },
-        }, function(v)
+        }
+        local specName = IS.Specs.name(g)
+        if setOf(key).custom and specName then
+          opts[#opts + 1] = { value = "specname", text = "Use the spec's name (" .. specName .. ")" }
+        end
+        UI.openMenu(self, opts, function(v)
           if v == "rename" then UI.startRename(self)
-          elseif v == "capture" then IS.Engine.captureBase(Rl.setGroup(key)) end
+          elseif v == "capture" then IS.Engine.captureBase(g)
+          elseif v == "specname" then Rl.resetSetName(g) end
         end)
       elseif mouse == "RightButton" then
         local r = self.entry

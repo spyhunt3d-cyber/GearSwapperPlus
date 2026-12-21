@@ -554,5 +554,41 @@ test("main talent tree condition", function()
   GetNumTalentTabs, GetTalentTabInfo = nil, nil
 end)
 
+test("WoW Forever spec API and EllesmereUI spec names", function()
+  G.spec = 1
+  C_SpecializationInfo = { GetActiveSpecGroup = function() return G.spec end }
+  GetNumSpecGroups = function() return 2 end
+  EllesmereUI = { Lite = { GetAddon = function(name)
+    if name ~= "EllesmereUIDataBars" then return nil end
+    return { db = { profile = { bars = {
+      { blocks = { { type = "clock" } } },
+      { blocks = { { type = "dualspec", settings = { primaryLabel = "Cat", secondaryLabel = "Bear" } } } },
+    } } } }
+  end } }
+  G.inv[13] = link(100)
+  G.bags[0][1] = link(101)
+  load()
+  local SP = IS.Specs
+  check("forever active", SP.active() == 1)
+  check("forever count", SP.count() == 2)
+  check("eui name 1", IS:Set(1).name == "Cat", IS:Set(1).name)
+  check("eui name 2", IS:Set(2).name == "Bear", IS:Set(2).name)
+  check("label", SP.label(2) == "Spec 2: Bear", SP.label(2))
+  IS.Rules.renameSet(2, "Tanky")
+  check("own name wins", IS:Set(2).name == "Tanky")
+  IS.Rules.resetSetName(2)
+  check("back to eui", IS:Set(2).name == "Bear")
+  -- swap to spec 2: detected, set captured
+  G.spec = 2
+  IS.Engine.tick() settle()
+  check("switch detected", IS.Engine.spec == 2)
+  check("bear set started", IS:Set(2).init)
+  -- secret values are ignored
+  issecretvalue = function() return true end
+  check("secret -> 1", SP.active() == 1)
+  issecretvalue = nil
+  C_SpecializationInfo, GetNumSpecGroups, EllesmereUI = nil, nil, nil
+end)
+
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
