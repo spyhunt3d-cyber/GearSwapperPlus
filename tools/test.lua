@@ -175,7 +175,7 @@ local IS
 local function load()
   IS = {}
   GearSwapperPlusCharDB, GearSwapperPlusDB = nil, nil
-  for _, file in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "Biomes", "Conditions", "Rules", "Engine" }) do
+  for _, file in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "Biomes", "ItemTags", "Gather", "Conditions", "Rules", "Engine" }) do
     local chunk = assert(loadfile(ADDON_DIR .. file .. ".lua"))
     chunk("GearSwapperPlus", IS)
   end
@@ -701,6 +701,64 @@ test("one condition, several dungeons (tick boxes)", function()
     end
   end
   G.instance = { "Elwynn Forest", "none", 0, "", 0, 0, false, 0 }
+end)
+
+test("item tags from Biome Ahead's tables", function()
+  load()
+  local T = IS.ItemTags
+  local function texts(id, ctx)
+    local out = {}
+    for _, t in ipairs(T.tags(id, ctx)) do out[#out + 1] = t.text .. (t.on and "*" or "") end
+    return table.concat(out, "|")
+  end
+  check("forest item", texts(18470, { biomes = { forest = true } }) == "Forest and Grassland*", texts(18470, { biomes = { forest = true } }))
+  check("forest item elsewhere", texts(18470, { biomes = {} }) == "Forest and Grassland")
+  check("carrot: mounted", texts(11122, { mounted = true }) == "Mounted*")
+  check("eskhandar: night, vs humanoid", texts(18205, { night = false }) == "Night|vs Humanoid", texts(18205, { night = false }))
+  check("plain item", texts(100, {}) == "")
+  C_Map = { GetAreaInfo = function(id) return ({ [28] = "Western Plaguelands", [139] = "Eastern Plaguelands", [2057] = "Scholomance", [2017] = "Stratholme" })[id] end }
+  check("seal of the dawn: zones", texts(13209, { zone = "Eastern Plaguelands", subzone = "" }) == "Western Plaguelands, Eastern Plaguelands, Scholomance, Stratholme*|vs Undead",
+    texts(13209, { zone = "Eastern Plaguelands", subzone = "" }))
+  C_Map = nil
+  check("menu text colours", T.text(11122, { mounted = true }):find("|cff66d973Mounted|r", 1, true) ~= nil)
+end)
+
+test("gathering node in front of you swaps gloves", function()
+  G.inv[13] = link(100)
+  G.bags[0][1] = link(101)
+  load()
+  local node
+  UnitExists = function(u) return u == "softinteract" and node ~= nil end
+  UnitName = function(u) return u == "softinteract" and node and node.name or "T" end
+  C_TooltipInfo = { GetUnit = function(u)
+    if u ~= "softinteract" or not node then return nil end
+    return { lines = { { leftText = node.name }, { leftText = node.req } } }
+  end }
+  local Gt = IS.Gather
+  check("parse mining", select(2, Gt.parse({ "Requires Mining 65" })) == 65 and Gt.parse({ "Requires Mining 65" }).id == "ore")
+  check("parse herb (brackets)", Gt.parse({ "Requires Herbalism (150)" }).id == "herb")
+  check("parse skinnable", Gt.parse({ "Skinnable" }).id == "skin")
+  check("parse nothing", Gt.parse({ "Level 12 Beast" }) == nil)
+  local r = IS.Rules.new("Mining")
+  IS.Rules.addCondition(r, "gather")
+  IS.Rules.setCondition(r, 1, { "ore" })
+  IS.Rules.setSlot(r, 13, link(101))
+  node = { name = "Copper Vein", req = "Herbalism nope" }
+  fire("PLAYER_SOFT_INTERACT_CHANGED") settle()
+  check("unknown node: no swap", wears(13) == 100)
+  node = { name = "Copper Vein", req = "Requires Mining 1" }
+  fire("PLAYER_SOFT_INTERACT_CHANGED") settle(1)
+  check("ore: swap", wears(13) == 101, wears(13))
+  check("describe", Gt.describe() == "Copper Vein (Requires Mining 1)", Gt.describe())
+  node = nil
+  fire("PLAYER_SOFT_INTERACT_CHANGED") settle(2)
+  check("held a few seconds", wears(13) == 101)
+  G.t = G.t + 10
+  IS.Engine.tick() settle()
+  check("back after hold", wears(13) == 100, wears(13))
+  UnitExists = function() return false end
+  UnitName = function() return "T" end
+  C_TooltipInfo = nil
 end)
 
 print_(string.format("%d passed, %d failed", passed, failed))

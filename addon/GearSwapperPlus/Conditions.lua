@@ -104,6 +104,7 @@ function C.context()
   end
   ctx.night = C.isNight()
   ctx.nearby = C.scanNearby()
+  if IS.Gather then ctx.gather, ctx.node = IS.Gather.scan(), IS.Gather.node end
   return ctx
 end
 
@@ -164,7 +165,7 @@ function C.fingerprint(ctx)
     tostring(ctx.instanceType), tostring(ctx.instanceID), ctx.zone, ctx.subzone,
     tostring(ctx.mounted), tostring(ctx.taxi), tostring(ctx.resting), tostring(ctx.swimming),
     tostring(ctx.pvp), ctx.group, tostring(ctx.form), tostring(ctx.targetType), tostring(ctx.targetName),
-    IS.Biomes and IS.Biomes.fingerprint(ctx) or "", tostring(ctx.night), C.nearbyKey(ctx.nearby), tostring(ctx.spec), tostring(ctx.tree),
+    IS.Biomes and IS.Biomes.fingerprint(ctx) or "", tostring(ctx.night), C.nearbyKey(ctx.nearby), IS.Gather and IS.Gather.key(ctx.gather) or "", tostring(ctx.spec), tostring(ctx.tree),
   }, "|")
 end
 
@@ -342,6 +343,21 @@ add({
   options = function() return CREATURE end,
   text = function(v) return v end,
   test = function(v, ctx) return ctx.nearby ~= nil and ctx.nearby[lower(v)] == true end,
+})
+
+-- A herb, ore node or skinnable corpse in front of you (Gather.lua).
+add({
+  id = "gather", label = "Gathering", kind = "choice", multi = true,
+  options = function()
+    local out = {}
+    for _, k in ipairs(IS.Gather.KINDS) do out[#out + 1] = { value = k.id, text = k.name } end
+    return out
+  end,
+  text = function(v)
+    for _, k in ipairs(IS.Gather.KINDS) do if k.id == v then return k.name end end
+    return tostring(v)
+  end,
+  test = function(v, ctx) return ctx.gather ~= nil and ctx.gather[v] == true end,
 })
 
 add({

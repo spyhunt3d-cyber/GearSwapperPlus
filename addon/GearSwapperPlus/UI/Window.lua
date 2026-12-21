@@ -93,6 +93,7 @@ local function button(parent, w, h, text, onClick)
   b.text:SetPoint("LEFT", 4, 0)
   b.text:SetPoint("RIGHT", -4, 0)
   b.text:SetText(text or "")
+  b.color = C.text
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:SetScript("OnEnter", function(self) if self:IsEnabled() then setColor(self.bg, C.btnHi) end end)
   b:SetScript("OnLeave", function(self) setColor(self.bg, C.btn) end)
@@ -163,7 +164,7 @@ end
 local function buildMenu()
   local f = CreateFrame("Frame", "GearSwapperPlusMenu", UIParent)
   f:SetFrameStrata("FULLSCREEN_DIALOG")
-  f:SetWidth(250)
+  f:SetWidth(340)
   f:SetClampedToScreen(true)
   f:EnableMouse(true)
   fill(f, C.bg)
@@ -187,8 +188,18 @@ local function buildMenu()
     r.text = label(r, 11, C.text)
     r.text:SetPoint("LEFT", 22, 0)
     r.text:SetPoint("RIGHT", -4, 0)
-    r:SetScript("OnEnter", function(self) if self:IsEnabled() then self.hl:Show() end end)
-    r:SetScript("OnLeave", function(self) self.hl:Hide() end)
+    r:SetScript("OnEnter", function(self)
+      if self:IsEnabled() then self.hl:Show() end
+      -- item rows: the item's own tooltip beside the menu, to compare
+      local o = self.opt
+      if o and o.link then
+        GameTooltip:SetOwner(menu, "ANCHOR_NONE")
+        GameTooltip:SetPoint("TOPLEFT", menu, "TOPRIGHT", 4, 0)
+        GameTooltip:SetHyperlink(o.link)
+        GameTooltip:Show()
+      end
+    end)
+    r:SetScript("OnLeave", function(self) self.hl:Hide() GameTooltip:Hide() end)
     r:SetScript("OnClick", function(self)
       local pick, o, offset = menu.onPick, self.opt, menu.offset
       UI.closeMenu()
@@ -549,6 +560,7 @@ local MENU_NAMES = {
   talenttree = "Main Talent Tree",
   targettype = "Target Creature Type",
   nearbytype = "Enemy Nearby (Nameplates)",
+  gather = "Gathering Node Nearby",
   targetname = "Target Name",
 }
 
@@ -809,6 +821,8 @@ local function drawHere()
   for t in pairs(ctx.nearby or {}) do near[#near + 1] = t:sub(1, 1):upper() .. t:sub(2) end
   table.sort(near)
   if #near > 0 then flags[#flags + 1] = "Nearby: " .. table.concat(near, ", ") end
+  local node = IS.Gather and IS.Gather.describe(ctx.node)
+  if node then flags[#flags + 1] = "Node: " .. node end
   flags[#flags + 1] = Cond.groupName(ctx.group)
   f.hereText:SetText(string.format("%s\nBiome: %s |cff777777(%s)|r\n%s",
     tostring(where), #biomes > 0 and table.concat(biomes, ", ") or "Unknown",
@@ -857,8 +871,12 @@ local function slotMenu(btn)
   if not t then return end
   local cur = Rl.slotsOf(t)[inv]
   local opts = { { title = true, text = S.name(inv) } }
+  -- each item with what makes it special (biome, zone, mounted, night, vs a
+  -- creature type), green when that applies where you are now
+  local ctx = Cond.context()
   for _, e in ipairs(fittingItems(inv)) do
-    opts[#opts + 1] = { value = e.link, text = e.link .. (e.inv and " |cff777777(worn)|r" or ""),
+    opts[#opts + 1] = { value = e.link, link = e.link,
+                        text = e.link .. (e.inv and " |cff777777(worn)|r" or "") .. IS.ItemTags.text(e.id, ctx),
                         checked = cur and cur.key == e.key }
   end
   if #opts == 1 then opts[#opts + 1] = { text = "Nothing in your bags fits.", disabled = true } end
@@ -878,6 +896,10 @@ local function slotTooltip(btn)
   GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
   if ref and not ref.empty then
     GameTooltip:SetHyperlink(ref.link or ("item:" .. ref.id))
+    for _, tag in ipairs(IS.ItemTags.tags(ref.id, Cond.context())) do
+      GameTooltip:AddLine("GearSwapper+: " .. tag.text .. (tag.on and " (active here)" or ""),
+        tag.on and 0.4 or 0.6, tag.on and 0.85 or 0.62, tag.on and 0.45 or 0.66)
+    end
   else
     GameTooltip:AddLine(S.name(btn.inv))
     GameTooltip:AddLine(ref and "Left empty." or (isSet(t) and "Not managed." or "Not part of this rule."), 1, 1, 1)
@@ -1022,6 +1044,140 @@ end
 ----------------------------------------------------------------------
 -- Status bar
 ----------------------------------------------------------------------
+----------------------------------------------------------------------
+-- Stats flyout, right of the window: the stats of the outfit being edited
+-- (a set's items, or a rule's items on top of your active set; worn items
+-- fill unmanaged slots) next to what you wear now. Item stats only, so
+-- biome and other conditional bonuses aren't counted.
+----------------------------------------------------------------------
+local STATS_W, STAT_ROWS, STAT_PITCH = 196, 26, 16
+local FIRST_STATS = { "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT",
+  "ITEM_MOD_INTELLECT_SHORT", "ITEM_MOD_SPIRIT_SHORT", "RESISTANCE0_NAME" }
+local FIRST_RANK = {}
+for i, k in ipairs(FIRST_STATS) do FIRST_RANK[k] = i end
+
+local function itemStats(link)
+  if not link then return nil end
+  local fn = (C_Item and C_Item.GetItemStats) or GetItemStats
+  if not fn then return nil end
+  local ok, t = pcall(fn, link)
+  if ok and type(t) == "table" then return t end
+end
+
+local statNames = {}
+function UI.statName(key)
+  if statNames[key] then return statNames[key] end
+  local n
+  for _, g in ipairs({ key .. "_SHORT", key }) do
+    local v = _G[g]
+    if type(v) == "string" and v ~= "" and not v:find("%", 1, true) then n = v break end
+  end
+  if not n then
+    n = key:gsub("^ITEM_MOD_", ""):gsub("_SHORT$", ""):gsub("_", " "):lower():gsub("(%a)(%w*)", function(a, b) return a:upper() .. b end)
+  end
+  statNames[key] = n
+  return n
+end
+
+-- inv -> link of what the outfit wears there (nil = nothing)
+function UI.outfit(t)
+  local out = {}
+  local slots = t and Rl.slotsOf(t) or {}
+  local base = (t and not isSet(t)) and Rl.slotsOf(activeSetKey()) or {}
+  for _, s in ipairs(S.LIST) do
+    local ref = slots[s.id] or base[s.id]
+    if ref then
+      if not ref.empty then out[s.id] = ref.link or ("item:" .. ref.id) end
+    else
+      out[s.id] = I.invLink(s.id)
+    end
+  end
+  return out
+end
+
+function UI.sumStats(links)
+  local total = {}
+  for _, link in pairs(links) do
+    for k, v in pairs(itemStats(link) or {}) do
+      if type(v) == "number" then total[k] = (total[k] or 0) + v end
+    end
+  end
+  return total
+end
+
+local function buildStats(f)
+  local p = CreateFrame("Frame", nil, f)
+  p:SetSize(STATS_W, H - 40)
+  p:SetPoint("TOPLEFT", f, "TOPRIGHT", 2, -TITLE_H - 4)
+  fill(p, C.bg)
+  border(p, C.line)
+  p:EnableMouse(true)
+  p.title = label(p, 10, C.accent)
+  p.title:SetPoint("TOPLEFT", 10, -10)
+  p.title:SetText("STATS")
+  p.sub = label(p, 10, C.muted)
+  p.sub:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -3)
+  p.sub:SetText("This outfit, and the change from now")
+  p.rows = {}
+  for i = 1, STAT_ROWS do
+    local r = {}
+    r.name = label(p, 11, C.text)
+    r.name:SetPoint("TOPLEFT", 10, -40 - (i - 1) * STAT_PITCH)
+    r.name:SetWidth(100)
+    r.value = label(p, 11, C.text, "RIGHT")
+    r.value:SetPoint("TOPRIGHT", -52, -40 - (i - 1) * STAT_PITCH)
+    r.diff = label(p, 11, C.muted, "RIGHT")
+    r.diff:SetPoint("TOPRIGHT", -10, -40 - (i - 1) * STAT_PITCH)
+    p.rows[i] = r
+  end
+  p.empty = label(p, 11, C.muted)
+  p.empty:SetPoint("TOPLEFT", 10, -40)
+  p.empty:SetText("No item stats to show.")
+  p.note = label(p, 9, C.muted)
+  p.note:SetPoint("BOTTOMLEFT", 10, 8)
+  p.note:SetWidth(STATS_W - 20)
+  if p.note.SetWordWrap then p.note:SetWordWrap(true) end
+  p.note:SetText("Item stats only: biome and other conditional bonuses aren't counted.")
+  f.stats = p
+
+  f.statsBtn = button(f, 56, 22, "Stats", function()
+    IS.db.ui.statsHidden = not IS.db.ui.statsHidden
+    UI:Refresh()
+  end)
+  f.statsBtn:SetPoint("RIGHT", f.clearBtn, "LEFT", -4, 0)
+end
+
+local function drawStats()
+  local f = UI.frame
+  local shown = not IS.db.ui.statsHidden
+  f.stats:SetShown(shown)
+  textColor(f.statsBtn.text, shown and C.accent or C.text)
+  if not shown then return end
+  local now = UI.sumStats(UI.outfit(nil))
+  local mine = UI.sumStats(UI.outfit(target()))
+  local keys = {}
+  for k in pairs(mine) do keys[#keys + 1] = k end
+  for k in pairs(now) do if mine[k] == nil then keys[#keys + 1] = k end end
+  table.sort(keys, function(a, b)
+    local ra, rb = FIRST_RANK[a] or 99, FIRST_RANK[b] or 99
+    if ra ~= rb then return ra < rb end
+    return UI.statName(a) < UI.statName(b)
+  end)
+  f.stats.empty:SetShown(#keys == 0)
+  for i, r in ipairs(f.stats.rows) do
+    local k = keys[i]
+    if k then
+      local v, d = mine[k] or 0, (mine[k] or 0) - (now[k] or 0)
+      r.name:SetText(UI.statName(k))
+      r.value:SetText(v)
+      r.diff:SetText(d > 0 and ("+" .. d) or (d < 0 and tostring(d)) or "")
+      textColor(r.diff, d > 0 and C.green or C.red)
+    else
+      r.name:SetText("") r.value:SetText("") r.diff:SetText("")
+    end
+  end
+end
+
 local function buildStatus(f)
   local bar = CreateFrame("Frame", nil, f)
   bar:SetPoint("BOTTOMLEFT", 1, 1)
@@ -1113,6 +1269,7 @@ function UI:Build()
   buildConditions(f)
   buildSlots(f)
   buildStatus(f)
+  buildStats(f)
   UI.scaleGrip(f)
 
   f:SetScript("OnShow", function() UI:Refresh() end)
@@ -1168,6 +1325,7 @@ function UI:Refresh()
   drawSlots()
   drawHere()
   drawStatus()
+  drawStats()
 end
 
 function UI:Open()

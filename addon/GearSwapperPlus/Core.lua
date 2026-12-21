@@ -82,6 +82,7 @@ IS.SLASH_HELP = {
   "/gsw status - Where you are, which rules apply, and what's missing.",
   "/gsw normal - Save what you're wearing as this spec's set.",
   "/gsw where - Print the current instance name and ID.",
+  "/gsw node - What the game reports for the gathering node in front of you.",
   "/gsw quiet - Turn the chat message for each swap on or off.",
   "/gsw biome - Which biomes you're in, and where that came from.",
   "/gsw biome add|remove <biome> - Correct the biomes of this area (subzone or instance).",
@@ -137,6 +138,22 @@ function IS:Slash(msg)
   elseif cmd == "normal" or cmd == "base" then
     self.Engine.captureBase()
     self:Print(self:Set().name .. " saved from what you're wearing.")
+  elseif cmd == "node" then
+    local G = self.Gather
+    local on = G.softTargetOn()
+    self:Print("interact-key soft targeting: " .. (on == nil and "unknown" or (on and "on" or "off (nodes count only under the mouse)")))
+    for _, unit in ipairs({ "softinteract", "mouseover" }) do
+      if UnitExists and UnitExists(unit) then
+        local data = C_TooltipInfo and C_TooltipInfo.GetUnit and C_TooltipInfo.GetUnit(unit)
+        local texts = {}
+        for _, l in ipairs(type(data) == "table" and data.lines or {}) do texts[#texts + 1] = tostring(l.leftText) end
+        self:Print(unit .. ": " .. tostring(UnitName(unit)) .. " | " .. table.concat(texts, " | "))
+      else
+        self:Print(unit .. ": nothing")
+      end
+    end
+    G.scan()
+    self:Print("node: " .. (G.describe() or "none"))
   elseif cmd == "where" then
     local ctx = self.Conditions.context()
     self:Print(string.format("%s (type %s, instance id %s), zone %s / %s",

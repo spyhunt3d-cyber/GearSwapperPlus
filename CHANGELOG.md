@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 (December 2026)
+
+- **Item tags in the slot menu:** each item shows what makes it special (its biome, a zone, Mounted, Swimming, Day or Night, or "vs Elemental" and other creature types), in green when it applies where you are now. Hover an item in the menu to see its tooltip beside it. Item data from Biome Ahead by Lahume-wow (MIT licence).
+- **Stats panel** to the right of the window: the stats of the outfit you're editing, with the change from what you wear now in green or red. The Stats button shows or hides it.
+- **Gathering Node Nearby** condition: Herb, Ore or Skinnable, for the node or corpse in front of you. Here Now shows the node and what it requires (for example "Copper Vein (Requires Mining 1)"). It reads the game's interact-key targeting (on if you use GlowingNodes) or the node under your mouse, and never changes your settings. `/gsw node` shows what the game reports.
+
 ## 0.4.2 (December 2026)
 
 - The minimap button is now a round GearSwapper+ badge with its own gold rim.

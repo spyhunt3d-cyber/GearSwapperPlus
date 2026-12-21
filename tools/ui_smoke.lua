@@ -34,7 +34,7 @@ GetSubZoneText = function() return "" end
 C_Timer = { After = function() end, NewTicker = function() end }
 
 local IS = {}
-for _, f in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "Biomes", "Conditions", "Rules", "Engine", "UI/Window", "UI/Minimap", "UI/Options" }) do
+for _, f in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "Biomes", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "UI/Window", "UI/Minimap", "UI/Options" }) do
   assert(loadfile(ADDON_DIR .. f .. ".lua"))("GearSwapperPlus", IS)
 end
 IS:InitDB()
@@ -102,6 +102,26 @@ do
   assert(IS.Conditions.context().biomes.waste and not IS.Conditions.context().biomes.haunted, "all reset")
   IS.UI.openMenu = realOpen
   print("biome menu ok")
+end
+-- stats: outfit totals against what's worn now
+do
+  local UI = IS.UI
+  C_Item = C_Item or {}
+  C_Item.GetItemStats = function(link)
+    if link:find("item:100") then return { ITEM_MOD_STAMINA_SHORT = 10 } end
+    if link:find("item:101") then return { ITEM_MOD_STAMINA_SHORT = 4, ITEM_MOD_AGILITY_SHORT = 7 } end
+  end
+  ITEM_MOD_STAMINA_SHORT, ITEM_MOD_AGILITY_SHORT = "Stamina", "Agility"
+  local worn = UI.sumStats(UI.outfit(nil))
+  assert(worn.ITEM_MOD_STAMINA_SHORT == 10, "worn trinket counted")
+  local r = IS.Rules.new("Stats test")
+  IS.Rules.setSlot(r, 13, "|Hitem:101:0|h[y]|h")
+  local o = UI.sumStats(UI.outfit(r))
+  assert(o.ITEM_MOD_STAMINA_SHORT == 4 and o.ITEM_MOD_AGILITY_SHORT == 7, "rule item replaces worn")
+  assert(UI.statName("ITEM_MOD_AGILITY_SHORT") == "Agility" and UI.statName("ITEM_MOD_SPELL_POWER") == "Spell Power", UI.statName("ITEM_MOD_SPELL_POWER"))
+  UI.sel = r.id
+  UI:Refresh()
+  print("stats ok")
 end
 -- scale grip: drag bigger, then right-click back to normal
 do

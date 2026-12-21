@@ -379,7 +379,7 @@ for _, ev in ipairs({
   "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_TARGET_CHANGED",
   "UPDATE_SHAPESHIFT_FORM", "PLAYER_UPDATE_RESTING", "PLAYER_ALIVE", "PLAYER_UNGHOST",
   "UNIT_AURA", "PLAYER_MOUNT_DISPLAY_CHANGED", "UNIT_SPELLCAST_STOP",
-  "NAME_PLATE_UNIT_ADDED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED",
+  "NAME_PLATE_UNIT_ADDED", "PLAYER_SOFT_INTERACT_CHANGED", "UPDATE_MOUSEOVER_UNIT", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED",
 }) do
   pcall(f.RegisterEvent, f, ev)   -- some events don't exist on every client
 end
@@ -389,7 +389,7 @@ f:SetScript("OnEvent", function(_, event, a1)
     E.onEquipChanged(a1)
   elseif event == "UNIT_AURA" or event == "UNIT_SPELLCAST_STOP" then
     if a1 == "player" then E.tick() end
-  elseif event == "NAME_PLATE_UNIT_ADDED" then
+  elseif event == "NAME_PLATE_UNIT_ADDED" or event == "PLAYER_SOFT_INTERACT_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" then
     E.tick()
   elseif event == "PLAYER_REGEN_ENABLED" then
     E.schedule(0)
