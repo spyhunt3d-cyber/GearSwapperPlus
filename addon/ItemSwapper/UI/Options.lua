@@ -32,7 +32,7 @@ function O.register()
   b:SetScript("OnClick", O.open)
   local hint = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
   hint:SetPoint("LEFT", b, "RIGHT", 10, 0)
-  hint:SetText("or type /isw")
+  hint:SetText("Or type /isw.")
   if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
     Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(f, f.name))
   elseif InterfaceOptions_AddCategory then

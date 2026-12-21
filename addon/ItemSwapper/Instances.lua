@@ -6,7 +6,7 @@ IS = IS or {}
 -- WoW Forever's new instances have no published id: they match by name until
 -- picked with "Where I am now" (which saves the id).
 IS.Instances = {
-  { group = "WoW Forever dungeons", list = {
+  { group = "WoW Forever Dungeons", list = {
     { name = "The Hall of Thanes" },
     { name = "Ruins of Lordaeron" },
     { name = "Excavation Site" },
@@ -17,7 +17,7 @@ IS.Instances = {
     { name = "Blackmaw Hold" },
     { name = "The Shaper's Terrace" },
   } },
-  { group = "WoW Forever raids", list = {
+  { group = "WoW Forever Raids", list = {
     { name = "Barrow Deeps" },
     { name = "Hyjal Summit" },
   } },

@@ -347,7 +347,7 @@ test("missing item warns once and doesn't break", function()
   check("still 100", wears(13) == 100)
   check("missing listed", IS.Engine.missing[13] ~= nil)
   local n = 0
-  for _, p in ipairs(G.printed) do if p:find("can't find") then n = n + 1 end end
+  for _, p in ipairs(G.printed) do if p:find("Can't find") then n = n + 1 end end
   check("warned once", n == 1, n)
 end)
 
@@ -503,7 +503,7 @@ test("each talent spec wears its own set; rules still apply on top", function()
   G.bags[0][2] = link(11122)
   load()
   check("spec 1 set captured", IS:Set(1).init and IS:Set(1).slots[17].id == 301)
-  check("default name", IS:Set(1).name == "Normal gear")
+  check("default name", IS:Set(1).name == "Normal Gear")
   IS.Rules.renameSet(1, "Tank gear")
   check("renamed", IS:Set(1).name == "Tank gear")
   local m = IS.Rules.new("Mounted") IS.Rules.addCondition(m, "mounted") IS.Rules.setSlot(m, 13, link(11122))
@@ -511,7 +511,7 @@ test("each talent spec wears its own set; rules still apply on top", function()
   G.spec = 2
   IS.Engine.tick() settle()
   check("spec 2 set created from worn", IS:Set(2).init and IS:Set(2).slots[16].id == 300)
-  check("spec 2 default name", IS:Set(2).name == "Spec 2 gear")
+  check("spec 2 default name", IS:Set(2).name == "Spec 2 Gear")
   -- player equips the 2H by hand on spec 2: spec 2's set follows, spec 1's doesn't
   G.t = G.t + 10
   PickupContainerItem(0, 1) EquipCursorItem(16)

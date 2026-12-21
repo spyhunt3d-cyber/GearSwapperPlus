@@ -20,19 +20,27 @@ S.LIST = {
   { id = 6,  token = "WaistSlot",         name = "Waist" },
   { id = 7,  token = "LegsSlot",          name = "Legs" },
   { id = 8,  token = "FeetSlot",          name = "Feet" },
-  { id = 11, token = "Finger0Slot",       name = "Ring 1" },
-  { id = 12, token = "Finger1Slot",       name = "Ring 2" },
+  { id = 11, token = "Finger0Slot",       name = "Finger 1" },
+  { id = 12, token = "Finger1Slot",       name = "Finger 2" },
   { id = 13, token = "Trinket0Slot",      name = "Trinket 1" },
   { id = 14, token = "Trinket1Slot",      name = "Trinket 2" },
-  { id = 16, token = "MainHandSlot",      name = "Main hand" },
-  { id = 17, token = "SecondaryHandSlot", name = "Off hand" },
-  { id = 18, token = "RangedSlot",        name = "Ranged / relic" },
+  { id = 16, token = "MainHandSlot",      name = "Main Hand" },
+  { id = 17, token = "SecondaryHandSlot", name = "Off Hand" },
+  { id = 18, token = "RangedSlot",        name = "Ranged" },
 }
 
 S.AMMO = 0
 S.byId = {}
 for _, s in ipairs(S.LIST) do
   S.byId[s.id] = s
+  -- the character sheet's own names (HEADSLOT, SECONDARYHANDSLOT, FINGER0SLOT_UNIQUE...),
+  -- so they match the game and its language; the English above is the fallback
+  local g = s.token:upper()
+  local text = _G[g .. "_UNIQUE"] or _G[g]
+  if type(text) == "string" and text ~= "" then
+    if not _G[g .. "_UNIQUE"] and (s.id >= 11 and s.id <= 14) then text = text .. " " .. ((s.id % 2 == 1) and 1 or 2) end
+    s.name = text
+  end
   if GetInventorySlotInfo then
     local ok, _, tex = pcall(GetInventorySlotInfo, s.token)
     if ok then s.emptyTexture = tex end
@@ -41,7 +49,7 @@ end
 
 function S.name(id)
   local s = S.byId[id]
-  return s and s.name or ("slot " .. tostring(id))
+  return s and s.name or ("Slot " .. tostring(id))
 end
 
 -- Swap order: main hand before off hand (a two-hander frees the off hand),

@@ -4,7 +4,9 @@ IS = IS or {}
 _G.ItemSwapper = IS
 
 IS.name = "ItemSwapper"
-IS.version = "0.1.0"
+-- from the TOC, so a release only changes ## Version there
+local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+IS.version = (meta and meta(ADDON or "ItemSwapper", "Version")) or "?"
 
 ----------------------------------------------------------------------
 -- Tiny event bus (RULES, BASE, STATE) so the window can refresh.
@@ -25,7 +27,9 @@ end
 function IS:Print(...)
   local parts = {}
   for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
-  print("|cff4fc3f7ItemSwapper|r: " .. table.concat(parts, " "))
+  -- every message starts with a capital, whatever the caller wrote
+  local msg = table.concat(parts, " "):gsub("^%l", string.upper)
+  print("|cff4fc3f7ItemSwapper|r: " .. msg)
 end
 
 ----------------------------------------------------------------------
@@ -53,7 +57,7 @@ function IS:InitDB()
   end
   -- 0.1.0 kept one normal gear set in c.base: it becomes spec 1's set
   if c.base then
-    if not c.sets[1] then c.sets[1] = { name = "Normal gear", slots = c.base, init = c.baseInit and true or false } end
+    if not c.sets[1] then c.sets[1] = { name = "Normal Gear", slots = c.base, init = c.baseInit and true or false } end
     c.base, c.baseInit = nil, nil
   end
   ItemSwapperDB = ItemSwapperDB or {}
@@ -73,19 +77,19 @@ end
 -- Slash commands: /isw, /itemswapper
 ----------------------------------------------------------------------
 IS.SLASH_HELP = {
-  "/isw - open or close the window",
-  "/isw pause | resume - stop or restart swapping",
-  "/isw status - where you are, which rules apply, what's missing",
-  "/isw normal - save what you're wearing as this spec's normal set",
-  "/isw where - print the current instance name and id",
-  "/isw quiet - turn the per-swap chat message on or off",
-  "/isw biome - which biomes you're in, and where that came from",
-  "/isw biome add|remove <biome> - correct the biomes of this area (subzone or instance)",
-  "/isw biome zone add|remove <biome> - same, for the whole zone",
-  "/isw biome clear | reset - no biomes here | back to the built-in table",
-  "/isw biomeapi - list any biome function the game client has, and your buffs",
-  "/isw night [start end] - night hours by server time (default 21 to 6)",
-  "/isw minimap - hide or show the minimap button",
+  "/isw - Open or close the window.",
+  "/isw pause | resume - Stop or restart swapping.",
+  "/isw status - Where you are, which rules apply, and what's missing.",
+  "/isw normal - Save what you're wearing as this spec's set.",
+  "/isw where - Print the current instance name and ID.",
+  "/isw quiet - Turn the chat message for each swap on or off.",
+  "/isw biome - Which biomes you're in, and where that came from.",
+  "/isw biome add|remove <biome> - Correct the biomes of this area (subzone or instance).",
+  "/isw biome zone add|remove <biome> - The same, for the whole zone.",
+  "/isw biome clear | reset - No biomes here, or back to the built-in table.",
+  "/isw biomeapi - List any biome function the game client has, and your buffs.",
+  "/isw night [start end] - Night hours by server time (default 21 to 6).",
+  "/isw minimap - Hide or show the minimap button.",
 }
 
 function IS:BiomeSlash(rest)
@@ -100,7 +104,7 @@ function IS:BiomeSlash(rest)
     if not id then
       local names = {}
       for _, b in ipairs(B.LIST) do names[#names + 1] = b.name end
-      self:Print("which biome? " .. table.concat(names, ", "))
+      self:Print("which biome? Choose from: " .. table.concat(names, ", "))
       return
     end
     B.edit(ctx, op, id, zoneWide)
@@ -144,7 +148,7 @@ function IS:Slash(msg)
     local hits = self.Biomes.probe()
     self:Print(#hits > 0 and ("found: " .. table.concat(hits, ", ")) or "the client has no function named after biomes.")
     local auras = self.Biomes.auras()
-    self:Print("your buffs/debuffs: " .. (#auras > 0 and table.concat(auras, ", ") or "none"))
+    self:Print("your buffs and debuffs: " .. (#auras > 0 and table.concat(auras, ", ") or "none"))
   elseif cmd == "night" then
     local s, e = rest:match("^(%d+)%s+(%d+)$")
     s, e = tonumber(s), tonumber(e)
@@ -152,7 +156,7 @@ function IS:Slash(msg)
       self.db.night = { start = s, stop = e }
       self:Fire("RULES")
     elseif rest ~= "" then
-      self:Print("use /isw night <start hour> <end hour>, e.g. /isw night 21 6 (server time, 0-23)")
+      self:Print("use /isw night <start hour> <end hour>, for example /isw night 21 6 (server time, 0-23).")
       return
     end
     local cs, ce = self.Conditions.nightHours()

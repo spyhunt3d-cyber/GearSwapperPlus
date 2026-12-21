@@ -207,7 +207,7 @@ function E.apply(want)
       local key = w.item.empty and "empty" or w.item.key
       local t = E.tries[inv]
       if t and t.key == key and t.n >= MAX_TRIES then
-        warnOnce("stuck:" .. inv .. ":" .. key, "couldn't put " .. I.name(w.item) .. " in " .. S.name(inv) .. ". Giving up until something changes.")
+        warnOnce("stuck:" .. inv .. ":" .. key, "couldn't put " .. I.name(w.item) .. " in " .. S.name(inv) .. ". Trying again when something changes.")
       elseif combat and not S.WEAPON[inv] then
         heldCombat = heldCombat + 1
       elseif inv == 17 and mhPending and twoHandNow then
@@ -235,7 +235,7 @@ function E.apply(want)
     end
   end
   if heldCombat > 0 then
-    warnOnce("combat:" .. tostring(E.fp), heldCombat .. " armor swap(s) will happen when combat ends.")
+    warnOnce("combat:" .. tostring(E.fp), heldCombat .. (heldCombat == 1 and " armor swap waits" or " armor swaps wait") .. " until combat ends.")
   end
   return did, heldCombat, held
 end
@@ -349,7 +349,7 @@ function E.printStatus()
   for _, r in ipairs(E.active) do names[#names + 1] = r.name end
   IS:Print("active rules: " .. (#names > 0 and table.concat(names, ", ") or "none"))
   if IS.char.paused then IS:Print("paused (/isw resume).") end
-  if E.held > 0 then IS:Print(E.held .. " armor swap(s) waiting for combat to end.") end
+  if E.held > 0 then IS:Print(E.held .. (E.held == 1 and " armor swap is" or " armor swaps are") .. " waiting for combat to end.") end
   for inv, ref in pairs(E.missing) do
     IS:Print("missing: " .. I.name(ref) .. " for " .. S.name(inv))
   end

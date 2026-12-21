@@ -117,7 +117,7 @@ end
 -- Condition types
 ----------------------------------------------------------------------
 local INSTANCE_TYPES = {
-  { value = "none",  text = "Open world" },
+  { value = "none",  text = "Open World" },
   { value = "party", text = "Dungeon" },
   { value = "raid",  text = "Raid" },
   { value = "pvp",   text = "Battleground" },
@@ -132,7 +132,7 @@ local function textOf(list, v)
 end
 
 add({
-  id = "instancetype", label = "In a", kind = "choice", default = "party",
+  id = "instancetype", label = "Instance Type", kind = "choice", default = "party",
   options = function() return INSTANCE_TYPES end,
   text = function(v) return textOf(INSTANCE_TYPES, v) end,
   test = function(v, ctx) return ctx.instanceType == v end,
@@ -140,7 +140,7 @@ add({
 
 -- value = { id = instanceId, name = "..." }
 add({
-  id = "instance", label = "Inside", kind = "choice",
+  id = "instance", label = "Instance", kind = "choice",
   default = function()
     local ctx = C.context()
     if ctx.instanceType ~= "none" and ctx.instanceID then
@@ -153,7 +153,7 @@ add({
     local ctx = C.context()
     if ctx.instanceType ~= "none" and ctx.instanceID then
       out[#out + 1] = { value = { id = ctx.instanceID, name = ctx.instanceName },
-                        text = "Where I am now: " .. tostring(ctx.instanceName) }
+                        text = "Current Instance: " .. tostring(ctx.instanceName) }
     end
     for _, g in ipairs(IS.Instances) do
       out[#out + 1] = { title = true, text = g.group }
@@ -163,7 +163,7 @@ add({
     end
     return out
   end,
-  text = function(v) return type(v) == "table" and (v.name or ("instance " .. tostring(v.id))) or "?" end,
+  text = function(v) return type(v) == "table" and (v.name or ("Instance " .. tostring(v.id))) or "?" end,
   same = function(a, b)
     if type(a) ~= "table" or type(b) ~= "table" then return false end
     if a.id and b.id then return a.id == b.id end
@@ -179,7 +179,7 @@ add({
 
 -- WoW Forever biomes (see Biomes.lua for how the current biome is worked out).
 add({
-  id = "biome", label = "In biome", kind = "choice", default = "forest",
+  id = "biome", label = "Biome", kind = "choice", default = "forest",
   options = function()
     local out = {}
     for _, b in ipairs(IS.Biomes.LIST) do out[#out + 1] = { value = b.id, text = b.name } end
@@ -203,23 +203,24 @@ add({
 
 local TIMES = { { value = "night", text = "Night" }, { value = "day", text = "Day" } }
 add({
-  id = "timeofday", label = "Time is", kind = "choice", default = "night",
+  id = "timeofday", label = "Time of Day", kind = "choice", default = "night",
   options = function() return TIMES end,
   text = function(v) return textOf(TIMES, v) end,
   test = function(v, ctx) return (v == "night") == (ctx.night and true or false) end,
 })
 
 add({ id = "mounted",  label = "Mounted",              kind = "flag", test = function(_, ctx) return ctx.mounted end })
-add({ id = "taxi",     label = "On a flight path",     kind = "flag", test = function(_, ctx) return ctx.taxi end })
-add({ id = "resting",  label = "Resting (city or inn)", kind = "flag", test = function(_, ctx) return ctx.resting end })
+add({ id = "taxi",     label = "On a Flight Path",     kind = "flag", test = function(_, ctx) return ctx.taxi end })
+add({ id = "resting",  label = "Resting",              kind = "flag", test = function(_, ctx) return ctx.resting end })
 add({ id = "swimming", label = "Swimming",             kind = "flag", test = function(_, ctx) return ctx.swimming end })
-add({ id = "pvp",      label = "PvP flagged",          kind = "flag", test = function(_, ctx) return ctx.pvp end })
+add({ id = "pvp",      label = "PvP Flagged",          kind = "flag", test = function(_, ctx) return ctx.pvp end })
 
 local GROUPS = {
   { value = "solo",  text = "Solo" },
   { value = "party", text = "Party" },
-  { value = "raid",  text = "Raid group" },
+  { value = "raid",  text = "Raid Group" },
 }
+function C.groupName(v) return textOf(GROUPS, v) end
 add({
   id = "group", label = "Group", kind = "choice", default = "raid",
   options = function() return GROUPS end,
@@ -236,7 +237,7 @@ local function specOptions()
   return out
 end
 add({
-  id = "spec", label = "Talent spec", kind = "choice", default = 1,
+  id = "spec", label = "Talent Spec", kind = "choice", default = 1,
   options = specOptions,
   text = function(v) return IS.Specs.label(v) end,
   test = function(v, ctx) return ctx.spec == v end,
@@ -244,7 +245,7 @@ add({
 
 -- The talent tree with the most points (works with plain respecs too).
 add({
-  id = "talenttree", label = "Main tree", kind = "choice",
+  id = "talenttree", label = "Talent Tree", kind = "choice",
   default = function() return IS.Specs.mainTree(IS.Specs.active()) or "" end,
   options = function()
     local out = {}
@@ -257,7 +258,7 @@ add({
 
 -- Stance / form / aura index (0 = none), named from the class's own forms.
 local function forms()
-  local out = { { value = 0, text = "No form" } }
+  local out = { { value = 0, text = "No Form" } }
   local n = GetNumShapeshiftForms and GetNumShapeshiftForms() or 0
   for i = 1, n do
     local _, _, _, spellId = GetShapeshiftFormInfo(i)
@@ -271,7 +272,7 @@ local function forms()
   return out
 end
 add({
-  id = "form", label = "Form / stance", kind = "choice", default = 1,
+  id = "form", label = "Form", kind = "choice", default = 1,
   options = forms,
   text = function(v) return textOf(forms(), v) end,
   test = function(v, ctx) return ctx.form == v end,
@@ -283,21 +284,21 @@ for _, n in ipairs({ "Undead", "Demon", "Beast", "Dragonkin", "Elemental", "Gian
   CREATURE[#CREATURE + 1] = { value = n, text = n }
 end
 add({
-  id = "targettype", label = "Target is", kind = "choice", default = "Undead",
+  id = "targettype", label = "Target Type", kind = "choice", default = "Undead",
   options = function() return CREATURE end,
   text = function(v) return v end,
   test = function(v, ctx) return ctx.targetType ~= nil and lower(ctx.targetType) == lower(v) end,
 })
 
 add({
-  id = "nearbytype", label = "Enemy nearby", kind = "choice", default = "Elemental",
+  id = "nearbytype", label = "Enemy Nearby", kind = "choice", default = "Elemental",
   options = function() return CREATURE end,
   text = function(v) return v end,
   test = function(v, ctx) return ctx.nearby ~= nil and ctx.nearby[lower(v)] == true end,
 })
 
 add({
-  id = "targetname", label = "Target named", kind = "text", default = "",
+  id = "targetname", label = "Target Name", kind = "text", default = "",
   here = function() return UnitName and UnitName("target") or "" end,
   text = function(v) return v end,
   test = function(v, ctx) return ctx.targetName ~= nil and v ~= "" and lower(ctx.targetName) == lower(v) end,
@@ -339,14 +340,14 @@ function C.matches(rule, ctx)
   return true
 end
 
--- "Mounted", "Not mounted", "In a Raid", "Not inside Molten Core".
+-- "Mounted", "Not Mounted", "Instance Type: Raid", "Instance: Not Molten Core".
 function C.describe(cond)
   local def = C.byId[cond.type]
   if not def then return "?" end
   if def.kind == "flag" then
-    return (cond.negate and "Not " .. lower(def.label)) or def.label
+    return (cond.negate and "Not " or "") .. def.label
   end
   local v = def.text and def.text(cond.value) or tostring(cond.value)
   if v == nil or v == "" then v = "..." end
-  return (cond.negate and "Not " .. lower(def.label) or def.label) .. " " .. v
+  return def.label .. ": " .. (cond.negate and "Not " or "") .. v
 end

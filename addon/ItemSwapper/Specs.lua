@@ -121,9 +121,12 @@ function IS:Set(group)
   group = group or SP.active()
   local sets = self.char.sets
   if not sets[group] then
-    sets[group] = { name = group == 1 and "Normal gear" or ("Spec " .. group .. " gear"), slots = {}, init = false }
+    sets[group] = { name = group == 1 and "Normal Gear" or ("Spec " .. group .. " Gear"), slots = {}, init = false }
   end
   local set = sets[group]
+  -- old default names, now in Title Case
+  if set.name == "Normal gear" then set.name = "Normal Gear" end
+  if set.name == "Spec " .. group .. " gear" then set.name = "Spec " .. group .. " Gear" end
   if not set.custom then
     local n = SP.name(group)
     if n then set.name = n end

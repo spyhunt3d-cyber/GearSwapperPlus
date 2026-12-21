@@ -11,11 +11,11 @@ IS.UI = UI
 
 local Rl, S, I, Cond = IS.Rules, IS.Slots, IS.Items, IS.Conditions
 
-local W, H = 780, 520
+local W, H = 860, 560
 local TITLE_H = 26
 local LEFT_W = 190
 local LIST_ROW = 22
-local LIST_ROWS = 17
+local LIST_ROWS = 19
 local COND_ROWS = 8
 local MENU_ROWS = 18
 
@@ -257,10 +257,16 @@ end
 ----------------------------------------------------------------------
 -- Left: rule list
 ----------------------------------------------------------------------
+-- Two sections: each talent spec's set, then the rules. Header and note rows
+-- are tables with .header / .note and can't be selected.
+local function isLabelRow(e) return type(e) == "table" and (e.header or e.note) ~= nil end
+
 local function listEntries()
-  local out = {}
+  local out = { { header = "TALENT SETS" } }
   for g = 1, IS.Specs.count() do out[#out + 1] = "base:" .. g end
+  out[#out + 1] = { header = "RULES", gap = true }
   for _, r in ipairs(IS.char.rules) do out[#out + 1] = r end
+  if #IS.char.rules == 0 then out[#out + 1] = { note = "No rules yet. Click New." } end
   return out
 end
 
@@ -278,9 +284,19 @@ local function drawList()
   for i = 1, LIST_ROWS do
     local row = f.listRows[i]
     local e = entries[i + f.listOffset]
-    if e then
+    if e and isLabelRow(e) then
       row:Show()
       row.entry = e
+      row.name:SetText(e.header or e.note)
+      textColor(row.name, e.header and C.accent or C.muted)
+      row.name:SetPoint("LEFT", e.header and 4 or 20, e.gap and -4 or 0)
+      row.count:SetText("")
+      setColor(row.dot, C.bg)
+      setColor(row.bg, C.bg)
+    elseif e then
+      row:Show()
+      row.entry = e
+      row.name:SetPoint("LEFT", 20, 0)
       local selected
       if isSet(e) then
         local set, worn = setOf(e), e == activeSetKey()
@@ -344,6 +360,7 @@ local function buildList(f)
     row.count:SetPoint("RIGHT", -8, 0)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", function(self, mouse)
+      if isLabelRow(self.entry) then return end
       UI.sel = isSet(self.entry) and self.entry or self.entry.id
       UI:Refresh()
       if mouse == "RightButton" and isSet(self.entry) then
@@ -352,11 +369,11 @@ local function buildList(f)
         local opts = {
           { title = true, text = setOf(key).name },
           { value = "rename", text = "Rename" },
-          { value = "capture", text = "Save what I'm wearing into it" },
+          { value = "capture", text = "Save Current Gear" },
         }
         local specName = IS.Specs.name(g)
         if setOf(key).custom and specName then
-          opts[#opts + 1] = { value = "specname", text = "Use the spec's name (" .. specName .. ")" }
+          opts[#opts + 1] = { value = "specname", text = "Use Spec Name (" .. specName .. ")" }
         end
         UI.openMenu(self, opts, function(v)
           if v == "rename" then UI.startRename(self)
@@ -375,8 +392,11 @@ local function buildList(f)
         end)
       end
     end)
-    row:SetScript("OnDoubleClick", function(self) UI.startRename(self) end)
+    row:SetScript("OnDoubleClick", function(self)
+      if not isLabelRow(self.entry) then UI.startRename(self) end
+    end)
     row:SetScript("OnEnter", function(self)
+      if isLabelRow(self.entry) then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       if isSet(self.entry) then
         local g = Rl.setGroup(self.entry)
@@ -430,7 +450,7 @@ local function buildList(f)
     if not rule then return end
     if not self.armed then
       self.armed = true
-      self.text:SetText("Sure?")
+      self.text:SetText("Confirm")
       textColor(self.text, C.red)
       return
     end
@@ -456,7 +476,7 @@ local function buildList(f)
   hint:SetPoint("TOPLEFT", f.newBtn, "BOTTOMLEFT", 0, -8)
   hint:SetWidth(LEFT_W)
   if hint.SetWordWrap then hint:SetWordWrap(true) end
-  hint:SetText("Higher rules win a slot. Green dot: applies now.")
+  hint:SetText("Higher rules win a slot. Green dot: active here.")
 end
 
 ----------------------------------------------------------------------
@@ -490,8 +510,8 @@ local function buildHeader(f)
     local r = selRule()
     if not r then return end
     UI.openMenu(self, {
-      { value = "all", text = "All conditions are true", checked = r.match ~= "any" },
-      { value = "any", text = "Any condition is true", checked = r.match == "any" },
+      { value = "all", text = "Match All Conditions", checked = r.match ~= "any" },
+      { value = "any", text = "Match Any Condition", checked = r.match == "any" },
     }, function(v) Rl.setMatch(r, v) end)
   end)
   f.matchBtn:SetPoint("LEFT", f.enabledBtn, "RIGHT", 8, 0)
@@ -505,23 +525,23 @@ end
 -- Right, left column: conditions
 ----------------------------------------------------------------------
 local MENU_NAMES = {
-  instancetype = "Instance type (dungeon, raid...)",
-  instance = "Specific dungeon or raid",
+  instancetype = "Instance Type (Dungeon, Raid...)",
+  instance = "Specific Dungeon or Raid",
   biome = "Biome",
-  zone = "Zone or subzone",
-  timeofday = "Night or day",
+  zone = "Zone or Subzone",
+  timeofday = "Time of Day",
   mounted = "Mounted",
-  taxi = "On a flight path",
-  resting = "Resting (city or inn)",
+  taxi = "On a Flight Path",
+  resting = "Resting (City or Inn)",
   swimming = "Swimming",
-  pvp = "PvP flagged",
-  group = "Group type",
-  form = "Form / stance",
-  spec = "Talent spec (dual spec)",
-  talenttree = "Main talent tree",
-  targettype = "Target creature type",
-  nearbytype = "Enemy type nearby (nameplates)",
-  targetname = "Target name",
+  pvp = "PvP Flagged",
+  group = "Group Type",
+  form = "Form or Stance",
+  spec = "Talent Spec (Dual Spec)",
+  talenttree = "Main Talent Tree",
+  targettype = "Target Creature Type",
+  nearbytype = "Enemy Nearby (Nameplates)",
+  targetname = "Target Name",
 }
 
 local function conditionMenu(rule)
@@ -542,7 +562,8 @@ local function drawConditions(rule)
       row:Show()
       row.index = i
       local def = Cond.byId[c.type]
-      row.notBtn.text:SetText(c.negate and "NOT" or "is")
+      local flag = def and def.kind == "flag"
+      row.notBtn.text:SetText(flag and (c.negate and "No" or "Yes") or (c.negate and "Not" or "Is"))
       row.notBtn.color = c.negate and C.red or C.muted
       textColor(row.notBtn.text, row.notBtn.color)
       row.label:SetText(def and def.label or c.type)
@@ -575,20 +596,20 @@ end
 local function buildConditions(f)
   f.whenLabel = label(f, 10, C.accent)
   f.whenLabel:SetPoint("TOPLEFT", CX, TOP - 40)
-  f.whenLabel:SetText("WHEN")
+  f.whenLabel:SetText("CONDITIONS")
   f.condRows = {}
   for i = 1, COND_ROWS do
     local row = CreateFrame("Frame", nil, f)
     row:SetSize(CW, 24)
     row:SetPoint("TOPLEFT", CX, TOP - 56 - (i - 1) * 26)
-    row.notBtn = button(row, 36, 22, "is", function(self)
+    row.label = label(row, 11, C.text)
+    row.label:SetPoint("LEFT", 0, 0)
+    row.label:SetWidth(96)
+    row.notBtn = button(row, 36, 22, "Is", function(self)
       local r = selRule()
       if r then Rl.toggleNegate(r, self:GetParent().index) end
     end)
-    row.notBtn:SetPoint("LEFT", 0, 0)
-    row.label = label(row, 11, C.text)
-    row.label:SetPoint("LEFT", row.notBtn, "RIGHT", 6, 0)
-    row.label:SetWidth(84)
+    row.notBtn:SetPoint("LEFT", row.label, "RIGHT", 4, 0)
     row.del = button(row, 22, 22, "x", function(self)
       local r = selRule()
       if r then Rl.removeCondition(r, self:GetParent().index) end
@@ -596,7 +617,7 @@ local function buildConditions(f)
     row.del:SetPoint("RIGHT", 0, 0)
     row.del:HookScript("OnEnter", function(self) textColor(self.text, C.red) end)
     row.del:HookScript("OnLeave", function(self) textColor(self.text, C.text) end)
-    row.valueBtn = button(row, CW - 36 - 6 - 84 - 4 - 22 - 4, 22, "", function(self)
+    row.valueBtn = button(row, CW - 96 - 4 - 36 - 4 - 22 - 4, 22, "", function(self)
       local r = selRule()
       local c = r and r.conditions[row.index]
       local def = c and Cond.byId[c.type]
@@ -608,12 +629,12 @@ local function buildConditions(f)
       end
       UI.openMenu(self, opts, function(v) Rl.setCondition(r, row.index, v) end)
     end)
-    row.valueBtn:SetPoint("LEFT", row.label, "RIGHT", 4, 0)
+    row.valueBtn:SetPoint("LEFT", row.notBtn, "RIGHT", 4, 0)
     row.edit = editBox(row, row.valueBtn:GetWidth() - 44, 22, function(text)
       local r = selRule()
       if r then Rl.setCondition(r, row.index, text) end
     end)
-    row.edit:SetPoint("LEFT", row.label, "RIGHT", 4, 0)
+    row.edit:SetPoint("LEFT", row.notBtn, "RIGHT", 4, 0)
     row.here = button(row, 40, 22, "Here", function()
       local r = selRule()
       local c = r and r.conditions[row.index]
@@ -624,13 +645,14 @@ local function buildConditions(f)
     row.here:SetScript("OnEnter", function(self)
       setColor(self.bg, C.btnHi)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine("Fill in from where you are or what you target now")
+      GameTooltip:AddLine("Here")
+      GameTooltip:AddLine("Fill in your current zone or target.", 1, 1, 1)
       GameTooltip:Show()
     end)
     row.here:SetScript("OnLeave", function(self) setColor(self.bg, C.btn) GameTooltip:Hide() end)
     f.condRows[i] = row
   end
-  f.addCondBtn = button(f, 140, 22, "+ Add condition", function(self)
+  f.addCondBtn = button(f, 140, 22, "Add Condition", function(self)
     local r = selRule()
     if not r then return end
     UI.openMenu(self, conditionMenu(r), function(id) Rl.addCondition(r, id) end)
@@ -646,35 +668,40 @@ local function buildConditions(f)
   f.baseHelp:SetPoint("TOPLEFT", CX, TOP - 56)
   f.baseHelp:SetWidth(CW)
   if f.baseHelp.SetWordWrap then f.baseHelp:SetWordWrap(true) end
-  f.baseHelp:SetText("What you wear when no rule sets a slot. Each talent spec has its own set: "
-    .. "switching spec puts that spec's set on. Rules still go on top.\n\n"
-    .. "It follows you: equip something yourself in a slot no rule controls and that becomes "
-    .. "the item for that slot in your active spec's set.\n\n"
-    .. "Right-click a slot to stop managing it.")
-  f.captureBtn = button(f, 180, 24, "Save what I'm wearing", function()
+  f.baseHelp:SetText("Worn when no rule sets a slot. Gear you equip yourself is saved here.")
+  f.captureBtn = button(f, 180, 24, "Save Current Gear", function()
     local g = Rl.setGroup(UI.sel)
     local skipped = IS.Engine.captureBase(g)
     local name = IS:Set(g).name
     if skipped > 0 then
-      IS:Print(name .. " saved. " .. skipped .. " slot(s) skipped because an active rule sets them.")
+      IS:Print(string.format("%s saved. %d %s skipped because an active rule sets %s.", name, skipped,
+        skipped == 1 and "slot" or "slots", skipped == 1 and "it" or "them"))
     else
       IS:Print(name .. " saved.")
     end
   end)
-  f.captureBtn:SetPoint("TOPLEFT", f.baseHelp, "BOTTOMLEFT", 0, -14)
+  f.captureBtn:SetPoint("TOPLEFT", f.baseHelp, "BOTTOMLEFT", 0, -10)
+  f.captureBtn:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Save Current Gear")
+    GameTooltip:AddLine("Each talent spec has its own set; switching spec puts it on.", 1, 1, 1)
+    GameTooltip:AddLine("Rules still go on top. Right-click a slot to stop managing it.", 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  f.captureBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
   -- "Here now" box: what the conditions see
   f.hereLabel = label(f, 10, C.accent)
   f.hereLabel:SetPoint("TOPLEFT", CX, -H + 150)
   f.hereLabel:SetText("HERE NOW")
-  f.biomeBtn = button(f, 96, 18, "Fix biomes", function(self) UI.biomeMenu(self) end)
+  f.biomeBtn = button(f, 96, 18, "Fix Biomes", function(self) UI.biomeMenu(self) end)
   f.biomeBtn:SetPoint("TOPRIGHT", f, "TOPLEFT", CX + CW, -H + 154)
   f.biomeBtn.text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 10, "")
   f.biomeBtn:SetScript("OnEnter", function(self)
     setColor(self.bg, C.btnHi)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("Correct the biomes where you are")
-    GameTooltip:AddLine("Biomes come from a zone table. If a biome item's stat bonus", 1, 1, 1)
+    GameTooltip:AddLine("Fix Biomes")
+    GameTooltip:AddLine("Biomes come from a zone table. If a biome item's bonus", 1, 1, 1)
     GameTooltip:AddLine("in your character panel says otherwise, tick the right ones here.", 1, 1, 1)
     GameTooltip:Show()
   end)
@@ -704,13 +731,13 @@ function UI.biomeMenu(anchor)
     opts[#opts + 1] = { value = b.id, text = b.name, checked = cur[b.id] and true or false }
   end
   if not inInstance then
-    opts[#opts + 1] = { title = true, text = "Save for" }
-    opts[#opts + 1] = { value = "#spot", text = "Just here (" .. (ctx.subzone ~= "" and ctx.subzone or ctx.zone) .. ")",
+    opts[#opts + 1] = { title = true, text = "Save For" }
+    opts[#opts + 1] = { value = "#spot", text = "Just Here (" .. (ctx.subzone ~= "" and ctx.subzone or ctx.zone) .. ")",
                         checked = not zoneWide }
-    opts[#opts + 1] = { value = "#zone", text = "The whole zone (" .. ctx.zone .. ")", checked = zoneWide }
+    opts[#opts + 1] = { value = "#zone", text = "Whole Zone (" .. ctx.zone .. ")", checked = zoneWide }
   end
   if B.hasOverride(ctx, zoneWide) then
-    opts[#opts + 1] = { value = "#reset", text = "|cfff26666Use the built-in table again|r" }
+    opts[#opts + 1] = { value = "#reset", text = "|cfff26666Reset to Built-in Biomes|r" }
   end
   UI.openMenu(anchor, opts, function(v)
     if v == "#spot" then UI.biomeZoneWide = false
@@ -734,17 +761,19 @@ local function drawHere()
     if ctx.biomes and ctx.biomes[b.id] then biomes[#biomes + 1] = b.name end
   end
   local flags = {}
-  if ctx.mounted then flags[#flags + 1] = "mounted" end
-  if ctx.taxi then flags[#flags + 1] = "flight path" end
-  if ctx.resting then flags[#flags + 1] = "resting" end
-  if ctx.swimming then flags[#flags + 1] = "swimming" end
+  if ctx.mounted then flags[#flags + 1] = "Mounted" end
+  if ctx.taxi then flags[#flags + 1] = "On a Flight Path" end
+  if ctx.resting then flags[#flags + 1] = "Resting" end
+  if ctx.swimming then flags[#flags + 1] = "Swimming" end
   if ctx.pvp then flags[#flags + 1] = "PvP" end
-  flags[#flags + 1] = ctx.night and "night" or "day"
-  local near = Cond.nearbyKey(ctx.nearby)
-  if near ~= "" then flags[#flags + 1] = "near: " .. near end
-  flags[#flags + 1] = ctx.group
+  flags[#flags + 1] = ctx.night and "Night" or "Day"
+  local near = {}
+  for t in pairs(ctx.nearby or {}) do near[#near + 1] = t:sub(1, 1):upper() .. t:sub(2) end
+  table.sort(near)
+  if #near > 0 then flags[#flags + 1] = "Nearby: " .. table.concat(near, ", ") end
+  flags[#flags + 1] = Cond.groupName(ctx.group)
   f.hereText:SetText(string.format("%s\nBiome: %s |cff777777(%s)|r\n%s",
-    tostring(where), #biomes > 0 and table.concat(biomes, ", ") or "unknown",
+    tostring(where), #biomes > 0 and table.concat(biomes, ", ") or "Unknown",
     tostring(ctx.biomeSource), table.concat(flags, ", ")))
 end
 
@@ -754,8 +783,8 @@ end
 local LEFT_COL = { 1, 2, 3, 15, 5, 4, 19, 9 }
 local RIGHT_COL = { 10, 6, 7, 8, 11, 12, 13, 14 }
 local BOTTOM = { 16, 17, 18 }
-local ICON = 34
-local PITCH = 40
+local ICON = 40
+local PITCH = 46
 
 -- The item's quality colour (from its link or the item data), or nil.
 local function qualityColor(ref)
@@ -794,9 +823,9 @@ local function slotMenu(btn)
     opts[#opts + 1] = { value = e.link, text = e.link .. (e.inv and " |cff777777(worn)|r" or ""),
                         checked = cur and cur.key == e.key }
   end
-  if #opts == 1 then opts[#opts + 1] = { text = "Nothing in your bags fits", disabled = true } end
-  opts[#opts + 1] = { value = "empty", text = "Take it off (leave the slot empty)", checked = cur and cur.empty }
-  opts[#opts + 1] = { value = "none", text = isSet(t) and "Don't manage this slot" or "Not part of this rule",
+  if #opts == 1 then opts[#opts + 1] = { text = "Nothing in your bags fits.", disabled = true } end
+  opts[#opts + 1] = { value = "empty", text = "Leave Empty", checked = cur and cur.empty }
+  opts[#opts + 1] = { value = "none", text = isSet(t) and "Don't Manage This Slot" or "Not Part of This Rule",
                       checked = cur == nil }
   UI.openMenu(btn, opts, function(v)
     if v == "none" then v = nil end
@@ -813,12 +842,12 @@ local function slotTooltip(btn)
     GameTooltip:SetHyperlink(ref.link or ("item:" .. ref.id))
   else
     GameTooltip:AddLine(S.name(btn.inv))
-    GameTooltip:AddLine(ref and "Left empty" or (isSet(t) and "Not managed" or "Not part of this rule"), 1, 1, 1)
+    GameTooltip:AddLine(ref and "Left empty." or (isSet(t) and "Not managed." or "Not part of this rule."), 1, 1, 1)
   end
-  if btn.missing then GameTooltip:AddLine("Not in your bags or equipped", 0.95, 0.4, 0.4) end
+  if btn.missing then GameTooltip:AddLine("Not in your bags or equipped.", 0.95, 0.4, 0.4) end
   GameTooltip:AddLine(" ")
-  GameTooltip:AddLine("Click: pick an item. Drop an item here to set it.", 0.6, 0.62, 0.66)
-  GameTooltip:AddLine("Shift-click: what you wear now. Right-click: clear.", 0.6, 0.62, 0.66)
+  GameTooltip:AddLine("Click: Pick an item, or drop one here.", 0.6, 0.62, 0.66)
+  GameTooltip:AddLine("Shift-Click: What you wear now. Right-Click: Clear.", 0.6, 0.62, 0.66)
   GameTooltip:Show()
 end
 
@@ -835,8 +864,8 @@ local function makeSlot(f, inv, x, y, rightSide)
   b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   b.mark = label(b, 9, C.red, "CENTER")
   b.mark:SetPoint("CENTER")
-  b.slotName = label(f, 9, C.muted, rightSide and "RIGHT" or "LEFT")
-  b.itemName = label(f, 11, C.text, rightSide and "RIGHT" or "LEFT")
+  b.slotName = label(f, 10, C.muted, rightSide and "RIGHT" or "LEFT")
+  b.itemName = label(f, 12, C.text, rightSide and "RIGHT" or "LEFT")
   b.slotName:SetWidth(SW / 2 - ICON - 12)
   b.itemName:SetWidth(SW / 2 - ICON - 12)
   if rightSide then
@@ -871,13 +900,13 @@ end
 local function buildSlots(f)
   f.wearLabel = label(f, 10, C.accent)
   f.wearLabel:SetPoint("TOPLEFT", SX, TOP - 40)
-  f.wearLabel:SetText("WEAR")
+  f.wearLabel:SetText("GEAR")
   f.slots = {}
   local top = TOP - 56
   for i, inv in ipairs(LEFT_COL) do makeSlot(f, inv, SX, top - (i - 1) * PITCH, false) end
   for i, inv in ipairs(RIGHT_COL) do makeSlot(f, inv, SX + SW - ICON, top - (i - 1) * PITCH, true) end
   local by = top - #LEFT_COL * PITCH - 6
-  local gap = 64
+  local gap = 84
   local bx = SX + (SW - (3 * ICON + 2 * gap)) / 2
   for i, inv in ipairs(BOTTOM) do
     local b = makeSlot(f, inv, bx + (i - 1) * (ICON + gap), by, false)
@@ -889,7 +918,7 @@ local function buildSlots(f)
     b.itemName:Hide()
   end
 
-  f.fillBtn = button(f, 120, 22, "Use worn gear", function()
+  f.fillBtn = button(f, 120, 22, "Use Current Gear", function()
     local t = target()
     if t then Rl.captureWorn(t) end
   end)
@@ -897,7 +926,8 @@ local function buildSlots(f)
   f.fillBtn:SetScript("OnEnter", function(self)
     setColor(self.bg, C.btnHi)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:AddLine("Set every slot to what you're wearing now")
+    GameTooltip:AddLine("Use Current Gear")
+    GameTooltip:AddLine("Set every slot to what you're wearing now.", 1, 1, 1)
     GameTooltip:AddLine("Right-click slots you don't want afterwards.", 1, 1, 1)
     GameTooltip:Show()
   end)
@@ -938,9 +968,9 @@ local function drawSlots()
       b.icon:SetTexture(s.emptyTexture or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
       b.icon:SetDesaturated(true)
       b.icon:SetAlpha(ref and 0.8 or 0.3)
-      if ref then b.mark:SetText("EMPTY") end
+      if ref then b.mark:SetText("Empty") end
       if b.itemName then
-        b.itemName:SetText(ref and "Left empty" or "-")
+        b.itemName:SetText(ref and "Empty" or "-")
         textColor(b.itemName, C.muted)
       end
     end
@@ -972,15 +1002,15 @@ local function drawStatus()
   local names = {}
   for _, r in ipairs(IS.Engine.active or {}) do names[#names + 1] = r.name end
   if #names > 0 then
-    f.status:SetText("|cff66d973Applies now:|r " .. table.concat(names, ", "))
+    f.status:SetText("|cff66d973Active Rules:|r " .. table.concat(names, ", "))
   else
     f.status:SetText("|cff9999a6No rule applies here. Wearing " .. IS:Set().name .. ".|r")
   end
   local missing = 0
   for _ in pairs(IS.Engine.missing or {}) do missing = missing + 1 end
   local right = {}
-  if (IS.Engine.held or 0) > 0 then right[#right + 1] = "|cffffd133" .. IS.Engine.held .. " after combat|r" end
-  if missing > 0 then right[#right + 1] = "|cfff26666" .. missing .. " missing|r" end
+  if (IS.Engine.held or 0) > 0 then right[#right + 1] = "|cffffd133" .. IS.Engine.held .. " After Combat|r" end
+  if missing > 0 then right[#right + 1] = "|cfff26666" .. missing .. " Missing|r" end
   f.statusRight:SetText(table.concat(right, "  "))
   f.pauseBtn.text:SetText(IS.char.paused and "Paused" or "Running")
   f.pauseBtn.color = IS.char.paused and C.red or C.green
@@ -1074,7 +1104,7 @@ function UI:Refresh()
   if isBase then
     local g = Rl.setGroup(UI.sel)
     if not f.nameBox:HasFocus() then f.nameBox:SetText(setOf(UI.sel).name) end
-    f.baseTitle:SetText(IS.Specs.label(g) .. (g == IS.Specs.active() and ", worn now" or ""))
+    f.baseTitle:SetText(IS.Specs.label(g) .. (g == IS.Specs.active() and " (Active)" or ""))
   end
   if rule then
     if not f.nameBox:HasFocus() then f.nameBox:SetText(rule.name) end
@@ -1082,7 +1112,7 @@ function UI:Refresh()
     f.enabledBtn.text:SetText(on and "Enabled" or "Disabled")
     f.enabledBtn.color = on and C.green or C.red
     textColor(f.enabledBtn.text, f.enabledBtn.color)
-    f.matchBtn.text:SetText(rule.match == "any" and "Any condition" or "All conditions")
+    f.matchBtn.text:SetText(rule.match == "any" and "Match Any" or "Match All")
   end
 
   drawList()

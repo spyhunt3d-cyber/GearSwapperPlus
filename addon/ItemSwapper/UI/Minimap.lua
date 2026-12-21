@@ -47,13 +47,13 @@ local function tooltip(self)
   else
     local names = {}
     for _, r in ipairs(E.active or {}) do names[#names + 1] = r.name end
-    GameTooltip:AddLine(#names > 0 and ("Applies now: " .. table.concat(names, ", ")) or ("Wearing " .. IS:Set().name), 1, 1, 1)
+    GameTooltip:AddLine(#names > 0 and ("Active Rules: " .. table.concat(names, ", ")) or ("Wearing " .. IS:Set().name), 1, 1, 1)
   end
-  if (E.held or 0) > 0 then GameTooltip:AddLine(E.held .. " swap(s) after combat", 1, 0.82, 0.2) end
+  if (E.held or 0) > 0 then GameTooltip:AddLine(E.held .. (E.held == 1 and " swap" or " swaps") .. " after combat", 1, 0.82, 0.2) end
   GameTooltip:AddLine(" ")
-  GameTooltip:AddLine("Left-click: open window", 0.6, 0.62, 0.66)
-  GameTooltip:AddLine("Right-click: pause / resume", 0.6, 0.62, 0.66)
-  GameTooltip:AddLine("Drag: move", 0.6, 0.62, 0.66)
+  GameTooltip:AddLine("Left-Click: Open Window", 0.6, 0.62, 0.66)
+  GameTooltip:AddLine("Right-Click: Pause / Resume", 0.6, 0.62, 0.66)
+  GameTooltip:AddLine("Drag: Move", 0.6, 0.62, 0.66)
   GameTooltip:Show()
 end
 
