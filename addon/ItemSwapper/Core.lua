@@ -116,7 +116,9 @@ function IS:Slash(msg)
   local cmd, rest = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
   cmd, rest = cmd or "", rest or ""
   if cmd == "" then
-    if self.UI then self.UI:Toggle() end
+    if not self.UI then self:Print("the window file didn't load. Restart the game client.") return end
+    local ok, err = pcall(self.UI.Toggle, self.UI)
+    if not ok then self:Print("|cfff26666window error:|r " .. tostring(err)) end
   elseif cmd == "pause" then
     self:SetPaused(true)
   elseif cmd == "resume" or cmd == "unpause" then
