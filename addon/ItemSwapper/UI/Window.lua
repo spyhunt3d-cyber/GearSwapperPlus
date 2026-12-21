@@ -587,11 +587,61 @@ local function buildConditions(f)
   f.hereLabel = label(f, 10, C.accent)
   f.hereLabel:SetPoint("TOPLEFT", CX, -H + 150)
   f.hereLabel:SetText("HERE NOW")
+  f.biomeBtn = button(f, 96, 18, "Fix biomes", function(self) UI.biomeMenu(self) end)
+  f.biomeBtn:SetPoint("TOPRIGHT", f, "TOPLEFT", CX + CW, -H + 154)
+  f.biomeBtn.text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 10, "")
+  f.biomeBtn:SetScript("OnEnter", function(self)
+    setColor(self.bg, C.btnHi)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Correct the biomes where you are")
+    GameTooltip:AddLine("Biomes come from a zone table. If a biome item's stat bonus", 1, 1, 1)
+    GameTooltip:AddLine("in your character panel says otherwise, tick the right ones here.", 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  f.biomeBtn:SetScript("OnLeave", function(self) setColor(self.bg, C.btn) GameTooltip:Hide() end)
   f.hereText = label(f, 11, C.muted)
   f.hereText:SetPoint("TOPLEFT", f.hereLabel, "BOTTOMLEFT", 0, -6)
   f.hereText:SetWidth(CW)
   f.hereText:SetJustifyV("TOP")
   if f.hereText.SetWordWrap then f.hereText:SetWordWrap(true) end
+end
+
+-- Biome corrections: tick biomes for this spot (subzone or instance) or the
+-- whole zone. The menu reopens after each click so several can be changed.
+UI.biomeZoneWide = false
+
+function UI.biomeMenu(anchor)
+  local B = IS.Biomes
+  local ctx = Cond.context()
+  local inInstance = ctx.instanceType ~= "none"
+  local zoneWide = UI.biomeZoneWide and not inInstance
+  local where = zoneWide and ctx.zone or B.areaName(ctx)
+  -- what applies to the chosen scope (a zone-wide view shows the zone's own biomes)
+  local cur = ctx.biomes or {}
+  if zoneWide then cur = B.current({ instanceType = "none", zone = ctx.zone, subzone = "" }) end
+  local opts = { { title = true, text = "Biomes in " .. tostring(where) } }
+  for _, b in ipairs(B.LIST) do
+    opts[#opts + 1] = { value = b.id, text = b.name, checked = cur[b.id] and true or false }
+  end
+  if not inInstance then
+    opts[#opts + 1] = { title = true, text = "Save for" }
+    opts[#opts + 1] = { value = "#spot", text = "Just here (" .. (ctx.subzone ~= "" and ctx.subzone or ctx.zone) .. ")",
+                        checked = not zoneWide }
+    opts[#opts + 1] = { value = "#zone", text = "The whole zone (" .. ctx.zone .. ")", checked = zoneWide }
+  end
+  if B.hasOverride(ctx, zoneWide) then
+    opts[#opts + 1] = { value = "#reset", text = "|cfff26666Use the built-in table again|r" }
+  end
+  UI.openMenu(anchor, opts, function(v)
+    if v == "#spot" then UI.biomeZoneWide = false
+    elseif v == "#zone" then UI.biomeZoneWide = true
+    elseif v == "#reset" then B.edit(ctx, "reset", nil, zoneWide)
+    else
+      if zoneWide then ctx = { instanceType = "none", zone = ctx.zone, subzone = "" } end
+      B.edit(ctx, cur[v] and "remove" or "add", v, zoneWide)
+    end
+    UI.biomeMenu(anchor)
+  end)
 end
 
 local function drawHere()

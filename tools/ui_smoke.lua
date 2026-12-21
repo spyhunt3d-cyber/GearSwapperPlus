@@ -61,6 +61,35 @@ GetGameTime = function() return 22, 5 end
 IS:Slash("night")
 IS:Slash("night 20 5")
 IS:Slash("biomeapi")
+-- biome menu: drive its picks through a captured onPick
+do
+  local realOpen, last = IS.UI.openMenu, nil
+  IS.UI.openMenu = function(_, opts, onPick) last = { opts = opts, pick = onPick } end
+  local function has(id)
+    for _, o in ipairs(last.opts) do if o.value == id then return o.checked end end
+  end
+  GetInstanceInfo = function() return "Westfall", "none", 0, "", 0, 0, false, 0 end
+  GetRealZoneText = function() return "Westfall" end
+  GetSubZoneText = function() return "Moonbrook" end
+  IS.UI.biomeMenu(obj())
+  assert(has("forest") and has("waste") and not has("haunted"), "westfall from table")
+  last.pick("waste")          -- untick Wasteland just here
+  assert(not has("waste") and has("forest"), "wasteland removed here")
+  assert(IS.Conditions.context().biomes.waste == nil, "context follows")
+  last.pick("#zone")          -- switch to whole zone: zone still has both
+  assert(has("waste"), "zone-wide view unaffected by spot fix")
+  last.pick("haunted")
+  GetSubZoneText = function() return "Sentinel Hill" end
+  assert(IS.Conditions.context().biomes.haunted, "zone-wide applies elsewhere in zone")
+  GetSubZoneText = function() return "Moonbrook" end
+  assert(not IS.Conditions.context().biomes.haunted, "spot fix wins over zone fix")
+  last.pick("#reset")         -- zone back to table
+  last.pick("#spot")
+  last.pick("#reset")         -- spot back to table
+  assert(IS.Conditions.context().biomes.waste and not IS.Conditions.context().biomes.haunted, "all reset")
+  IS.UI.openMenu = realOpen
+  print("biome menu ok")
+end
 IS.Minimap.build()
 IS.Minimap.toggle()
 print("ui smoke ok")

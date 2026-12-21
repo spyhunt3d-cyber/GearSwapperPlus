@@ -216,6 +216,13 @@ function B.fingerprint(ctx)
   return table.concat(ids, ",")
 end
 
+-- Is there an override for this area (or, zoneWide, for the whole zone)?
+function B.hasOverride(ctx, zoneWide)
+  local key = B.areaKey(ctx)
+  if zoneWide and ctx.instanceType == "none" then key = B.norm(ctx.zone) .. "|" end
+  return overrides()[key] ~= nil
+end
+
 -- Find a biome id from what the player typed ("forest", "swamp", "city"...).
 function B.match(text)
   local t = B.norm(text)
