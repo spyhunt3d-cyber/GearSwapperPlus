@@ -261,7 +261,11 @@ local function forms()
   local n = GetNumShapeshiftForms and GetNumShapeshiftForms() or 0
   for i = 1, n do
     local _, _, _, spellId = GetShapeshiftFormInfo(i)
-    local name = spellId and GetSpellInfo and GetSpellInfo(spellId)
+    local name
+    if spellId then
+      if C_Spell and C_Spell.GetSpellName then name = C_Spell.GetSpellName(spellId)
+      elseif GetSpellInfo then name = GetSpellInfo(spellId) end
+    end
     out[#out + 1] = { value = i, text = name or ("Form " .. i) }
   end
   return out

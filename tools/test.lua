@@ -590,5 +590,32 @@ test("WoW Forever spec API and EllesmereUI spec names", function()
   C_SpecializationInfo, GetNumSpecGroups, EllesmereUI = nil, nil, nil
 end)
 
+test("item names and quality colours", function()
+  load()
+  local I = IS.Items
+  local epic = "|cffa335ee|Hitem:19019:0:0:0|h[Thunderfury, Blessed Blade of the Windseeker]|h|r"
+  local ref = I.ref(epic)
+  check("name from link", I.plainName(ref) == "Thunderfury, Blessed Blade of the Windseeker", I.plainName(ref))
+  local r, g, b = I.color(ref)
+  check("purple from link", r and math.abs(r - 0xa3 / 255) < 0.01 and math.abs(b - 0xee / 255) < 0.01)
+  -- id only, modern client: C_Item.GetItemInfo, no global GetItemInfo
+  local oldGII = GetItemInfo
+  GetItemInfo = nil
+  C_Item = { GetItemInfo = function(id) return "Carrot on a Stick", link(11122), 2 end,
+             GetItemQualityByID = function() return 3 end }
+  ITEM_QUALITY_COLORS = { [3] = { r = 0, g = 0.44, b = 0.87 } }
+  local byId = { id = 11122, key = "11122:0" }
+  check("name via C_Item", I.plainName(byId) == "Carrot on a Stick")
+  r, g, b = I.color(byId)
+  check("blue via quality", r == 0 and math.abs(b - 0.87) < 0.01)
+  -- nothing known yet: nil, and a load request
+  local asked
+  C_Item = { GetItemInfo = function() return nil end, RequestLoadItemDataByID = function(id) asked = id end }
+  check("unknown name nil", I.plainName({ id = 777, key = "777:0" }) == nil)
+  check("load requested", asked == 777)
+  check("unknown colour nil", I.color({ id = 778, key = "778:0" }) == nil)
+  C_Item, ITEM_QUALITY_COLORS, GetItemInfo = nil, nil, oldGII
+end)
+
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

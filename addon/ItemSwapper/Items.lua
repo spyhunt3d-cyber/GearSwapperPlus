@@ -57,19 +57,83 @@ end
 function I.icon(item)
   local _, _, icon = instant(item)
   if icon then return icon end
-  if GetItemIcon and item then return GetItemIcon(item) end
+  local fn = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+  if fn and item then
+    local ok, v = pcall(fn, item)
+    if ok then return v end
+  end
 end
 
 function I.refItem(ref)
   return ref and (ref.link or ref.id)
 end
 
+-- GetItemInfo moved to C_Item on newer clients; the global may be gone.
+local function itemInfo(item)
+  local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if not fn or not item then return end
+  local ok, name, link, quality = pcall(fn, item)
+  if ok then return name, link, quality end
+end
+
+-- Ask the client to load an item's data; GET_ITEM_INFO_RECEIVED follows.
+local requested = {}
+function I.request(id)
+  if not id or requested[id] then return end
+  requested[id] = true
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+end
+
+-- Plain name: from the link ("[Name]") if we have one, else the item cache.
+function I.plainName(ref)
+  if not ref or ref.empty then return nil end
+  local fromLink = ref.link and ref.link:match("%[(.-)%]")
+  if fromLink and fromLink ~= "" then return fromLink end
+  local name = itemInfo(ref.id)
+  if name then return name end
+  I.request(ref.id)
+  return nil
+end
+
+local QUALITY_HEX = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
+
+-- Quality colour as r, g, b (0-1): from the link's own colour code, else the
+-- item's quality. nil while unknown.
+function I.color(ref)
+  if not ref or ref.empty then return nil end
+  local hex = ref.link and ref.link:match("|c%x%x(%x%x%x%x%x%x)")
+  if not hex then
+    local q
+    if C_Item and C_Item.GetItemQualityByID then
+      local ok, v = pcall(C_Item.GetItemQualityByID, ref.id)
+      if ok then q = v end
+    end
+    if q == nil then
+      local _, _, quality = itemInfo(ref.link or ref.id)
+      q = quality
+    end
+    if type(q) ~= "number" then I.request(ref.id) return nil end
+    local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+    if c and c.r then return c.r, c.g, c.b end
+    hex = QUALITY_HEX[q]
+    if not hex then return nil end
+  end
+  return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+end
+
+-- For chat: the link itself (coloured, clickable), else a coloured name.
 function I.name(ref)
   if not ref then return "?" end
   if ref.empty then return "(empty)" end
   if ref.link then return ref.link end
-  local n = GetItemInfo and GetItemInfo(ref.id)
+  local n = I.plainName(ref)
   return n or ("item " .. tostring(ref.id))
+end
+
+-- An item's freshest link, so refs saved by id alone get one when it's known.
+function I.linkOf(id)
+  local _, link = itemInfo(id)
+  return link
 end
 
 ----------------------------------------------------------------------

@@ -757,11 +757,10 @@ local BOTTOM = { 16, 17, 18 }
 local ICON = 34
 local PITCH = 40
 
-local function qualityColor(item)
-  local q = GetItemInfo and select(3, GetItemInfo(item))
-  local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
-  if c then return { c.r, c.g, c.b, 1 } end
-  return C.text
+-- The item's quality colour (from its link or the item data), or nil.
+local function qualityColor(ref)
+  local r, g, b = I.color(ref)
+  if r then return { r, g, b, 1 } end
 end
 
 -- Every item you carry that fits the slot, once per item + enchant.
@@ -929,11 +928,12 @@ local function drawSlots()
       b.icon:SetDesaturated(false)
       b.icon:SetAlpha(1)
       b.missing = not (have[ref.key] or have["id:" .. tostring(ref.id)])
-      if b.itemName then
-        local n = GetItemInfo and GetItemInfo(ref.link or ref.id)
-        b.itemName:SetText(n or ("item " .. ref.id))
-        textColor(b.itemName, qualityColor(ref.link or ref.id))
-      end
+      -- an item saved by id alone keeps the link once the client knows it
+      if not ref.link then ref.link = I.linkOf(ref.id) end
+      b.quality = qualityColor(ref)
+      local n = I.plainName(ref)
+      b.itemName:SetText(n or "Loading...")
+      textColor(b.itemName, b.quality or C.muted)
     else
       b.icon:SetTexture(s.emptyTexture or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
       b.icon:SetDesaturated(true)
@@ -944,7 +944,9 @@ local function drawSlots()
         textColor(b.itemName, C.muted)
       end
     end
-    b.edgeColor = b.missing and C.red or (ref and C.accent) or C.line
+    local filled = ref and not ref.empty
+    b.edgeColor = b.missing and C.red or (filled and b.quality) or (ref and C.accent) or C.line
+    if not filled then b.quality = nil end
     recolor(b.edges, b.edgeColor)
   end
 end
@@ -1039,6 +1041,15 @@ function UI:Build()
   f:SetScript("OnHide", function() UI.closeMenu() end)
   if UISpecialFrames then table.insert(UISpecialFrames, "ItemSwapperFrame") end
   f:Hide()
+
+  -- item data the client loads later (names, quality): redraw once, shortly after
+  local ev = CreateFrame("Frame")
+  pcall(ev.RegisterEvent, ev, "GET_ITEM_INFO_RECEIVED")
+  ev:SetScript("OnEvent", function()
+    if UI.itemTimer or not f:IsShown() then return end
+    UI.itemTimer = true
+    C_Timer.After(0.2, function() UI.itemTimer = false UI:Refresh() end)
+  end)
 
   IS:On("RULES", function() UI:Refresh() end)
   IS:On("BASE", function() UI:Refresh() end)
