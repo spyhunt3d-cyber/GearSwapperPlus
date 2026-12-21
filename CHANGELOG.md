@@ -1,0 +1,46 @@
+# Changelog
+
+## 0.4.2 (December 2026)
+
+- The minimap button is now a round GearSwapper+ badge with its own gold rim.
+- Options > AddOns shows the logo beside the title.
+
+## 0.4.1 (December 2026)
+
+- New logo, also shown as the addon's icon in the in-game AddOns list.
+
+## 0.4.0 (December 2026)
+
+- ItemSwapper is now **GearSwapper+**. Type `/gsw` or `/gearswapper` to open it; `/isw` still works.
+- The addon folder is now `GearSwapperPlus`. If you had ItemSwapper installed, delete its folder: settings saved under the old name don't carry over by themselves.
+
+## 0.3.1 (December 2026)
+
+- New conditions start blank ("Select...") instead of a preset value such as Molten Core. A condition with nothing picked never applies, even with Not.
+
+## 0.3.0 (December 2026)
+
+- Tick several dungeons, raids, instance types, biomes or creature types in one condition, instead of adding one condition for each. The menu stays open while you tick.
+- The window no longer stays on top of everything: whichever window you clicked or dragged last is in front.
+
+## 0.2.1 (December 2026)
+
+- Drag the grip in the bottom-right corner to make the whole window bigger or smaller. Right-click it for normal size.
+- Wider window, so item names and the list buttons aren't cut off.
+
+## 0.2.0 (December 2026)
+
+- Spec swaps on WoW Forever are detected, and each talent spec puts on its own set.
+- Sets take the spec names you set in EllesmereUI (for example Cat and Bear), or the main talent tree. Your own name for a set wins; right-click > Use Spec Name goes back.
+- Item names and quality colours show in the window, and slot borders take the item's quality colour.
+- Slot names match the character sheet (Main Hand, Off Hand...), and all buttons, menus and messages follow WoW's wording style.
+- The list is split into **Talent Sets** and **Rules**, and the character sheet is bigger.
+
+## 0.1.0 (December 2026)
+
+- First version: rules that swap gear in any slot by condition, with a normal set worn when no rule applies.
+- Conditions: instance type, specific dungeon or raid (WoW Forever's new ones included), biome, zone, time of day, mounted, flight path, resting, swimming, PvP, group, form, talent spec and tree, target creature type, enemy type nearby (nameplates) and target name.
+- WoW Forever biomes from a built-in zone table, with **Fix Biomes** to correct any area.
+- Weapons swap in combat; armor waits until combat ends.
+- Rename rules and sets from the list (double-click or right-click).
+- Minimap button and an Options > AddOns entry.
