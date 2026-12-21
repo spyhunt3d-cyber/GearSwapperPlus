@@ -108,9 +108,18 @@ function C.context()
   return ctx
 end
 
--- Night by the server clock (GetGameTime). The hours are a guess until we know
--- how WoW Forever's cycle runs; change them with /gsw night <start> <end>.
+-- Night: the game's own day/night cycle (C_DateAndTime.IsDayTime) when the
+-- client has it, else the server clock with /gsw night hours.
 C.NIGHT_DEFAULT = { start = 21, stop = 6 }
+
+-- true = day, false = night, nil = the game doesn't say
+function C.gameDay()
+  local fn = C_DateAndTime and C_DateAndTime.IsDayTime
+  if not fn then return nil end
+  local ok, v = pcall(fn)
+  if not ok or (issecretvalue and issecretvalue(v)) or type(v) ~= "boolean" then return nil end
+  return v
+end
 
 function C.nightHours()
   local n = IS.db and IS.db.night
@@ -120,6 +129,8 @@ end
 
 function C.isNight(hour)
   if not hour then
+    local day = C.gameDay()
+    if day ~= nil then return not day end
     if not GetGameTime then return false end
     hour = GetGameTime()
   end

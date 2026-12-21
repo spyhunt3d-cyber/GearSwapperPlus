@@ -3,7 +3,7 @@
 ## Notes: Swaps gear in any slot based on where you are and what you're doing: dungeons, raids, mounted, resting and more.
 ## Author: spyhunt3d-cyber
 ## IconTexture: Interface\AddOns\GearSwapperPlus\Art\logo
-## Version: 0.6.0
+## Version: 0.6.1
 ## SavedVariables: GearSwapperPlusDB
 ## SavedVariablesPerCharacter: GearSwapperPlusCharDB
 

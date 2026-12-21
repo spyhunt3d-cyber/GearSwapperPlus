@@ -810,5 +810,28 @@ test("outfits: worn by a rule, by hand, deleted; icons", function()
   check("deleted", R.getOutfit(o.id) == nil and r.outfit == nil and IS.char.wearing == nil)
 end)
 
+test("night: the game's own day/night wins over the clock", function()
+  load()
+  local C = IS.Conditions
+  _G.C_DateAndTime = { IsDayTime = function() return false end }
+  check("game says night", C.isNight() == true)
+  _G.C_DateAndTime.IsDayTime = function() return true end
+  check("game says day", C.isNight() == false)
+  _G.C_DateAndTime.IsDayTime = function() error("no") end
+  check("falls back to clock", C.gameDay() == nil)
+  _G.C_DateAndTime = nil
+  check("hour test still works", C.isNight(23) == true and C.isNight(12) == false)
+end)
+
+test("item tags: own additions (named zones, mountain pauldrons)", function()
+  load()
+  local T = IS.ItemTags
+  local tags = T.tags(279851, { zone = "Riverglades", subzone = "" })
+  local found
+  for _, t in ipairs(tags) do if t.text:find("Riverglades") then found = t end end
+  check("riverglades tag", found and found.on, found and found.text)
+  check("pauldrons mountain", #T.tags(278915, {}) == 1)
+end)
+
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

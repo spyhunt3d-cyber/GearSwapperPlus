@@ -94,7 +94,7 @@ IS.SLASH_HELP = {
   "/gsw biome zone add|remove <biome> - The same, for the whole zone.",
   "/gsw biome clear | reset - No biomes here, or back to the built-in table.",
   "/gsw biomeapi - List any biome function the game client has, and your buffs.",
-  "/gsw night [start end] - Night hours by server time (default 21 to 6).",
+  "/gsw night [start end] - Day or night now. Hours (server time) are only used if the game can't tell.",
   "/gsw minimap - Hide or show the minimap button.",
 }
 
@@ -195,6 +195,10 @@ function IS:Slash(msg)
     elseif rest ~= "" then
       self:Print("use /gsw night <start hour> <end hour>, for example /gsw night 21 6 (server time, 0-23).")
       return
+    end
+    local day = self.Conditions.gameDay()
+    if day ~= nil then
+      self:Print("the game says it's " .. (day and "day" or "night") .. " now. Your hours below are only used if the game can't say.")
     end
     local cs, ce = self.Conditions.nightHours()
     local h, m = GetGameTime()

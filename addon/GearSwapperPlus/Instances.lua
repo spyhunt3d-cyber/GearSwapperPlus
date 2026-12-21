@@ -18,8 +18,8 @@ IS.Instances = {
     { name = "The Shaper's Terrace" },
   } },
   { group = "WoW Forever Raids", list = {
-    { name = "Barrow Deeps" },
-    { name = "Hyjal Summit" },
+    { id = 3052, name = "Barrow Deeps" },
+    { id = 2981, name = "Hyjal Summit" },
   } },
   { group = "Dungeons", list = {
     { id = 389, name = "Ragefire Chasm" },

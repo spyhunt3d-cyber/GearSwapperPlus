@@ -481,6 +481,7 @@ local FAMILY_NAME = { DINOSAUR = "Dinosaurs", PLANT = "Plants", AQUATIC = "Aquat
 -- An area id as the game names it (any client language), or nil.
 local areaNames = {}
 local function areaName(id)
+  if type(id) == "string" then return id end   -- zones named directly (no known area id)
   if areaNames[id] == nil then
     local name = false
     if C_Map and C_Map.GetAreaInfo then
@@ -496,6 +497,19 @@ local function lower(s) return (tostring(s or ""):lower()) end
 
 -- Tags for an item: a list of { text, on }, where on = true when it applies
 -- in ctx (Conditions.context()) right now. Empty for an ordinary item.
+----------------------------------------------------------------------
+-- GearSwapper+'s own additions (not from Biome Ahead), from public item
+-- pages. Reported effects, not checked in game.
+----------------------------------------------------------------------
+-- Pauldrons of Shattered Summits: +6 Strength in Mountainous terrain
+-- (wowhead.com/forever/item=278915)
+T.ITEMS[278915] = T.ITEMS[278915] or { "Pauldrons of Shattered Summits", MOUNTAIN }
+-- Krol'dok Speed: +3% movement speed in Stranglethorn Vale and Riverglades
+-- (wowhead.com/forever/spell=1319427). Riverglades has no known area id.
+for _, id in ipairs({ 279851, 279861, 279862, 279929 }) do
+  T.ITEMS[id] = T.ITEMS[id] or { "Krol'dok Speed", zones = { 33, "Riverglades" } }
+end
+
 function T.tags(itemId, ctx)
   local out = {}
   itemId = tonumber(itemId)

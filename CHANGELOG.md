@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 (December 2026)
+
+- **Time of Day** now follows the game's own day and night (the client reports it), instead of guessing from the server clock. `/gsw night` hours are only used if the game can't say.
+- Hyjal Summit and Barrow Deeps also match by instance ID.
+- Item tags for Pauldrons of Shattered Summits (Mountainous) and the four Krol'dok Speed items (Stranglethorn Vale, Riverglades).
+
 ## 0.6.0 (December 2026)
 
 - **Outfits:** save whole sets of gear under a name (New > New Outfit takes what you wear), in a new Outfits section. A rule can wear an outfit with its Outfit button, and the rule's own slots still go on top. Put one on by hand with Wear Now (right-click an outfit, or `/gsw wear <name>` for macros): it wins over every rule until you take it off (`/gsw takeoff`).
