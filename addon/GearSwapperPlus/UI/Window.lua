@@ -1,4 +1,4 @@
-﻿-- UI/Window.lua: the editor window (/gsw).
+-- UI/Window.lua: the editor window (/gsw).
 --   Left: the normal set of each talent spec, then the rules, in priority order (top wins a slot).
 --   Right: the selected rule's conditions (WHEN) and slots (WEAR).
 --   Slot buttons: click = pick from items that fit, drop an item on it,
@@ -1247,7 +1247,7 @@ end
 -- fill unmanaged slots) next to what you wear now. Item stats only, so
 -- biome and other conditional bonuses aren't counted.
 ----------------------------------------------------------------------
-local STATS_W, STAT_ROWS, STAT_PITCH = 290, 27, 16
+local STATS_W, STAT_ROWS, STAT_PITCH = 262, 27, 16
 local FIRST_STATS = { "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT",
   "ITEM_MOD_INTELLECT_SHORT", "ITEM_MOD_SPIRIT_SHORT", "RESISTANCE0_NAME" }
 local FIRST_RANK   -- by stat name, filled on first use (names come from game globals)
@@ -1599,8 +1599,8 @@ local function buildStats(f)
     GameTooltip:Show()
   end)
   p.close:SetScript("OnLeave", function(self) textColor(self.text, C.muted) GameTooltip:Hide() end)
-  -- columns: stat, now (live), this outfit, change
-  local NOW_X, OUT_X, CHG_X, NUM_W = -100, -50, -8, 50
+  -- columns: stat, now (live, what you wear), change with the outfit
+  local NOW_X, CHG_X, NUM_W = -62, -8, 54
   local function head(x, text)
     local h = label(p, 9, C.muted, "RIGHT")
     h:SetPoint("TOPRIGHT", x, -30)
@@ -1608,7 +1608,7 @@ local function buildStats(f)
     h:SetText(text)
     return h
   end
-  p.hNow, p.hOut, p.hChg = head(NOW_X, "NOW"), head(OUT_X, "OUTFIT"), head(CHG_X, "CHANGE")
+  p.hNow, p.hChg = head(NOW_X, "NOW"), head(CHG_X, "CHANGE")
   p.rows = {}
   local y0 = -44
   for i = 1, STAT_ROWS do
@@ -1621,12 +1621,9 @@ local function buildStats(f)
     r.now = label(p, 11, C.muted, "RIGHT")
     r.now:SetPoint("TOPRIGHT", NOW_X, y)
     r.now:SetWidth(NUM_W)
-    r.value = label(p, 11, C.text, "RIGHT")
-    r.value:SetPoint("TOPRIGHT", OUT_X, y)
-    r.value:SetWidth(NUM_W)
     r.diff = label(p, 11, C.muted, "RIGHT")
     r.diff:SetPoint("TOPRIGHT", CHG_X, y)
-    r.diff:SetWidth(NUM_W - 8)
+    r.diff:SetWidth(NUM_W)
     p.rows[i] = r
   end
   p.empty = label(p, 11, C.muted)
@@ -1638,8 +1635,8 @@ local function buildStats(f)
   p.note:SetPoint("BOTTOMLEFT", 10, 8)
   p.note:SetWidth(STATS_W - 20)
   if p.note.SetWordWrap then p.note:SetWordWrap(true) end
-  p.note:SetText("Now is your character as the game reports it. Outfit adds its items' stats; " ..
-    "talents and stat conversions (Agility to crit) aren't estimated.")
+  p.note:SetText("Now: your character as you are, from the game. Change: what this outfit's items add or lose; " ..
+    "talents and conversions (Agility to crit) aren't estimated.")
   p:EnableMouseWheel(true)
   p:SetScript("OnMouseWheel", function(self, d)
     self.offset = math.max(0, (self.offset or 0) - d * 3)
@@ -1691,20 +1688,18 @@ local function drawStats()
     if e and e.header then
       r.name:SetText(e.header)
       textColor(r.name, C.accent)
-      r.now:SetText("") r.value:SetText("") r.diff:SetText("")
+      r.now:SetText("") r.diff:SetText("")
     elseif e then
       r.name:SetText(e.name)
       textColor(r.name, C.text)
       r.now:SetText(fmtStat(e.now, e.pct, e.whole))
-      r.value:SetText(fmtStat(e.outfit, e.pct, e.whole))
       local d = e.change or 0
       local txt = ""
       if d > 0.005 then txt = "+" .. fmtStat(d, e.pct, e.whole) elseif d < -0.005 then txt = fmtStat(d, e.pct, e.whole) end
       r.diff:SetText(txt)
       textColor(r.diff, d > 0 and C.green or C.red)
-      textColor(r.value, d > 0.005 and C.green or (d < -0.005 and C.red or C.text))
     else
-      r.name:SetText("") r.now:SetText("") r.value:SetText("") r.diff:SetText("")
+      r.name:SetText("") r.now:SetText("") r.diff:SetText("")
     end
   end
   p.more:SetText(#list > STAT_ROWS and ("Scroll for more (" .. (p.offset + 1) .. "-" ..

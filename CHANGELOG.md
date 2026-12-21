@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.3 (December 2026)
+
+- The stats panel shows two columns: NOW (what you're wearing) and CHANGE (with the selected outfit). The OUTFIT column is gone, and the panel is narrower.
+
 ## 0.8.2 (December 2026)
 
 - **Movement Speed** in the stats panel: your run speed now (100% is normal), and the outfit's, from run-speed items and the Minor Speed boot enchant. Speed bonuses don't stack, so the biggest one counts.
