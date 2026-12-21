@@ -50,8 +50,9 @@ function C.toggle(def, v, item)
   return out
 end
 
--- "Molten Core", "Molten Core +2", or "..." for none.
+-- "Molten Core", "Molten Core +2", or "Select..." for none.
 function C.valueText(def, v)
+  if C.isBlank(def, v) then return "Select..." end
   if not def.text then return tostring(v) end
   if not def.multi then return def.text(v) end
   local list = C.values(def, v)
@@ -66,7 +67,7 @@ function C.valueList(def, v)
   if not (def.text and def.multi) then return C.valueText(def, v) end
   local names = {}
   for _, x in ipairs(C.values(def, v)) do names[#names + 1] = def.text(x) or "?" end
-  if #names == 0 then return "..." end
+  if #names == 0 then return "(nothing selected)" end
   return table.concat(names, " or ")
 end
 
@@ -186,7 +187,7 @@ local function textOf(list, v)
 end
 
 add({
-  id = "instancetype", label = "Instance Type", kind = "choice", multi = true, default = "party",
+  id = "instancetype", label = "Instance Type", kind = "choice", multi = true,
   options = function() return INSTANCE_TYPES end,
   text = function(v) return textOf(INSTANCE_TYPES, v) end,
   test = function(v, ctx) return ctx.instanceType == v end,
@@ -195,13 +196,6 @@ add({
 -- value = { id = instanceId, name = "..." }
 add({
   id = "instance", label = "Instance", kind = "choice", multi = true,
-  default = function()
-    local ctx = C.context()
-    if ctx.instanceType ~= "none" and ctx.instanceID then
-      return { id = ctx.instanceID, name = ctx.instanceName }
-    end
-    return { id = 409, name = "Molten Core" }
-  end,
   options = function()
     local out = {}
     local ctx = C.context()
@@ -233,7 +227,7 @@ add({
 
 -- WoW Forever biomes (see Biomes.lua for how the current biome is worked out).
 add({
-  id = "biome", label = "Biome", kind = "choice", multi = true, default = "forest",
+  id = "biome", label = "Biome", kind = "choice", multi = true,
   options = function()
     local out = {}
     for _, b in ipairs(IS.Biomes.LIST) do out[#out + 1] = { value = b.id, text = b.name } end
@@ -245,7 +239,7 @@ add({
 
 -- Zone or subzone name, as the game shows it (case doesn't matter).
 add({
-  id = "zone", label = "Zone", kind = "text", default = "",
+  id = "zone", label = "Zone", kind = "text",
   here = function() local ctx = C.context() return ctx.subzone ~= "" and ctx.subzone or ctx.zone end,
   text = function(v) return v end,
   test = function(v, ctx)
@@ -257,7 +251,7 @@ add({
 
 local TIMES = { { value = "night", text = "Night" }, { value = "day", text = "Day" } }
 add({
-  id = "timeofday", label = "Time of Day", kind = "choice", default = "night",
+  id = "timeofday", label = "Time of Day", kind = "choice",
   options = function() return TIMES end,
   text = function(v) return textOf(TIMES, v) end,
   test = function(v, ctx) return (v == "night") == (ctx.night and true or false) end,
@@ -276,7 +270,7 @@ local GROUPS = {
 }
 function C.groupName(v) return textOf(GROUPS, v) end
 add({
-  id = "group", label = "Group", kind = "choice", default = "raid",
+  id = "group", label = "Group", kind = "choice",
   options = function() return GROUPS end,
   text = function(v) return textOf(GROUPS, v) end,
   test = function(v, ctx) return ctx.group == v end,
@@ -291,7 +285,7 @@ local function specOptions()
   return out
 end
 add({
-  id = "spec", label = "Talent Spec", kind = "choice", default = 1,
+  id = "spec", label = "Talent Spec", kind = "choice",
   options = specOptions,
   text = function(v) return IS.Specs.label(v) end,
   test = function(v, ctx) return ctx.spec == v end,
@@ -300,7 +294,6 @@ add({
 -- The talent tree with the most points (works with plain respecs too).
 add({
   id = "talenttree", label = "Talent Tree", kind = "choice",
-  default = function() return IS.Specs.mainTree(IS.Specs.active()) or "" end,
   options = function()
     local out = {}
     for _, t in ipairs(IS.Specs.trees(IS.Specs.active())) do out[#out + 1] = { value = t.name, text = t.name } end
@@ -326,7 +319,7 @@ local function forms()
   return out
 end
 add({
-  id = "form", label = "Form", kind = "choice", default = 1,
+  id = "form", label = "Form", kind = "choice",
   options = forms,
   text = function(v) return textOf(forms(), v) end,
   test = function(v, ctx) return ctx.form == v end,
@@ -338,21 +331,21 @@ for _, n in ipairs({ "Undead", "Demon", "Beast", "Dragonkin", "Elemental", "Gian
   CREATURE[#CREATURE + 1] = { value = n, text = n }
 end
 add({
-  id = "targettype", label = "Target Type", kind = "choice", multi = true, default = "Undead",
+  id = "targettype", label = "Target Type", kind = "choice", multi = true,
   options = function() return CREATURE end,
   text = function(v) return v end,
   test = function(v, ctx) return ctx.targetType ~= nil and lower(ctx.targetType) == lower(v) end,
 })
 
 add({
-  id = "nearbytype", label = "Enemy Nearby", kind = "choice", multi = true, default = "Elemental",
+  id = "nearbytype", label = "Enemy Nearby", kind = "choice", multi = true,
   options = function() return CREATURE end,
   text = function(v) return v end,
   test = function(v, ctx) return ctx.nearby ~= nil and ctx.nearby[lower(v)] == true end,
 })
 
 add({
-  id = "targetname", label = "Target Name", kind = "text", default = "",
+  id = "targetname", label = "Target Name", kind = "text",
   here = function() return UnitName and UnitName("target") or "" end,
   text = function(v) return v end,
   test = function(v, ctx) return ctx.targetName ~= nil and v ~= "" and lower(ctx.targetName) == lower(v) end,
@@ -364,15 +357,24 @@ add({
 function C.newCondition(typeId)
   local def = C.byId[typeId]
   if not def then return nil end
-  local v = def.default
-  if type(v) == "function" then v = v() end
-  if def.multi then v = { v } end
+  -- no preset value: the player picks it ("Select...")
+  local v
+  if def.multi then v = {} elseif def.kind == "text" then v = "" end
   return { type = typeId, value = v, negate = false }
 end
 
+-- No value picked yet (flags need none).
+function C.isBlank(def, v)
+  if def.kind == "flag" then return false end
+  if v == nil or v == "" then return true end
+  return def.multi and #C.values(def, v) == 0 or false
+end
+
+-- A blank condition is never true, with or without Not, so a rule you're
+-- still setting up doesn't swap anything.
 function C.test(cond, ctx)
   local def = C.byId[cond.type]
-  if not def then return false end
+  if not def or C.isBlank(def, cond.value) then return false end
   local r = false
   if def.multi then
     for _, v in ipairs(C.values(def, cond.value)) do
@@ -410,7 +412,6 @@ function C.describe(cond)
   if def.kind == "flag" then
     return (cond.negate and "Not " or "") .. def.label
   end
-  local v = C.valueList(def, cond.value)
-  if v == nil or v == "" then v = "..." end
+  local v = C.isBlank(def, cond.value) and "(not set)" or C.valueList(def, cond.value)
   return def.label .. ": " .. (cond.negate and "Not " or "") .. v
 end

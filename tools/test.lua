@@ -251,7 +251,8 @@ test("ring moves between ring slots and back", function()
   G.inv[11], G.inv[12] = link(200), link(201)
   load()
   local r = IS.Rules.new("Raid")
-  IS.Rules.addCondition(r, "instancetype")   -- default: dungeon
+  IS.Rules.addCondition(r, "instancetype")
+  IS.Rules.setCondition(r, 1, { "party" })
   IS.Rules.setSlot(r, 11, link(201))
   G.instance = { "Scholomance", "party", 1, "", 5, 0, false, 289 }
   IS.Engine.tick() settle()
@@ -270,6 +271,7 @@ test("two-hander in, one-hander and shield back", function()
   load()
   local r = IS.Rules.new("Raid 2H")
   IS.Rules.addCondition(r, "instancetype")
+  IS.Rules.setCondition(r, 1, { "party" })
   IS.Rules.setSlot(r, 16, link(302))
   G.instance = { "Scholomance", "party", 1, "", 5, 0, false, 289 }
   IS.Engine.tick() settle()
@@ -418,7 +420,8 @@ test("biome rule swaps trinket when entering the biome", function()
   G.bags[0][1] = link(101)
   load()
   local r = IS.Rules.new("Forest trinket")
-  IS.Rules.addCondition(r, "biome")   -- default forest
+  IS.Rules.addCondition(r, "biome")
+  IS.Rules.setCondition(r, 1, { "forest" })
   IS.Rules.setSlot(r, 13, link(101))
   G.zone = "Tanaris"
   IS.Engine.tick() settle()
@@ -473,7 +476,8 @@ test("enemy type nearby from nameplates, held a few seconds", function()
   UnitIsDead = function(u) return plates[u] and plates[u].dead end
   UnitCanAttack = function(_, u) return plates[u] and not plates[u].friend end
   local r = IS.Rules.new("Elementals")
-  IS.Rules.addCondition(r, "nearbytype")   -- default Elemental
+  IS.Rules.addCondition(r, "nearbytype")
+  IS.Rules.setCondition(r, 1, { "Elemental" })
   IS.Rules.setSlot(r, 13, link(101))
   plates.nameplate3 = { type = "Beast" }
   IS.Engine.tick() settle(1)
@@ -686,7 +690,16 @@ test("one condition, several dungeons (tick boxes)", function()
   local c = { type = "targettype", value = { "Elemental", "Demon" } }
   check("type list", Cn.test(c, { targetType = "Demon" }) and not Cn.test(c, { targetType = "Beast" }))
   check("old string type", Cn.test({ type = "targettype", value = "Beast" }, { targetType = "Beast" }))
-  check("new condition is a list", type(Cn.newCondition("biome").value) == "table")
+  check("new condition is an empty list", type(Cn.newCondition("biome").value) == "table" and #Cn.newCondition("biome").value == 0)
+  -- nothing preset: blank never applies, not even with Not
+  for _, d in ipairs(Cn.TYPES) do
+    if d.kind ~= "flag" then
+      local c = Cn.newCondition(d.id)
+      check("blank " .. d.id, Cn.isBlank(d, c.value) and Cn.valueText(d, c.value) == (d.kind == "text" and "Select..." or "Select..."))
+      c.negate = true
+      check("blank not " .. d.id, not Cn.test(c, Cn.context()))
+    end
+  end
   G.instance = { "Elwynn Forest", "none", 0, "", 0, 0, false, 0 }
 end)
 

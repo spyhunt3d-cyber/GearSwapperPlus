@@ -580,7 +580,8 @@ local function drawConditions(rule)
       row.here:Hide()
       if def and def.kind == "choice" then
         row.valueBtn:Show()
-        row.valueBtn.text:SetText(Cond.valueText(def, c.value) or "...")
+        row.valueBtn.text:SetText(Cond.valueText(def, c.value) or "Select...")
+        textColor(row.valueBtn.text, Cond.isBlank(def, c.value) and C.muted or C.text)
       elseif def and def.kind == "text" then
         row.edit:Show()
         if not row.edit:HasFocus() then row.edit:SetText(c.value or "") end

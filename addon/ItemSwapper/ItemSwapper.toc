@@ -2,7 +2,7 @@
 ## Title: ItemSwapper
 ## Notes: Swaps gear in any slot based on where you are and what you're doing: dungeons, raids, mounted, resting and more.
 ## Author: spyhunt3d-cyber
-## Version: 0.3.0
+## Version: 0.3.1
 ## SavedVariables: ItemSwapperDB
 ## SavedVariablesPerCharacter: ItemSwapperCharDB
 
