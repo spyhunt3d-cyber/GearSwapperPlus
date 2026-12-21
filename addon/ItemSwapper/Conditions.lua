@@ -44,6 +44,7 @@ function C.context()
   end
   if IS.Biomes then ctx.biomes, ctx.biomeSource = IS.Biomes.current(ctx) end
   ctx.night = C.isNight()
+  ctx.nearby = C.scanNearby()
   return ctx
 end
 
@@ -68,13 +69,43 @@ function C.isNight(hour)
   return hour >= s or hour < e     -- wraps past midnight
 end
 
+-- Creature types of living enemies with a nameplate showing (nameplates must be on).
+-- A type counts as nearby for NEARBY_HOLD seconds after it was last seen, so
+-- walking past a mob doesn't swap gear back and forth.
+C.NEARBY_HOLD = 8
+C.lastSeen = {}
+
+function C.scanNearby(now)
+  now = now or (GetTime and GetTime()) or 0
+  for i = 1, 40 do
+    local unit = "nameplate" .. i
+    if UnitExists and UnitExists(unit) and not (UnitIsDead and UnitIsDead(unit))
+       and (not UnitCanAttack or UnitCanAttack("player", unit)) then
+      local t = UnitCreatureType and UnitCreatureType(unit)
+      if t then C.lastSeen[t:lower()] = now end
+    end
+  end
+  local out = {}
+  for t, at in pairs(C.lastSeen) do
+    if now - at <= C.NEARBY_HOLD then out[t] = true else C.lastSeen[t] = nil end
+  end
+  return out
+end
+
+function C.nearbyKey(set)
+  local list = {}
+  for t in pairs(set or {}) do list[#list + 1] = t end
+  table.sort(list)
+  return table.concat(list, ",")
+end
+
 -- A string that changes whenever anything a condition reads changes.
 function C.fingerprint(ctx)
   return table.concat({
     tostring(ctx.instanceType), tostring(ctx.instanceID), ctx.zone, ctx.subzone,
     tostring(ctx.mounted), tostring(ctx.taxi), tostring(ctx.resting), tostring(ctx.swimming),
     tostring(ctx.pvp), ctx.group, tostring(ctx.form), tostring(ctx.targetType), tostring(ctx.targetName),
-    IS.Biomes and IS.Biomes.fingerprint(ctx) or "", tostring(ctx.night),
+    IS.Biomes and IS.Biomes.fingerprint(ctx) or "", tostring(ctx.night), C.nearbyKey(ctx.nearby),
   }, "|")
 end
 
@@ -220,6 +251,13 @@ add({
   options = function() return CREATURE end,
   text = function(v) return v end,
   test = function(v, ctx) return ctx.targetType ~= nil and lower(ctx.targetType) == lower(v) end,
+})
+
+add({
+  id = "nearbytype", label = "Enemy nearby", kind = "choice", default = "Elemental",
+  options = function() return CREATURE end,
+  text = function(v) return v end,
+  test = function(v, ctx) return ctx.nearby ~= nil and ctx.nearby[lower(v)] == true end,
 })
 
 add({

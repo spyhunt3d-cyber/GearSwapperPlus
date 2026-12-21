@@ -463,5 +463,36 @@ test("night and day by server hours", function()
   GetGameTime = nil
 end)
 
+test("enemy type nearby from nameplates, held a few seconds", function()
+  G.inv[13] = link(100)
+  G.bags[0][1] = link(101)
+  load()
+  local plates = {}
+  UnitExists = function(u) return plates[u] ~= nil end
+  UnitCreatureType = function(u) return plates[u] and plates[u].type end
+  UnitIsDead = function(u) return plates[u] and plates[u].dead end
+  UnitCanAttack = function(_, u) return plates[u] and not plates[u].friend end
+  local r = IS.Rules.new("Elementals")
+  IS.Rules.addCondition(r, "nearbytype")   -- default Elemental
+  IS.Rules.setSlot(r, 13, link(101))
+  plates.nameplate3 = { type = "Beast" }
+  IS.Engine.tick() settle(1)
+  check("beast: no swap", wears(13) == 100)
+  plates.nameplate4 = { type = "Elemental", friend = true }
+  IS.Engine.tick() settle(1)
+  check("friendly elemental ignored", wears(13) == 100)
+  plates.nameplate4.friend = nil
+  IS.Engine.tick() settle(1)
+  check("elemental: swap", wears(13) == 101, wears(13))
+  plates.nameplate4 = nil
+  IS.Engine.tick() settle(3)
+  check("still held after 3 s", wears(13) == 101)
+  G.t = G.t + 10
+  IS.Engine.tick() settle(1)
+  check("gone after hold", wears(13) == 100, wears(13))
+  UnitExists = function() return false end
+  UnitCreatureType, UnitIsDead, UnitCanAttack = nil, nil, nil
+end)
+
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

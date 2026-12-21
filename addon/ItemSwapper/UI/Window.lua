@@ -443,6 +443,7 @@ local MENU_NAMES = {
   group = "Group type",
   form = "Form / stance",
   targettype = "Target creature type",
+  nearbytype = "Enemy type nearby (nameplates)",
   targetname = "Target name",
 }
 
@@ -609,6 +610,8 @@ local function drawHere()
   if ctx.swimming then flags[#flags + 1] = "swimming" end
   if ctx.pvp then flags[#flags + 1] = "PvP" end
   flags[#flags + 1] = ctx.night and "night" or "day"
+  local near = Cond.nearbyKey(ctx.nearby)
+  if near ~= "" then flags[#flags + 1] = "near: " .. near end
   flags[#flags + 1] = ctx.group
   f.hereText:SetText(string.format("%s\nBiome: %s |cff777777(%s)|r\n%s",
     tostring(where), #biomes > 0 and table.concat(biomes, ", ") or "unknown",
