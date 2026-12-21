@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="160" alt="GearSwapper+"></p>
+
 # GearSwapper+
 
 A World of Warcraft (WoW Forever) addon that swaps gear in any slot based on where you are and what you're doing.
