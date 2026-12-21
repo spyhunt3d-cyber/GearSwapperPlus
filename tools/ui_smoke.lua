@@ -3,7 +3,7 @@
 local ADDON_DIR = os.getenv("IS_ADDON") or "../addon/ItemSwapper/"
 unpack = unpack or table.unpack
 
-local RET = { GetWidth = 100, GetHeight = 20, IsShown = true, HasFocus = false, IsEnabled = true, GetText = "x" }
+local RET = { GetWidth = 100, GetHeight = 20, IsShown = true, HasFocus = false, IsEnabled = true, GetText = "x", GetFrameLevel = 1 }
 local function obj()
   local o = { _scripts = {} }
   return setmetatable(o, { __index = function(t, k)
@@ -51,6 +51,13 @@ IS.UI:Refresh()
 for _, def in ipairs(IS.Conditions.TYPES) do
   if def.options then IS.UI.openMenu(obj(), def.options(), function() end) end
 end
+-- inline rename: open the box on a row, then lose focus to commit ("x" from the stub)
+IS.UI.startRename({ entry = r })
+local rb = IS.UI.frame.renameBox
+assert(rb.rule == r, "rename box bound to the rule")
+rb._scripts.OnEditFocusLost(rb)
+assert(r.name == "x", "renamed: " .. tostring(r.name))
+print("rename ok")
 IS.UI.sel = "base"
 IS.UI:Refresh()
 IS:Slash("biome")

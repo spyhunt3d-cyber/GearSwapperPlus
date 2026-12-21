@@ -112,6 +112,7 @@ local function editBox(parent, w, h, onCommit)
   e:SetTextColor(C.text[1], C.text[2], C.text[3])
   e:SetTextInsets(6, 6, 0, 0)
   e:SetMaxLetters(60)
+  e.cancel = false
   fill(e, C.panel)
   e.edges = border(e, C.line)
   e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
@@ -301,6 +302,17 @@ local function drawList()
   f.downBtn:SetActive(idx ~= nil and idx < #IS.char.rules)
 end
 
+function UI.startRename(row)
+  local rb = UI.frame.renameBox
+  rb.rule = row.entry
+  rb:ClearAllPoints()
+  rb:SetPoint("LEFT", row, "LEFT", 16, 0)
+  rb:SetText(row.entry.name)
+  rb:Show()
+  rb:SetFocus()
+  rb:HighlightText()
+end
+
 local function buildList(f)
   local panel = CreateFrame("Frame", nil, f)
   panel:SetPoint("TOPLEFT", 10, -TITLE_H - 10)
@@ -321,9 +333,24 @@ local function buildList(f)
     row.name:SetPoint("RIGHT", -28, 0)
     row.count = label(row, 10, C.muted, "RIGHT")
     row.count:SetPoint("RIGHT", -8, 0)
-    row:SetScript("OnClick", function(self)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, mouse)
       UI.sel = (self.entry == "base") and "base" or self.entry.id
       UI:Refresh()
+      if mouse == "RightButton" and self.entry ~= "base" then
+        local r = self.entry
+        UI.openMenu(self, {
+          { title = true, text = r.name },
+          { value = "rename", text = "Rename" },
+          { value = "toggle", text = r.enabled == false and "Enable" or "Disable" },
+        }, function(v)
+          if v == "rename" then UI.startRename(self)
+          elseif v == "toggle" then Rl.setEnabled(r, r.enabled == false) end
+        end)
+      end
+    end)
+    row:SetScript("OnDoubleClick", function(self)
+      if self.entry ~= "base" then UI.startRename(self) end
     end)
     row:SetScript("OnEnter", function(self)
       if self.entry == "base" then return end
@@ -333,11 +360,21 @@ local function buildList(f)
       GameTooltip:AddLine(self.entry.enabled == false and "Disabled" or (active and "Applies now" or "Doesn't apply here"),
         1, 1, 1)
       for _, c in ipairs(self.entry.conditions) do GameTooltip:AddLine(Cond.describe(c), 0.6, 0.62, 0.66) end
+      GameTooltip:AddLine("Double-click to rename. Right-click for more.", 0.31, 0.76, 0.97)
       GameTooltip:Show()
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.listRows[i] = row
   end
+  -- inline rename box, laid over the row being renamed
+  local rb = editBox(panel, LEFT_W - 24, LIST_ROW - 1, function(text)
+    local r = f.renameBox.rule
+    if r then Rl.rename(r, text) end
+  end)
+  rb:SetFrameLevel(panel:GetFrameLevel() + 10)
+  rb:HookScript("OnEditFocusLost", function(self) self.rule = nil self:Hide() end)
+  rb:Hide()
+  f.renameBox = rb
   panel:EnableMouseWheel(true)
   panel:SetScript("OnMouseWheel", function(_, d)
     f.listOffset = math.max(0, f.listOffset - d)
