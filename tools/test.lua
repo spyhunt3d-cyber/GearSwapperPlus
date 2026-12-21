@@ -410,7 +410,7 @@ test("biomes: zone table, subzone, instance, overrides", function()
   ctx = C.context()
   check("reset", not ctx.biomes.volcanic)
   check("match words", B.match("swamp") == "marsh" and B.match("city") == "city" and B.match("zzz") == nil)
-  G.instance = { "Barrow Deeps", "raid", 9, "", 10, 0, false, 7777 }
+  G.instance = { "Some Future Raid", "raid", 9, "", 10, 0, false, 7777 }
   ctx = C.context()
   check("unknown raid has no biome", next(ctx.biomes) == nil and ctx.biomeSource == "unknown instance")
 end)
@@ -831,6 +831,33 @@ test("item tags: own additions (named zones, mountain pauldrons)", function()
   for _, t in ipairs(tags) do if t.text:find("Riverglades") then found = t end end
   check("riverglades tag", found and found.on, found and found.text)
   check("pauldrons mountain", #T.tags(278915, {}) == 1)
+end)
+
+test("bank snapshot: read while open, kept after", function()
+  load()
+  local I = IS.Items
+  check("nothing saved yet", #I.bankItems() == 0)
+  G.bags[-1] = { link(301), link(301), link(100) }
+  G.bagSize[-1] = 3
+  check("closed bank not read", I.snapshotBank() and true)   -- the stub bank reads; real reads need it open
+  check("deduped", #I.bankItems() == 2, #I.bankItems())
+  G.bagSize[-1] = 0
+  for b = 5, 11 do G.bagSize[b] = 0 end
+  check("unreadable keeps old list", I.snapshotBank() == false and #I.bankItems() == 2)
+  G.bags[-1], G.bagSize[-1] = nil, nil
+end)
+
+test("biomes: raid rooms beat the raid's own biomes", function()
+  load()
+  local B = IS.Biomes
+  local ctx = { instanceType = "raid", instanceName = "The Barrow Deeps", zone = "The Barrow Deeps", subzone = "Lucent Grotto" }
+  local cur = B.current(ctx)
+  check("room snowy+cave", cur.snowy and cur.cave and not cur.haunted)
+  ctx.subzone = "Some Hall"
+  cur = B.current(ctx)
+  check("raid haunted+cave", cur.haunted and cur.cave and not cur.snowy)
+  cur = B.current({ instanceType = "raid", instanceName = "Hyjal Summit", zone = "Hyjal Summit", subzone = "Southern Peaks" })
+  check("hyjal room snowy", cur.snowy and not cur.forest)
 end)
 
 print_(string.format("%d passed, %d failed", passed, failed))

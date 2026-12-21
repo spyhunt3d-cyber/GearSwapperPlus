@@ -988,6 +988,34 @@ local function fittingItems(inv)
   return out
 end
 
+-- Saved bank items that fit the slot and aren't carried (see Items.lua).
+local function fittingBankItems(inv, carried)
+  local out = {}
+  for _, e in ipairs(I.bankItems()) do
+    if not carried[e.key] and S.fits(I.equipLoc(e.link), inv) then out[#out + 1] = e end
+  end
+  return out
+end
+
+-- Is this ref among the saved bank items?
+local function inBank(ref)
+  if not ref or ref.empty then return false end
+  for _, e in ipairs(I.bankItems()) do
+    if e.key == ref.key or e.id == ref.id then return true end
+  end
+  return false
+end
+
+local function bankAge()
+  local b = IS.char and IS.char.bank
+  if not b or not b.time or not time then return nil end
+  local mins = math.floor((time() - b.time) / 60)
+  if mins < 60 then return mins <= 1 and "just now" or (mins .. " minutes ago") end
+  local hours = math.floor(mins / 60)
+  if hours < 48 then return hours == 1 and "an hour ago" or (hours .. " hours ago") end
+  return math.floor(hours / 24) .. " days ago"
+end
+
 local function setFromCursor(inv)
   local kind, id, link = GetCursorInfo()
   if kind ~= "item" then return false end
@@ -1006,12 +1034,26 @@ local function slotMenu(btn)
   -- each item with what makes it special (biome, zone, mounted, night, vs a
   -- creature type), green when that applies where you are now
   local ctx = Cond.context()
+  local carried = {}
   for _, e in ipairs(fittingItems(inv)) do
+    carried[e.key] = true
     opts[#opts + 1] = { value = e.link, link = e.link,
                         text = e.link .. (e.inv and " |cff777777(worn)|r" or "") .. IS.ItemTags.text(e.id, ctx),
                         checked = cur and cur.key == e.key }
   end
   if #opts == 1 then opts[#opts + 1] = { text = "Nothing in your bags fits.", disabled = true } end
+  -- the bank, as last seen: pick them now, take them out before they can swap in
+  local bank = fittingBankItems(inv, carried)
+  if #bank > 0 then
+    opts[#opts + 1] = { title = true, text = "In Your Bank (seen " .. (bankAge() or "before") .. ")" }
+    for _, e in ipairs(bank) do
+      opts[#opts + 1] = { value = e.link, link = e.link,
+                          text = e.link .. " |cff9aa0a6(in bank)|r" .. IS.ItemTags.text(e.id, ctx),
+                          checked = cur and cur.key == e.key }
+    end
+  elseif not (IS.char and IS.char.bank) then
+    opts[#opts + 1] = { text = "|cff777777Open your bank once to list its items here.|r", disabled = true }
+  end
   opts[#opts + 1] = { value = "empty", text = "Leave Empty", checked = cur and cur.empty }
   opts[#opts + 1] = { value = "none", text = isSet(t) and "Don't Manage This Slot" or "Not Part of This Rule",
                       checked = cur == nil }
@@ -1036,7 +1078,13 @@ local function slotTooltip(btn)
     GameTooltip:AddLine(S.name(btn.inv))
     GameTooltip:AddLine(ref and "Left empty." or (isSet(t) and "Not managed." or "Not part of this rule."), 1, 1, 1)
   end
-  if btn.missing then GameTooltip:AddLine("Not in your bags or equipped.", 0.95, 0.4, 0.4) end
+  if btn.missing then
+    if inBank(ref) then
+      GameTooltip:AddLine("In your bank: take it out so it can be worn.", 0.95, 0.75, 0.3)
+    else
+      GameTooltip:AddLine("Not in your bags or equipped.", 0.95, 0.4, 0.4)
+    end
+  end
   GameTooltip:AddLine(" ")
   GameTooltip:AddLine("Click: Pick an item, or drop one here.", 0.6, 0.62, 0.66)
   GameTooltip:AddLine("Shift-Click: What you wear now. Right-Click: Clear.", 0.6, 0.62, 0.66)
@@ -1167,7 +1215,7 @@ local function drawSlots()
       end
     end
     local filled = ref and not ref.empty
-    b.edgeColor = b.missing and C.red or (filled and b.quality) or (ref and C.accent) or C.line
+    b.edgeColor = b.missing and (inBank(ref) and C.gold or C.red) or (filled and b.quality) or (ref and C.accent) or C.line
     if not filled then b.quality = nil end
     recolor(b.edges, b.edgeColor)
   end
@@ -1182,11 +1230,17 @@ end
 -- fill unmanaged slots) next to what you wear now. Item stats only, so
 -- biome and other conditional bonuses aren't counted.
 ----------------------------------------------------------------------
-local STATS_W, STAT_ROWS, STAT_PITCH = 196, 26, 16
+local STATS_W, STAT_ROWS, STAT_PITCH = 236, 26, 17
 local FIRST_STATS = { "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT",
   "ITEM_MOD_INTELLECT_SHORT", "ITEM_MOD_SPIRIT_SHORT", "RESISTANCE0_NAME" }
-local FIRST_RANK = {}
-for i, k in ipairs(FIRST_STATS) do FIRST_RANK[k] = i end
+local FIRST_RANK   -- by stat name, filled on first use (names come from game globals)
+local function firstRank(name)
+  if not FIRST_RANK then
+    FIRST_RANK = {}
+    for i, k in ipairs(FIRST_STATS) do FIRST_RANK[UI.statName(k)] = i end
+  end
+  return FIRST_RANK[name] or 99
+end
 
 local function itemStats(link)
   if not link then return nil end
@@ -1196,13 +1250,42 @@ local function itemStats(link)
   if ok and type(t) == "table" then return t end
 end
 
+-- Short names for stats whose game names are long or shared.
+local STAT_SHORT = {
+  ITEM_MOD_ATTACK_POWER_SHORT = "Attack Power",
+  ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "Ranged Attack Power",
+  ITEM_MOD_FERAL_ATTACK_POWER_SHORT = "Feral Attack Power",
+  ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "Weapon DPS",
+  ITEM_MOD_SPELL_POWER_SHORT = "Spell Power",
+  ITEM_MOD_SPELL_HEALING_DONE_SHORT = "Healing",
+  ITEM_MOD_MANA_REGENERATION_SHORT = "Mana per 5 sec",
+  ITEM_MOD_HEALTH_REGEN_SHORT = "Health per 5 sec",
+  ITEM_MOD_CRIT_RATING_SHORT = "Critical Strike",
+  ITEM_MOD_HIT_RATING_SHORT = "Hit",
+  RESISTANCE0_NAME = "Armor",
+  RESISTANCE1_NAME = "Holy Resistance", RESISTANCE2_NAME = "Fire Resistance",
+  RESISTANCE3_NAME = "Nature Resistance", RESISTANCE4_NAME = "Frost Resistance",
+  RESISTANCE5_NAME = "Shadow Resistance", RESISTANCE6_NAME = "Arcane Resistance",
+  ITEM_MOD_HOLY_RESISTANCE_SHORT = "Holy Resistance", ITEM_MOD_FIRE_RESISTANCE_SHORT = "Fire Resistance",
+  ITEM_MOD_NATURE_RESISTANCE_SHORT = "Nature Resistance", ITEM_MOD_FROST_RESISTANCE_SHORT = "Frost Resistance",
+  ITEM_MOD_SHADOW_RESISTANCE_SHORT = "Shadow Resistance", ITEM_MOD_ARCANE_RESISTANCE_SHORT = "Arcane Resistance",
+}
+
+-- 6 -> "6", 53.8833 -> "53.9"
+function UI.statNum(v)
+  if v == math.floor(v) then return tostring(v) end
+  return string.format("%.1f", v)
+end
+
 local statNames = {}
 function UI.statName(key)
   if statNames[key] then return statNames[key] end
-  local n
-  for _, g in ipairs({ key .. "_SHORT", key }) do
-    local v = _G[g]
-    if type(v) == "string" and v ~= "" and not v:find("%", 1, true) then n = v break end
+  local n = STAT_SHORT[key]
+  if not n then
+    for _, g in ipairs({ key .. "_SHORT", key }) do
+      local v = _G[g]
+      if type(v) == "string" and v ~= "" and not v:find("%", 1, true) then n = v break end
+    end
   end
   if not n then
     n = key:gsub("^ITEM_MOD_", ""):gsub("_SHORT$", ""):gsub("_", " "):lower():gsub("(%a)(%w*)", function(a, b) return a:upper() .. b end)
@@ -1227,12 +1310,19 @@ function UI.outfit(t)
   return out
 end
 
+-- Totals by stat name. The game can report one stat under two keys (Nature
+-- Resistance twice), so per item, keys with the same name count once.
 function UI.sumStats(links)
   local total = {}
   for _, link in pairs(links) do
+    local mine = {}
     for k, v in pairs(itemStats(link) or {}) do
-      if type(v) == "number" then total[k] = (total[k] or 0) + v end
+      if type(v) == "number" then
+        local n = UI.statName(k)
+        if not mine[n] or v > mine[n] then mine[n] = v end
+      end
     end
+    for n, v in pairs(mine) do total[n] = (total[n] or 0) + v end
   end
   return total
 end
@@ -1247,23 +1337,51 @@ local function buildStats(f)
   p.title = label(p, 10, C.accent)
   p.title:SetPoint("TOPLEFT", 10, -10)
   p.title:SetText("STATS")
-  p.sub = label(p, 10, C.muted)
-  p.sub:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -3)
-  p.sub:SetText("This outfit, and the change from now")
+  -- close: same as the Stats button
+  p.close = CreateFrame("Button", nil, p)
+  p.close:SetSize(18, 18)
+  p.close:SetPoint("TOPRIGHT", -4, -4)
+  p.close.text = label(p.close, 14, C.muted, "CENTER")
+  p.close.text:SetPoint("CENTER", 0, 1)
+  p.close.text:SetText("x")
+  p.close:SetScript("OnClick", function() IS.db.ui.statsHidden = true UI:Refresh() end)
+  p.close:SetScript("OnEnter", function(self)
+    textColor(self.text, C.text)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Hide Stats")
+    GameTooltip:AddLine("The Stats button at the bottom shows them again.", 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  p.close:SetScript("OnLeave", function(self) textColor(self.text, C.muted) GameTooltip:Hide() end)
+  -- column heads: stat, this outfit's total, change from what you wear now
+  local VAL_X, DIFF_X, NUM_W = -58, -10, 44
+  p.hTotal = label(p, 9, C.muted, "RIGHT")
+  p.hTotal:SetPoint("TOPRIGHT", VAL_X, -30)
+  p.hTotal:SetWidth(NUM_W)
+  p.hTotal:SetText("OUTFIT")
+  p.hDiff = label(p, 9, C.muted, "RIGHT")
+  p.hDiff:SetPoint("TOPRIGHT", DIFF_X, -30)
+  p.hDiff:SetWidth(NUM_W)
+  p.hDiff:SetText("CHANGE")
   p.rows = {}
+  local y0 = -44
   for i = 1, STAT_ROWS do
     local r = {}
+    local y = y0 - (i - 1) * STAT_PITCH
     r.name = label(p, 11, C.text)
-    r.name:SetPoint("TOPLEFT", 10, -40 - (i - 1) * STAT_PITCH)
-    r.name:SetWidth(100)
+    r.name:SetPoint("TOPLEFT", 10, y)
+    r.name:SetWidth(STATS_W - 20 + VAL_X - NUM_W - 4)   -- stops short of the numbers
+    if r.name.SetWordWrap then r.name:SetWordWrap(false) end
     r.value = label(p, 11, C.text, "RIGHT")
-    r.value:SetPoint("TOPRIGHT", -52, -40 - (i - 1) * STAT_PITCH)
+    r.value:SetPoint("TOPRIGHT", VAL_X, y)
+    r.value:SetWidth(NUM_W)
     r.diff = label(p, 11, C.muted, "RIGHT")
-    r.diff:SetPoint("TOPRIGHT", -10, -40 - (i - 1) * STAT_PITCH)
+    r.diff:SetPoint("TOPRIGHT", DIFF_X, y)
+    r.diff:SetWidth(NUM_W)
     p.rows[i] = r
   end
   p.empty = label(p, 11, C.muted)
-  p.empty:SetPoint("TOPLEFT", 10, -40)
+  p.empty:SetPoint("TOPLEFT", 10, y0)
   p.empty:SetText("No item stats to show.")
   p.note = label(p, 9, C.muted)
   p.note:SetPoint("BOTTOMLEFT", 10, 8)
@@ -1277,6 +1395,26 @@ local function buildStats(f)
     UI:Refresh()
   end)
   f.statsBtn:SetPoint("RIGHT", f.clearBtn, "LEFT", -4, 0)
+  f.statsBtn:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(IS.db.ui.statsHidden and "Show Stats" or "Hide Stats")
+    GameTooltip:AddLine("The stats panel beside the window.", 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  f.statsBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- Right of the window, or left of it when the right side has no room.
+local function placeStats(f)
+  local p = f.stats
+  local right, screen = f.GetRight and f:GetRight(), UIParent and UIParent.GetRight and UIParent:GetRight()
+  local scale = (f.GetScale and f:GetScale() or 1) / (UIParent and UIParent.GetScale and UIParent:GetScale() or 1)
+  p:ClearAllPoints()
+  if right and screen and (right + STATS_W + 4) * scale > screen then
+    p:SetPoint("TOPRIGHT", f, "TOPLEFT", -2, -TITLE_H - 4)
+  else
+    p:SetPoint("TOPLEFT", f, "TOPRIGHT", 2, -TITLE_H - 4)
+  end
 end
 
 local function drawStats()
@@ -1285,24 +1423,25 @@ local function drawStats()
   f.stats:SetShown(shown)
   textColor(f.statsBtn.text, shown and C.accent or C.text)
   if not shown then return end
+  placeStats(f)
   local now = UI.sumStats(UI.outfit(nil))
   local mine = UI.sumStats(UI.outfit(target()))
   local keys = {}
   for k in pairs(mine) do keys[#keys + 1] = k end
   for k in pairs(now) do if mine[k] == nil then keys[#keys + 1] = k end end
   table.sort(keys, function(a, b)
-    local ra, rb = FIRST_RANK[a] or 99, FIRST_RANK[b] or 99
+    local ra, rb = firstRank(a), firstRank(b)
     if ra ~= rb then return ra < rb end
-    return UI.statName(a) < UI.statName(b)
+    return a < b
   end)
   f.stats.empty:SetShown(#keys == 0)
   for i, r in ipairs(f.stats.rows) do
     local k = keys[i]
     if k then
       local v, d = mine[k] or 0, (mine[k] or 0) - (now[k] or 0)
-      r.name:SetText(UI.statName(k))
-      r.value:SetText(v)
-      r.diff:SetText(d > 0 and ("+" .. d) or (d < 0 and tostring(d)) or "")
+      r.name:SetText(k)
+      r.value:SetText(UI.statNum(v))
+      r.diff:SetText(d > 0.05 and ("+" .. UI.statNum(d)) or (d < -0.05 and UI.statNum(d)) or "")
       textColor(r.diff, d > 0 and C.green or C.red)
     else
       r.name:SetText("") r.value:SetText("") r.diff:SetText("")
@@ -1381,6 +1520,7 @@ function UI:Build()
     f:StopMovingOrSizing()
     local p, _, rp, x, y = f:GetPoint()
     IS.db.ui.pos = { p, x, y, rp }
+    if f.stats and f.stats:IsShown() then placeStats(f) end
   end)
   local title = label(tb, 13, C.accent)
   title:SetPoint("LEFT", 10, 0)
@@ -1421,6 +1561,7 @@ function UI:Build()
   IS:On("RULES", function() UI:Refresh() end)
   IS:On("BASE", function() UI:Refresh() end)
   IS:On("STATE", function() UI:Refresh() end)
+  IS:On("BANK", function() if UI.frame and UI.frame:IsShown() then UI:Refresh() end end)
   return f
 end
 

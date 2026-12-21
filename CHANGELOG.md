@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 (December 2026)
+
+- **Bank items in the slot menu:** each time you open your bank, GearSwapper+ saves a list of what's in it. Slot menus then show fitting bank items under "In Your Bank" with when the list was last updated, so you can pick them for a rule or set. A slot whose item is in the bank gets a gold border, and its tooltip says to take it out.
+- **Raid biomes:** Hyjal Summit (Forest, Mountainous) and The Barrow Deeps (Haunted, Cavernous) now have biomes, and so do their named rooms (Southern Peaks, The Undergrove, Lucent Grotto, Vault of Chains and others). Inside a listed room, the room's biomes replace the raid's. Archimonde's Fall and Manor Mistmantle are added too. Data from forever-codex.com.
+- **Stats panel:** wider, with OUTFIT and CHANGE columns, names that no longer run into the numbers, weapon DPS rounded, and a stat the game reports twice (Nature Resistance) counted once. Close it with the x in its corner (the Stats button brings it back). It moves to the left of the window when there's no room on the right.
+
 ## 0.6.1 (December 2026)
 
 - **Time of Day** now follows the game's own day and night (the client reports it), instead of guessing from the server clock. `/gsw night` hours are only used if the game can't say.

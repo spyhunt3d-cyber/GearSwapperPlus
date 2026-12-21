@@ -16,6 +16,7 @@ IS.Instances = {
     { name = "Alcaz Prison" },
     { name = "Blackmaw Hold" },
     { name = "The Shaper's Terrace" },
+    { name = "Archimonde's Fall" },
   } },
   { group = "WoW Forever Raids", list = {
     { id = 3052, name = "Barrow Deeps" },

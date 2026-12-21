@@ -252,3 +252,90 @@ function I.freeSlot(taken)
     end
   end
 end
+
+----------------------------------------------------------------------
+-- Bank snapshot: the bank can only be read while it's open, so each visit
+-- saves a list of its items (per character, IS.char.bank). Slot menus show
+-- them as "in bank" so you know to take them out.
+----------------------------------------------------------------------
+local function plain(v)
+  if issecretvalue and issecretvalue(v) then return nil end
+  return v
+end
+
+-- Containers of the personal bank: bank tabs on newer clients, else the
+-- bank's own slots and its bag slots.
+function I.bankBags()
+  local out = {}
+  if C_Bank and C_Bank.FetchPurchasedBankTabIDs and Enum and Enum.BankType then
+    local ok, ids = pcall(C_Bank.FetchPurchasedBankTabIDs, Enum.BankType.Character)
+    if ok and type(plain(ids)) == "table" then
+      for _, b in ipairs(ids) do
+        if type(plain(b)) == "number" then out[#out + 1] = b end
+      end
+    end
+  end
+  if #out == 0 then
+    out[1] = (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or BANK_CONTAINER or -1
+    local first = (NUM_BAG_SLOTS or 4) + 1
+    for b = first, first + (NUM_BANKBAGSLOTS or 7) - 1 do out[#out + 1] = b end
+  end
+  return out
+end
+
+I.bankOpen = false
+
+-- Read the open bank into IS.char.bank = { time, items = { { key, id, link } } }.
+-- Returns false (and keeps the old list) if nothing could be read.
+function I.snapshotBank()
+  if not IS.char then return false end
+  local items, seen, readable = {}, {}, false
+  for _, bag in ipairs(I.bankBags()) do
+    local ok, n = pcall(I.numSlots, bag)
+    n = ok and plain(n) or 0
+    if type(n) == "number" and n > 0 then
+      readable = true
+      for slot = 1, n do
+        local ok2, link = pcall(I.bagLink, bag, slot)
+        link = ok2 and plain(link) or nil
+        if type(link) == "string" then
+          local key = I.key(link)
+          if key and not seen[key] then
+            seen[key] = true
+            items[#items + 1] = { key = key, id = I.parse(link), link = link }
+          end
+        end
+      end
+    end
+  end
+  if not readable then return false end
+  IS.char.bank = { time = time and time() or 0, items = items }
+  if IS.Fire then IS:Fire("BANK") end
+  return true
+end
+
+-- Saved bank items, minus any you now carry (key -> entry).
+function I.bankItems()
+  local b = IS.char and IS.char.bank
+  return b and b.items or {}
+end
+
+local bankFrame = CreateFrame and CreateFrame("Frame")
+if bankFrame then
+  for _, ev in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED",
+                        "BANK_TABS_CHANGED", "BAG_UPDATE_DELAYED" }) do
+    pcall(bankFrame.RegisterEvent, bankFrame, ev)
+  end
+  local pending = false
+  local function later()
+    if pending then return end
+    pending = true
+    local function run() pending = false if I.bankOpen then I.snapshotBank() end end
+    if C_Timer and C_Timer.After then C_Timer.After(0.3, run) else run() end
+  end
+  bankFrame:SetScript("OnEvent", function(_, event)
+    if event == "BANKFRAME_OPENED" then I.bankOpen = true later()
+    elseif event == "BANKFRAME_CLOSED" then I.bankOpen = false
+    elseif I.bankOpen then later() end
+  end)
+end

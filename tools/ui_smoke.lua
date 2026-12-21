@@ -113,11 +113,20 @@ do
   end
   ITEM_MOD_STAMINA_SHORT, ITEM_MOD_AGILITY_SHORT = "Stamina", "Agility"
   local worn = UI.sumStats(UI.outfit(nil))
-  assert(worn.ITEM_MOD_STAMINA_SHORT == 10, "worn trinket counted")
+  assert(worn.Stamina == 10, "worn trinket counted")
   local r = IS.Rules.new("Stats test")
   IS.Rules.setSlot(r, 13, "|Hitem:101:0|h[y]|h")
   local o = UI.sumStats(UI.outfit(r))
-  assert(o.ITEM_MOD_STAMINA_SHORT == 4 and o.ITEM_MOD_AGILITY_SHORT == 7, "rule item replaces worn")
+  assert(o.Stamina == 4 and o.Agility == 7, "rule item replaces worn")
+  -- one stat under two keys counts once; decimals are rounded for show
+  local real = UI.sumStats
+  local stub = GetItemStats
+  GetItemStats = function() return { RESISTANCE3_NAME = 6, ITEM_MOD_NATURE_RESISTANCE_SHORT = 6 } end
+  if C_Item then C_Item.GetItemStats = nil end
+  local dup = UI.sumStats({ "|Hitem:5:0|h[z]|h" })
+  assert(dup["Nature Resistance"] == 6, "dup key counted once: " .. tostring(dup["Nature Resistance"]))
+  GetItemStats = stub
+  assert(UI.statNum(53.88333) == "53.9" and UI.statNum(6) == "6", "number format")
   assert(UI.statName("ITEM_MOD_AGILITY_SHORT") == "Agility" and UI.statName("ITEM_MOD_SPELL_POWER") == "Spell Power", UI.statName("ITEM_MOD_SPELL_POWER"))
   UI.sel = r.id
   UI:Refresh()
@@ -154,6 +163,22 @@ do
   UI:Refresh()
   assert(not R.outfitId(UI.sel) or R.getOutfit(R.outfitId(UI.sel)), "deleted outfit deselected")
   print("outfits ok")
+end
+-- bank items in the slot menu
+IsShiftKeyDown = IsShiftKeyDown or function() return false end
+GetCursorInfo = GetCursorInfo or function() return nil end
+do
+  IS.char.bank = { time = 0, items = { { key = "999:0", id = 999, link = "|cffa335ee|Hitem:999::::::::60:::::|h[Bank Ring]|h|r" } } }
+  local picked
+  local realOpen = IS.UI.openMenu
+  IS.UI.openMenu = function(_, opts) picked = opts end
+  IS.UI.sel = "base:1"
+  IS.UI:Refresh()
+  for _, b in pairs(IS.UI.frame.slots or {}) do
+    if b.inv == 11 then b:GetScript("OnClick")(b, "LeftButton") end
+  end
+  IS.UI.openMenu = realOpen
+  print("bank menu", picked and #picked or "not opened")
 end
 -- scale grip: drag bigger, then right-click back to normal
 do

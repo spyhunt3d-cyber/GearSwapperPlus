@@ -2,7 +2,8 @@
 --
 -- No documented client API says which biome you're in, so this works from a
 -- table of zones, subzones and instances -> biomes (community data from
--- wowforever.be, as known on 3 Dec 2026). A zone can hold several biomes.
+-- wowforever.be, as known on 3 Dec 2026; new raids and their rooms from
+-- forever-codex.com, 21 Dec 2026). A zone can hold several biomes.
 -- Where the table is wrong, or a zone mixes biomes by area, the player can set
 -- the biomes of the current area by hand (/gsw biome add|remove|clear); that
 -- override wins over the table. /gsw biomeapi lists any biome API the client has.
@@ -108,6 +109,7 @@ local ZONES = {
 
 -- Subzones that are their own biome, whatever the zone says.
 local SUBZONES = {
+  ["Manor Mistmantle"] = { "haunted" },   -- forever-codex.com; may be an instance instead
   ["Booty Bay"] = { "forest", "city" },
   ["Gadgetzan"] = { "city" },
   ["Everlook"] = { "city" },
@@ -156,7 +158,30 @@ local INSTANCES = {
   ["Arathi Basin"] = { "forest", "mountain" },
   ["Warsong Gulch"] = { "forest", "city" },
   ["Darkspear Islands"] = { "forest" },
-  -- Barrow Deeps and Hyjal Summit: not published yet. Set them in game.
+  -- From forever-codex.com/gear/biomes (client build 1.60.2.71567), Dec 21 2026:
+  ["Hyjal Summit"] = { "forest", "mountain" },
+  ["The Barrow Deeps"] = { "haunted", "cave" },
+  ["Archimonde's Fall"] = { "forest", "mountain" },
+  ["Manor Mistmantle"] = { "haunted" },
+}
+
+-- Named rooms inside instances (forever-codex.com, same build). Inside an
+-- instance, a listed room's biomes replace the instance's own.
+local ROOMS = {
+  -- Hyjal Summit
+  ["Southern Peaks"] = { "snowy" },
+  ["The Undergrove"] = { "marsh", "haunted", "cave" },
+  ["Verdant Labyrinth"] = { "haunted" },
+  -- The Barrow Deeps
+  ["Blackmaw Den"] = { "forest", "marsh" },
+  ["Fungi Forest"] = { "forest", "marsh" },
+  ["Lair of the Seer"] = { "forest", "marsh" },
+  ["Lucent Grotto"] = { "snowy", "cave" },
+  ["Seat of the Raven"] = { "snowy", "cave" },
+  ["Shimmering Cavern"] = { "snowy", "cave" },
+  ["Silken Hollow"] = { "marsh" },
+  ["Vault of Chains"] = { "waste", "cave" },
+  ["Vor'danar Prison"] = { "waste", "cave" },
 }
 
 local function index(t)
@@ -164,7 +189,7 @@ local function index(t)
   for name, list in pairs(t) do out[B.norm(name)] = list end
   return out
 end
-local ZONE_IDX, SUB_IDX, INST_IDX = index(ZONES), index(SUBZONES), index(INSTANCES)
+local ZONE_IDX, SUB_IDX, INST_IDX, ROOM_IDX = index(ZONES), index(SUBZONES), index(INSTANCES), index(ROOMS)
 
 ----------------------------------------------------------------------
 -- Overrides set in game (account-wide): GearSwapperPlusDB.biomes["zone|subzone"] = { ids }
@@ -195,6 +220,8 @@ function B.current(ctx)
   local key = B.areaKey(ctx)
   if o[key] then return set(o[key]), "set by you" end
   if ctx.instanceType ~= "none" and ctx.instanceName then
+    local room = ctx.subzone and ctx.subzone ~= "" and ROOM_IDX[B.norm(ctx.subzone)]
+    if room then return set(room), "room table" end
     local list = INST_IDX[B.norm(ctx.instanceName)]
     if list then return set(list), "instance table" end
     return {}, "unknown instance"
