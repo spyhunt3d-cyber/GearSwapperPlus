@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 (December 2026)
+
+- More icons to choose from for rules, sets and outfits, grouped like Raid-Helper's emotes: General (ready, not ready, tentative and others), Raid Markers, Roles, Classes, every class's Specs, and magic schools. All are the game's own icons.
+
 ## 0.7.0 (December 2026)
 
 - **Bank items in the slot menu:** each time you open your bank, GearSwapper+ saves a list of what's in it. Slot menus then show fitting bank items under "In Your Bank" with when the list was last updated, so you can pick them for a rule or set. A slot whose item is in the bank gets a gold border, and its tooltip says to take it out.

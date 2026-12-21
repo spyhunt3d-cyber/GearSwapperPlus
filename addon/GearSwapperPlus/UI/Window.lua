@@ -1626,22 +1626,86 @@ end
 ----------------------------------------------------------------------
 -- Icon picker: the icons of the target's own items, then a few common ones.
 ----------------------------------------------------------------------
-UI.COMMON_ICONS = {
-  { "Interface\\Icons\\INV_Misc_Gear_01", "Gear" },
-  { "Interface\\Icons\\Ability_Mount_RidingHorse", "Mount" },
-  { "Interface\\Icons\\INV_Misc_Flower_02", "Herbs" },
-  { "Interface\\Icons\\INV_Pick_02", "Mining" },
-  { "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", "Skinning" },
-  { "Interface\\Icons\\INV_Shield_06", "Tank" },
-  { "Interface\\Icons\\INV_Sword_04", "Damage" },
-  { "Interface\\Icons\\Spell_Holy_HolyBolt", "Healing" },
-  { "Interface\\Icons\\Spell_Fire_Fire", "Fire" },
-  { "Interface\\Icons\\Spell_Frost_FrostShock", "Frost" },
-  { "Interface\\Icons\\Spell_Nature_Regeneration", "Nature" },
-  { "Interface\\Icons\\Spell_Shadow_ShadowBolt", "Shadow" },
-  { "Interface\\Icons\\Spell_Arcane_StarFire", "Arcane" },
-  { "Interface\\Icons\\INV_Misc_Fish_02", "Fishing" },
-  { "Interface\\Icons\\Ability_Hunter_SniperShot", "PvP" },
+-- Icons from the game itself, grouped like Raid-Helper's emote sets
+-- (general, raid markers, roles, classes, specs), plus magic schools.
+UI.ICON_GROUPS = {
+  { "General", {
+    { "Interface\\Icons\\INV_Misc_Gear_01", "Gear" },
+    { "Interface\\RaidFrame\\ReadyCheck-Ready", "Ready" },
+    { "Interface\\RaidFrame\\ReadyCheck-NotReady", "Not Ready" },
+    { "Interface\\RaidFrame\\ReadyCheck-Waiting", "Tentative" },
+    { "Interface\\Icons\\Ability_Mount_RidingHorse", "Mount" },
+    { "Interface\\Icons\\INV_Misc_Fish_02", "Fishing" },
+    { "Interface\\Icons\\INV_Misc_Flower_02", "Herbs" },
+    { "Interface\\Icons\\INV_Pick_02", "Mining" },
+    { "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", "Skinning" },
+    { "Interface\\Icons\\Ability_Hunter_SniperShot", "PvP" },
+  } },
+  { "Raid Markers", {
+    { "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1", "Star" },
+    { "Interface\\TargetingFrame\\UI-RaidTargetingIcon_2", "Circle" },
+    { "Interface\\TargetingFrame\\UI-RaidTargetingIcon_3", "Diamond" },
+    { "Interface\\TargetingFrame\\UI-RaidTargetingIcon_4", "Triangle" },
+    { "Interface\\TargetingFrame\\UI-RaidTargetingIcon_5", "Moon" },
+    { "Interface\\TargetingFrame\\UI-RaidTargetingIcon_6", "Square" },
+    { "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7", "Cross" },
+    { "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", "Skull" },
+  } },
+  { "Roles", {
+    { "Interface\\Icons\\INV_Shield_06", "Tank" },
+    { "Interface\\Icons\\Spell_Holy_FlashHeal", "Healer" },
+    { "Interface\\Icons\\INV_Sword_04", "Melee" },
+    { "Interface\\Icons\\INV_Weapon_Bow_07", "Ranged" },
+    { "Interface\\Icons\\Spell_Fire_FlameBolt", "Caster" },
+  } },
+  { "Classes", {
+    { "Interface\\Icons\\ClassIcon_Warrior", "Warrior" },
+    { "Interface\\Icons\\ClassIcon_Paladin", "Paladin" },
+    { "Interface\\Icons\\ClassIcon_Hunter", "Hunter" },
+    { "Interface\\Icons\\ClassIcon_Rogue", "Rogue" },
+    { "Interface\\Icons\\ClassIcon_Priest", "Priest" },
+    { "Interface\\Icons\\ClassIcon_Shaman", "Shaman" },
+    { "Interface\\Icons\\ClassIcon_Mage", "Mage" },
+    { "Interface\\Icons\\ClassIcon_Warlock", "Warlock" },
+    { "Interface\\Icons\\ClassIcon_Druid", "Druid" },
+  } },
+  { "Specs", {
+    { "Interface\\Icons\\Ability_Warrior_SavageBlow", "Arms" },
+    { "Interface\\Icons\\Ability_Warrior_InnerRage", "Fury" },
+    { "Interface\\Icons\\Ability_Warrior_DefensiveStance", "Protection Warrior" },
+    { "Interface\\Icons\\Spell_Holy_HolyBolt", "Holy Paladin" },
+    { "Interface\\Icons\\Spell_Holy_DevotionAura", "Protection Paladin" },
+    { "Interface\\Icons\\Spell_Holy_AuraOfLight", "Retribution" },
+    { "Interface\\Icons\\Ability_Hunter_BeastTaming", "Beast Mastery" },
+    { "Interface\\Icons\\Ability_Marksmanship", "Marksmanship" },
+    { "Interface\\Icons\\Ability_Hunter_SwiftStrike", "Survival" },
+    { "Interface\\Icons\\Ability_Rogue_Eviscerate", "Assassination" },
+    { "Interface\\Icons\\Ability_BackStab", "Combat" },
+    { "Interface\\Icons\\Ability_Stealth", "Subtlety" },
+    { "Interface\\Icons\\Spell_Holy_WordFortitude", "Discipline" },
+    { "Interface\\Icons\\Spell_Holy_GreaterHeal", "Holy Priest" },
+    { "Interface\\Icons\\Spell_Shadow_ShadowWordPain", "Shadow" },
+    { "Interface\\Icons\\Spell_Nature_Lightning", "Elemental" },
+    { "Interface\\Icons\\Spell_Nature_LightningShield", "Enhancement" },
+    { "Interface\\Icons\\Spell_Nature_MagicImmunity", "Restoration Shaman" },
+    { "Interface\\Icons\\Spell_Holy_MagicalSentry", "Arcane" },
+    { "Interface\\Icons\\Spell_Fire_FireBolt02", "Fire" },
+    { "Interface\\Icons\\Spell_Frost_FrostBolt02", "Frost" },
+    { "Interface\\Icons\\Spell_Shadow_DeathCoil", "Affliction" },
+    { "Interface\\Icons\\Spell_Shadow_Metamorphosis", "Demonology" },
+    { "Interface\\Icons\\Spell_Shadow_RainOfFire", "Destruction" },
+    { "Interface\\Icons\\Spell_Nature_StarFall", "Balance" },
+    { "Interface\\Icons\\Ability_Druid_CatForm", "Feral Cat" },
+    { "Interface\\Icons\\Ability_Racial_BearForm", "Feral Bear" },
+    { "Interface\\Icons\\Spell_Nature_HealingTouch", "Restoration Druid" },
+  } },
+  { "Schools", {
+    { "Interface\\Icons\\Spell_Fire_Fire", "Fire" },
+    { "Interface\\Icons\\Spell_Frost_FrostShock", "Frost" },
+    { "Interface\\Icons\\Spell_Nature_Regeneration", "Nature" },
+    { "Interface\\Icons\\Spell_Shadow_ShadowBolt", "Shadow" },
+    { "Interface\\Icons\\Spell_Arcane_StarFire", "Arcane" },
+  } },
 }
 
 function UI.iconMenu(anchor, t)
@@ -1667,9 +1731,9 @@ function UI.iconMenu(anchor, t)
     opts[#opts + 1] = { title = true, text = "From Its Items" }
     for _, o in ipairs(items) do opts[#opts + 1] = o end
   end
-  opts[#opts + 1] = { title = true, text = "Common" }
-  for _, c in ipairs(UI.COMMON_ICONS) do
-    if not seen[c[1]] then
+  for _, g in ipairs(UI.ICON_GROUPS) do
+    opts[#opts + 1] = { title = true, text = g[1] }
+    for _, c in ipairs(g[2]) do
       opts[#opts + 1] = { value = c[1], text = "|T" .. c[1] .. ":16:16|t  " .. c[2], checked = obj.icon == c[1] }
     end
   end
