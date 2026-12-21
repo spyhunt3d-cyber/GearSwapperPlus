@@ -127,7 +127,8 @@ local function editBox(parent, w, h, onCommit)
 end
 
 ----------------------------------------------------------------------
--- Dropdown menu (shared). options: { text, value, checked, title, disabled }
+-- Dropdown menu (shared). options: { text, value, checked, box, title, disabled }
+-- box: draw an empty tick box when unchecked (multi-choice lists)
 ----------------------------------------------------------------------
 local menu
 
@@ -143,6 +144,7 @@ local function drawMenu()
       r.text:SetText(o.text or "")
       textColor(r.text, o.title and C.gold or (o.disabled and C.muted) or C.text)
       r.check:SetShown(o.checked and true or false)
+      r.box:SetShown(o.box and not o.title and true or false)
       r.text:SetPoint("LEFT", o.title and 8 or 22, 0)
       if o.title or o.disabled then r:Disable() else r:Enable() end
       r.opt = o
@@ -178,15 +180,19 @@ local function buildMenu()
     r.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
     r.check:SetSize(16, 16)
     r.check:SetPoint("LEFT", 3, 0)
+    r.box = r:CreateTexture(nil, "ARTWORK")
+    r.box:SetSize(12, 12)
+    r.box:SetPoint("LEFT", 5, 0)
+    setColor(r.box, C.line)
     r.text = label(r, 11, C.text)
     r.text:SetPoint("LEFT", 22, 0)
     r.text:SetPoint("RIGHT", -4, 0)
     r:SetScript("OnEnter", function(self) if self:IsEnabled() then self.hl:Show() end end)
     r:SetScript("OnLeave", function(self) self.hl:Hide() end)
     r:SetScript("OnClick", function(self)
-      local pick, o = menu.onPick, self.opt
+      local pick, o, offset = menu.onPick, self.opt, menu.offset
       UI.closeMenu()
-      if pick and o then pick(o.value, o) end
+      if pick and o then pick(o.value, o, offset) end
     end)
     f.rows[i] = r
   end
@@ -211,9 +217,11 @@ local function buildMenu()
   return f
 end
 
-function UI.openMenu(anchor, options, onPick)
+-- offset: scroll position to open at (a menu reopened after a tick keeps its place)
+function UI.openMenu(anchor, options, onPick, offset)
   menu = menu or buildMenu()
-  menu.options, menu.onPick, menu.offset = options, onPick, 0
+  menu.options, menu.onPick = options, onPick
+  menu.offset = math.max(0, math.min(tonumber(offset) or 0, #options - MENU_ROWS))
   menu:ClearAllPoints()
   menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
   drawMenu()
@@ -572,7 +580,7 @@ local function drawConditions(rule)
       row.here:Hide()
       if def and def.kind == "choice" then
         row.valueBtn:Show()
-        row.valueBtn.text:SetText(def.text(c.value) or "...")
+        row.valueBtn.text:SetText(Cond.valueText(def, c.value) or "...")
       elseif def and def.kind == "text" then
         row.edit:Show()
         if not row.edit:HasFocus() then row.edit:SetText(c.value or "") end
@@ -591,6 +599,32 @@ local function drawConditions(rule)
   else
     f.noCond:Hide()
   end
+end
+
+-- A condition's value menu. Multi-choice conditions get tick boxes and the
+-- menu reopens after each tick, at the same scroll position.
+function UI.valueMenu(anchor, index, offset)
+  local r = selRule()
+  local c = r and r.conditions[index]
+  local def = c and Cond.byId[c.type]
+  if not def then return end
+  local opts = {}
+  if def.multi then opts[1] = { title = true, text = "Tick Any Number" } end
+  for _, o in ipairs(def.options()) do
+    local on
+    if def.multi then on = Cond.has(def, c.value, o.value)
+    else on = def.same and def.same(o.value, c.value) or (o.value == c.value) end
+    opts[#opts + 1] = { value = o.value, text = o.text, title = o.title, box = def.multi,
+                        checked = (not o.title) and on and true or false }
+  end
+  UI.openMenu(anchor, opts, function(v, _, off)
+    if def.multi then
+      Rl.setCondition(r, index, Cond.toggle(def, c.value, v))
+      UI.valueMenu(anchor, index, off)
+    else
+      Rl.setCondition(r, index, v)
+    end
+  end, offset)
 end
 
 local function buildConditions(f)
@@ -618,17 +652,20 @@ local function buildConditions(f)
     row.del:HookScript("OnEnter", function(self) textColor(self.text, C.red) end)
     row.del:HookScript("OnLeave", function(self) textColor(self.text, C.text) end)
     row.valueBtn = button(row, CW - 96 - 4 - 36 - 4 - 22 - 4, 22, "", function(self)
+      UI.valueMenu(self, row.index)
+    end)
+    row.valueBtn:HookScript("OnEnter", function(self)
       local r = selRule()
       local c = r and r.conditions[row.index]
       local def = c and Cond.byId[c.type]
-      if not def then return end
-      local opts = {}
-      for _, o in ipairs(def.options()) do
-        local same = def.same and def.same(o.value, c.value) or (o.value == c.value)
-        opts[#opts + 1] = { value = o.value, text = o.text, title = o.title, checked = (not o.title) and same }
-      end
-      UI.openMenu(self, opts, function(v) Rl.setCondition(r, row.index, v) end)
+      if not (def and def.multi) then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(def.label)
+      GameTooltip:AddLine(Cond.valueList(def, c.value), 1, 1, 1, true)
+      GameTooltip:AddLine("Tick as many as you like.", 0.6, 0.62, 0.66)
+      GameTooltip:Show()
     end)
+    row.valueBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
     row.valueBtn:SetPoint("LEFT", row.notBtn, "RIGHT", 4, 0)
     row.edit = editBox(row, row.valueBtn:GetWidth() - 44, 22, function(text)
       local r = selRule()
@@ -1025,7 +1062,12 @@ function UI:Build()
   local f = CreateFrame("Frame", "ItemSwapperFrame", UIParent)
   self.frame = f
   f:SetSize(W, H)
-  f:SetFrameStrata("HIGH")
+  -- the game panels' layer (character sheet, bags, spellbook), not above it:
+  -- whichever window you clicked or dragged last is on top
+  f:SetFrameStrata("MEDIUM")
+  if f.SetToplevel then f:SetToplevel(true) end
+  f:HookScript("OnShow", function(self) if self.Raise then self:Raise() end end)
+  f:HookScript("OnMouseDown", function(self) if self.Raise then self:Raise() end end)
   f:SetClampedToScreen(true)
   f:SetMovable(true)
   f:EnableMouse(true)
@@ -1044,7 +1086,8 @@ function UI:Build()
   fill(tb, C.panel)
   tb:EnableMouse(true)
   tb:RegisterForDrag("LeftButton")
-  tb:SetScript("OnDragStart", function() f:StartMoving() end)
+  tb:SetScript("OnDragStart", function() if f.Raise then f:Raise() end f:StartMoving() end)
+  tb:SetScript("OnMouseDown", function() if f.Raise then f:Raise() end end)
   tb:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
     local p, _, rp, x, y = f:GetPoint()

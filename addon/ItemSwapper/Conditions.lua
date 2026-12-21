@@ -17,6 +17,60 @@ local function add(def)
 end
 
 ----------------------------------------------------------------------
+-- Multi-choice conditions (def.multi): the value is a list, and the
+-- condition is true when any item in it is. A single value saved by an
+-- older version counts as a list of one.
+----------------------------------------------------------------------
+function C.values(def, v)
+  if not (def and def.multi) then return { v } end
+  if v == nil then return {} end
+  if type(v) == "table" and v.id == nil and v.name == nil then return v end
+  return { v }
+end
+
+local function same(def, a, b)
+  if def.same then return def.same(a, b) end
+  return a == b
+end
+
+function C.has(def, v, item)
+  for _, x in ipairs(C.values(def, v)) do
+    if same(def, x, item) then return true end
+  end
+  return false
+end
+
+-- A new list with item added, or removed if it was there.
+function C.toggle(def, v, item)
+  local out, found = {}, false
+  for _, x in ipairs(C.values(def, v)) do
+    if same(def, x, item) then found = true else out[#out + 1] = x end
+  end
+  if not found then out[#out + 1] = item end
+  return out
+end
+
+-- "Molten Core", "Molten Core +2", or "..." for none.
+function C.valueText(def, v)
+  if not def.text then return tostring(v) end
+  if not def.multi then return def.text(v) end
+  local list = C.values(def, v)
+  if #list == 0 then return "..." end
+  local first = def.text(list[1]) or "?"
+  if #list == 1 then return first end
+  return first .. " +" .. (#list - 1)
+end
+
+-- Every item spelled out, for tooltips: "Molten Core or Onyxia's Lair".
+function C.valueList(def, v)
+  if not (def.text and def.multi) then return C.valueText(def, v) end
+  local names = {}
+  for _, x in ipairs(C.values(def, v)) do names[#names + 1] = def.text(x) or "?" end
+  if #names == 0 then return "..." end
+  return table.concat(names, " or ")
+end
+
+----------------------------------------------------------------------
 -- Snapshot of the player's situation
 ----------------------------------------------------------------------
 function C.context()
@@ -132,7 +186,7 @@ local function textOf(list, v)
 end
 
 add({
-  id = "instancetype", label = "Instance Type", kind = "choice", default = "party",
+  id = "instancetype", label = "Instance Type", kind = "choice", multi = true, default = "party",
   options = function() return INSTANCE_TYPES end,
   text = function(v) return textOf(INSTANCE_TYPES, v) end,
   test = function(v, ctx) return ctx.instanceType == v end,
@@ -140,7 +194,7 @@ add({
 
 -- value = { id = instanceId, name = "..." }
 add({
-  id = "instance", label = "Instance", kind = "choice",
+  id = "instance", label = "Instance", kind = "choice", multi = true,
   default = function()
     local ctx = C.context()
     if ctx.instanceType ~= "none" and ctx.instanceID then
@@ -179,7 +233,7 @@ add({
 
 -- WoW Forever biomes (see Biomes.lua for how the current biome is worked out).
 add({
-  id = "biome", label = "Biome", kind = "choice", default = "forest",
+  id = "biome", label = "Biome", kind = "choice", multi = true, default = "forest",
   options = function()
     local out = {}
     for _, b in ipairs(IS.Biomes.LIST) do out[#out + 1] = { value = b.id, text = b.name } end
@@ -284,14 +338,14 @@ for _, n in ipairs({ "Undead", "Demon", "Beast", "Dragonkin", "Elemental", "Gian
   CREATURE[#CREATURE + 1] = { value = n, text = n }
 end
 add({
-  id = "targettype", label = "Target Type", kind = "choice", default = "Undead",
+  id = "targettype", label = "Target Type", kind = "choice", multi = true, default = "Undead",
   options = function() return CREATURE end,
   text = function(v) return v end,
   test = function(v, ctx) return ctx.targetType ~= nil and lower(ctx.targetType) == lower(v) end,
 })
 
 add({
-  id = "nearbytype", label = "Enemy Nearby", kind = "choice", default = "Elemental",
+  id = "nearbytype", label = "Enemy Nearby", kind = "choice", multi = true, default = "Elemental",
   options = function() return CREATURE end,
   text = function(v) return v end,
   test = function(v, ctx) return ctx.nearby ~= nil and ctx.nearby[lower(v)] == true end,
@@ -312,14 +366,23 @@ function C.newCondition(typeId)
   if not def then return nil end
   local v = def.default
   if type(v) == "function" then v = v() end
+  if def.multi then v = { v } end
   return { type = typeId, value = v, negate = false }
 end
 
 function C.test(cond, ctx)
   local def = C.byId[cond.type]
   if not def then return false end
-  local ok, r = pcall(def.test, cond.value, ctx)
-  r = ok and r and true or false
+  local r = false
+  if def.multi then
+    for _, v in ipairs(C.values(def, cond.value)) do
+      local ok, hit = pcall(def.test, v, ctx)
+      if ok and hit then r = true break end
+    end
+  else
+    local ok, hit = pcall(def.test, cond.value, ctx)   -- flags have no value
+    r = ok and hit and true or false
+  end
   if cond.negate then return not r end
   return r
 end
@@ -347,7 +410,7 @@ function C.describe(cond)
   if def.kind == "flag" then
     return (cond.negate and "Not " or "") .. def.label
   end
-  local v = def.text and def.text(cond.value) or tostring(cond.value)
+  local v = C.valueList(def, cond.value)
   if v == nil or v == "" then v = "..." end
   return def.label .. ": " .. (cond.negate and "Not " or "") .. v
 end

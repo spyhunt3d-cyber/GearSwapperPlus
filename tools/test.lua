@@ -645,5 +645,50 @@ test("click an elemental: Flamebreak Talisman goes on, waits out combat", functi
   UnitCreatureType = nil
 end)
 
+test("one condition, several dungeons (tick boxes)", function()
+  G.inv[13] = link(100)
+  G.bags[0][1] = link(101)
+  load()
+  local Cn = IS.Conditions
+  local def = Cn.byId.instance
+  local r = IS.Rules.new("Dungeons")
+  IS.Rules.addCondition(r, "instance")
+  local v = {}
+  v = Cn.toggle(def, v, { id = 289, name = "Scholomance" })
+  v = Cn.toggle(def, v, { name = "The Hall of Thanes" })
+  v = Cn.toggle(def, v, { id = 409, name = "Molten Core" })
+  v = Cn.toggle(def, v, { id = 409, name = "Molten Core" })   -- untick
+  IS.Rules.setCondition(r, 1, v)
+  IS.Rules.setSlot(r, 13, link(101))
+  check("two ticked", #r.conditions[1].value == 2)
+  check("button text", Cn.valueText(def, v) == "Scholomance +1", Cn.valueText(def, v))
+  check("tooltip text", Cn.valueList(def, v) == "Scholomance or The Hall of Thanes", Cn.valueList(def, v))
+  G.instance = { "Scholomance", "party", 1, "", 5, 0, false, 289 }
+  fire("ZONE_CHANGED_NEW_AREA") settle()
+  check("first one", wears(13) == 101, wears(13))
+  G.instance = { "Hall of Thanes", "party", 1, "", 5, 0, false, 9999 }
+  fire("ZONE_CHANGED_NEW_AREA") settle()
+  check("second one (by name)", wears(13) == 101)
+  G.instance = { "Molten Core", "raid", 1, "", 40, 0, false, 409 }
+  fire("ZONE_CHANGED_NEW_AREA") settle()
+  check("unticked one", wears(13) == 100)
+  -- NOT with a list: none of them
+  IS.Rules.toggleNegate(r, 1)
+  fire("ZONE_CHANGED_NEW_AREA") settle()
+  check("not any: Molten Core applies", wears(13) == 101)
+  -- a value saved by an older version (single, not a list) still works
+  r.conditions[1] = { type = "instance", value = { id = 409, name = "Molten Core" }, negate = false }
+  IS.Rules.setCondition(r, 1, r.conditions[1].value)
+  check("old single value", Cn.test(r.conditions[1], Cn.context()))
+  check("old single text", Cn.valueText(def, r.conditions[1].value) == "Molten Core")
+  -- creature types: Elemental or Demon
+  local tdef = Cn.byId.targettype
+  local c = { type = "targettype", value = { "Elemental", "Demon" } }
+  check("type list", Cn.test(c, { targetType = "Demon" }) and not Cn.test(c, { targetType = "Beast" }))
+  check("old string type", Cn.test({ type = "targettype", value = "Beast" }, { targetType = "Beast" }))
+  check("new condition is a list", type(Cn.newCondition("biome").value) == "table")
+  G.instance = { "Elwynn Forest", "none", 0, "", 0, 0, false, 0 }
+end)
+
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
