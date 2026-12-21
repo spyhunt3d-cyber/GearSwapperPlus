@@ -23,7 +23,7 @@ WoW Forever's biomes (Forest and Grassland, Marsh and Swamp, Wasteland, Desert, 
 ```
 
 ## Night and day
-The "Night or day" condition uses the server clock. Night defaults to 21:00 to 06:00; change it with `/gsw night <start> <end>`, e.g. `/gsw night 20 5`.
+The Time of Day condition follows the game's own day/night cycle (`C_DateAndTime.IsDayTime`). If the client can't report it, it falls back to the server clock: night 21:00 to 06:00 by default, changed with `/gsw night <start> <end>`, e.g. `/gsw night 20 5`.
 
 ## Install
 Copy `addon/GearSwapperPlus` into `World of Warcraft\_forever_\Interface\AddOns\` and restart the game.
