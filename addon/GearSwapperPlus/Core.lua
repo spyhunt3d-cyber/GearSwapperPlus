@@ -90,6 +90,9 @@ IS.SLASH_HELP = {
   "/gsw node - What the game reports for the gathering node in front of you.",
   "/gsw quiet - Turn the chat message for each swap on or off.",
   "/gsw biome - Which biomes you're in, and where that came from.",
+  "/gsw biome strip - Show or hide the on-screen biome strip (/biome does the same).",
+  "/gsw biome lock | place - Lock or unlock the strip, or put it back under the minimap.",
+  "/gsw biome check - The details behind the biomes here, to report a wrong one.",
   "/gsw biome add|remove <biome> - Correct the biomes of this area (subzone or instance).",
   "/gsw biome zone add|remove <biome> - The same, for the whole zone.",
   "/gsw biome clear | reset - No biomes here, or back to the built-in table.",
@@ -98,10 +101,14 @@ IS.SLASH_HELP = {
   "/gsw biomelog - Your biome fixes as text to send to the author, so the built-in table can be fixed.",
   "/gsw biomeapi - List any biome function the game client has, and your buffs.",
   "/gsw night [start end] - Day or night now. Hours (server time) are only used if the game can't tell.",
+  "/gsw trinkets - Show or hide the trinket buttons (or Alt-Click a trinket slot).",
   "/gsw minimap - Hide or show the minimap button.",
 }
 
 function IS:BiomeSlash(rest)
+  local strip = self.BiomeStrip
+  if rest == "check" then self.Biomes.check() return end
+  if strip and strip.COMMANDS[rest] then strip.COMMANDS[rest]() return end
   local B, ctx = self.Biomes, self.Conditions.context()
   local words = {}
   for w in rest:gmatch("%S+") do words[#words + 1] = w end
@@ -213,6 +220,8 @@ function IS:Slash(msg)
     local h, m = GetGameTime()
     self:Print(string.format("night is %02d:00-%02d:00 server time. Server time now %02d:%02d, so it's %s.",
       cs, ce, h, m, self.Conditions.isNight() and "night" or "day"))
+  elseif cmd == "trinkets" or cmd == "trinket" then
+    if self.TrinketUI then self.TrinketUI.setAll(not self.Trinkets.anyOn()) end
   elseif cmd == "minimap" then
     if self.Minimap then self.Minimap.toggle() end
   elseif cmd == "quiet" then

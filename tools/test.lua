@@ -175,7 +175,7 @@ local IS
 local function load()
   IS = {}
   GearSwapperPlusCharDB, GearSwapperPlusDB = nil, nil
-  for _, file in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine" }) do
+  for _, file in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "BiomeData", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "Trinkets" }) do
     local chunk = assert(loadfile(ADDON_DIR .. file .. ".lua"))
     chunk("GearSwapperPlus", IS)
   end
@@ -396,9 +396,10 @@ test("biomes: zone table, subzone, instance, overrides", function()
   check("westfall waste", ctx.biomes.waste)
   check("not snowy", not ctx.biomes.snowy)
   check("biome condition", C.test({ type = "biome", value = "waste" }, ctx))
+  G.instance = { "Kalimdor", "none", 0, "", 0, 0, false, 1 }
   G.zone, G.subzone = "Tanaris", "Gadgetzan"
   ctx = C.context()
-  check("gadgetzan city only", ctx.biomes.city and not ctx.biomes.desert)
+  check("gadgetzan: city plus the desert around it", ctx.biomes.city and ctx.biomes.desert and ctx.biomeSource == "game data")
   G.instance = { "Molten Core", "raid", 9, "", 40, 0, false, 409 }
   ctx = C.context()
   check("MC cave", ctx.biomes.cave and not ctx.biomes.volcanic)
@@ -420,7 +421,7 @@ test("biomes: zone table, subzone, instance, overrides", function()
   check("fix back to the table isn't logged", #B.reports() == 0)
   G.instance = { "", "none", 0, "", 0, 0, false, 0 }
   G.zone, G.subzone = "Tanaris", "Gadgetzan"
-  B.edit(C.context(), "add", "desert", true)
+  B.edit(C.context(), "add", "snowy", true)
   reps = B.reports()
   check("zone-wide fix", #reps == 1 and reps[1].zoneWide and reps[1].subzone == nil
     and B.reportLine(reps[1]):find("Tanaris (whole zone): built-in", 1, true), reps[1] and B.reportLine(reps[1]))
@@ -1058,6 +1059,143 @@ test("item tags: bonus amounts from the Equip: line", function()
   _G.C_TooltipInfo = { GetHyperlink = function() return { lines = { { leftText = "Equip: Increases your chance to hit by 2% while in a Snowy area." } } } end }
   check("hit", T.bonus(5, { "snow" }) == "+2% Hit", T.bonus(5, { "snow" }))
   _G.C_TooltipInfo = nil
+end)
+
+test("biomes: game data by area (from Biomes Forever)", function()
+  load()
+  local C = IS.Conditions
+  local function at(id, zone, sub, itype, mini)
+    G.instance = { zone, itype or "none", 0, "", 0, 0, false, id }
+    G.zone, G.subzone = zone, sub or ""
+    GetMinimapZoneText = function() return mini or zone end
+    return IS.Biomes.fingerprint(C.context()), C.context()
+  end
+  check("booty bay", at(0, "Stranglethorn Vale", "Booty Bay") == "forest,mountain,city", at(0, "Stranglethorn Vale", "Booty Bay"))
+  check("barrow deeps", at(3052, "The Barrow Deeps", "", "raid") == "cave", at(3052, "The Barrow Deeps", "", "raid"))
+  check("lucent grotto", at(3052, "The Barrow Deeps", "Lucent Grotto", "raid") == "snowy,cave")
+  check("room alias", at(3052, "The Barrow Deeps", "Prison of Desire", "raid") == "waste,cave,city")
+  check("part from the minimap", at(3052, "The Barrow Deeps", "", "raid", "Silken Hollow") == "marsh,cave")
+  check("part as the zone text", at(2981, "The Undergrove", "", "raid") == "forest,marsh,mountain,haunted,cave", at(2981, "The Undergrove", "", "raid"))
+  check("volcanic not counted", at(249, "Onyxia's Lair", "", "raid") == "cave")
+  check("place without data uses the old table", at(99999, "Excavation Site", "", "party") == "forest,marsh")
+  -- another client language: names come from the client
+  C_Map = { GetAreaInfo = function(id) return id == 10 and "Dämmerwald" or ("#" .. id) end }
+  load()
+  C = IS.Conditions
+  check("german duskwood", at(0, "Dämmerwald") == "forest,haunted", at(0, "Dämmerwald"))
+  C_Map = nil
+  -- hidden by the game: the last place stands
+  load()
+  C = IS.Conditions
+  at(0, "Duskwood")
+  issecretvalue = function(v) return v == "Westfall" end
+  check("hidden place keeps the last one", at(0, "Westfall") == "forest,haunted")
+  issecretvalue = nil
+  IS.Biomes.check()
+  check("check prints", table.concat(G.printed, "\n"):find("Biome data 1.60.1.71542", 1, true) or table.concat(G.printed, "\n"):find("biome data 1.60.1.71542", 1, true))
+  GetMinimapZoneText = nil
+end)
+
+test("trinkets: wear from bags, by hand", function()
+  G.inv[13], G.inv[14] = link(100), link(101)
+  G.bags[0][1] = link(102)
+  load()
+  local T = IS.Trinkets
+  check("one choice, not the worn ones", #T.choices() == 1 and T.choices()[1].id == 102)
+  check("worn", T.pick(13, IS.Items.ref(link(102))) == "worn" and wears(13) == 102)
+  settle(10)
+  check("stays on, and is the normal trinket", wears(13) == 102 and IS:BaseSlots()[13].id == 102, wears(13))
+  -- a rule holds the slot: the pick wins until the rule stops
+  local r = IS.Rules.new("Mounted")
+  IS.Rules.addCondition(r, "mounted")
+  IS.Rules.setSlot(r, 13, link(100))
+  G.mounted = true
+  IS.Engine.schedule(0) settle(10)
+  check("rule trinket on", wears(13) == 100, wears(13))
+  G.t = G.t + 10
+  T.pick(13, IS.Items.ref(link(102)))
+  settle(10)
+  check("pick beats the rule", wears(13) == 102, wears(13))
+  -- right after a rule's own swap too
+  IS.Engine.touched[13] = G.t + 3
+  T.pick(13, IS.Items.ref(link(100)))
+  settle(1)
+  check("pick just after a swap", wears(13) == 100, wears(13))
+  check("missing", T.pick(13, IS.Items.ref(link(280071))) == "missing")
+end)
+
+test("trinkets: picks in combat wait", function()
+  G.inv[13], G.inv[14] = link(100), link(101)
+  G.bags[0][1] = link(102)
+  load()
+  local T, ref = IS.Trinkets, IS.Items.ref(link(102))
+  G.combat = true
+  check("queued", T.pick(13, ref) == "queued" and wears(13) == 100)
+  check("again cancels", T.pick(13, ref) == "cancelled" and not T.queued[13])
+  T.pick(13, ref)
+  T.pick(14, ref)
+  check("waits for one slot only", not T.queued[13] and T.queued[14] ~= nil)
+  T.flush()
+  check("still fighting", wears(14) == 101)
+  G.combat = false
+  T.flush()
+  settle(5)
+  check("on after combat", wears(14) == 102 and not T.queued[14], wears(14))
+  -- sold meanwhile: dropped, no endless retry
+  T.queued[13] = IS.Items.ref(link(280071))
+  T.flush()
+  check("gone item is dropped", T.queued[13] == nil)
+end)
+
+test("trinkets: cooldowns and glow", function()
+  G.inv[13] = link(100)
+  load()
+  local T = IS.Trinkets
+  local start, dur = 0, 0
+  GetInventoryItemCooldown = function() return start, dur, 1 end
+  GetItemSpell = function(id) if id == 100 then return "Use", 1 end end
+  check("ready glows", T.glows(T.state(13)))
+  start, dur = G.t, 120
+  local st = T.state(13)
+  check("on cooldown", not st.ready and st.left == 120 and not T.glows(st))
+  start, dur = G.t, 1.5
+  check("global cooldown ignored", T.state(13).ready)
+  start, dur = 0, 0
+  T.state(13)
+  -- cooldowns hidden in combat: counts from the known length once pressed
+  issecretvalue = function() return true end
+  check("hidden, last seen ready", T.state(13).ready)
+  T.pressed(13)
+  check("hidden, pressed", not T.state(13).ready and T.state(13).left == 120, T.state(13).left)
+  G.t = G.t + 121
+  check("hidden, ready again", T.state(13).ready)
+  issecretvalue = nil
+  T.opts().combatGlow = true
+  check("glow only in combat", not T.glows(T.state(13)))
+  G.combat = true
+  check("glow in combat", T.glows(T.state(13)))
+  GetItemSpell = function() end
+  G.inv[13] = link(101)
+  check("passive trinket never glows", not T.glows(T.state(13)))
+  check("empty slot", T.state(14).id == nil and not T.glows(T.state(14)))
+  GetInventoryItemCooldown = nil
+  check("time text", T.timeText(92.1) == "1:33" and T.timeText(14.2) == "15" and T.timeText(0) == "" and T.timeText(59.5) == "60")
+end)
+
+test("trinkets: keys", function()
+  load()
+  local T = IS.Trinkets
+  IsShiftKeyDown = function() return true end
+  check("shift-f", T.bindingOf("f") == "SHIFT-F")
+  check("mouse 4", T.bindingOf("Button4") == "SHIFT-BUTTON4")
+  check("modifier alone", T.bindingOf("LSHIFT") == nil and T.bindingOf("LeftButton") == nil)
+  IsShiftKeyDown = nil
+  check("short", T.shortKey("ALT-SHIFT-BUTTON4") == "asM4" and T.shortKey("MOUSEWHEELUP") == "WU" and T.shortKey("-") == "-", T.shortKey("ALT-SHIFT-BUTTON4"))
+  GetBindingAction = function() return "JUMP" end
+  check("says what it replaces", T.setKey(13, "SPACE") == "JUMP")
+  T.setKey(14, "SPACE")
+  check("one key, one trinket", T.opts()[13].key == nil and T.opts()[14].key == "SPACE")
+  GetBindingAction = nil
 end)
 
 print_(string.format("%d passed, %d failed", passed, failed))

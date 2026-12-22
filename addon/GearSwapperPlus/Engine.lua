@@ -48,6 +48,8 @@ local function busy()
   return nil
 end
 
+E.inCombat, E.busy = inCombat, busy
+
 local function warnOnce(id, msg)
   if E.warned[id] then return end
   E.warned[id] = true

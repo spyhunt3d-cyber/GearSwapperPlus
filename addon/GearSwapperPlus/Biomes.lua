@@ -1,8 +1,9 @@
 -- Biomes.lua: WoW Forever biomes (terrain types that boost some gear).
 --
--- No documented client API says which biome you're in, so this works from a
--- table of zones, subzones and instances -> biomes (community data from
--- wowforever.be, as known on 3 Dec 2026; new raids and their rooms from
+-- No documented client API says which biome you're in, so this looks the area up
+-- in the game's own area lists (BiomeData.lua and B.lookup, from Biomes Forever
+-- by tovox). Places those lists don't have fall back to the tables below, by
+-- English name (community data from wowforever.be, 3 Dec 2026, and
 -- forever-codex.com, 21 Dec 2026). A zone can hold several biomes.
 -- Where the table is wrong, or a zone mixes biomes by area, the player can set
 -- the biomes of the current area by hand (/gsw biome add|remove|clear); that
@@ -214,8 +215,112 @@ function B.areaName(ctx)
   return ctx.zone
 end
 
--- Biomes from the built-in tables only (no overrides), as a set, and the source.
+----------------------------------------------------------------------
+-- Area lookup, adapted from Biomes Forever by tovox (MIT). The game decides a
+-- biome by area; addons get the map id and the names of the zone and subzone,
+-- so those are matched against the names of that map's areas.
+----------------------------------------------------------------------
+local areaNames = {}
+function B.areaNameOf(id)
+  if areaNames[id] then return areaNames[id] end
+  if C_Map and C_Map.GetAreaInfo then
+    local ok, v = pcall(C_Map.GetAreaInfo, id)
+    if ok and not (issecretvalue and issecretvalue(v)) and type(v) == "string" and v ~= "" then
+      areaNames[id] = v
+      return v
+    end
+  end
+  return IS.BiomeData.NAMES[id]
+end
+
+-- The lowest matching area id, so the result never depends on table order.
+local function findByName(list, wanted)
+  if not list or type(wanted) ~= "string" or wanted == "" then return nil end
+  local best
+  for id in pairs(list) do
+    if type(id) == "number" and (best == nil or id < best) and B.areaNameOf(id) == wanted then best = id end
+  end
+  return best
+end
+
+-- A part of the zone by its own name, or by an indoor room that belongs to it.
+local function findPart(zone, wanted)
+  local id = findByName(zone.parts, wanted)
+  if id then return id, false end
+  id = zone.rooms and zone.rooms[wanted]
+  if id and zone.parts and zone.parts[id] then return id, true end
+end
+
+-- { zoneID, zoneVia, partID, partVia, list = biome ids, volcanic }, or nil if
+-- the game data doesn't have this place.
+function B.lookup(ctx)
+  local map = IS.BiomeData and ctx.instanceID and IS.BiomeData.MAPS[ctx.instanceID]
+  if not map then return nil end
+  local r = { list = {} }
+  r.zoneID, r.zoneVia = findByName(map.zones, ctx.zone) or findByName(map.zones, ctx.zoneText), "by name"
+  if not r.zoneID then r.zoneID, r.zoneVia = map.default, "map default" end
+  local zone = r.zoneID and map.zones[r.zoneID]
+  if not zone then return nil end
+  local found = zone
+  if zone.parts then
+    local id, isRoom, via
+    local sub, mini = ctx.subzone or "", ctx.minimap or ""
+    if sub ~= "" then
+      id, isRoom = findPart(zone, sub)
+      via = "by subzone"
+    elseif mini ~= "" and mini ~= ctx.zone and mini ~= ctx.zoneText and mini ~= B.areaNameOf(r.zoneID) then
+      -- with no subzone the minimap shows the zone's name; anything else is a part
+      id, isRoom = findPart(zone, mini)
+      via = "by minimap text"
+    end
+    if not id and r.zoneVia == "map default" and sub == "" then
+      -- a raid part can fill the zone text itself (The Undergrove in Hyjal Summit)
+      id = findByName(zone.parts, ctx.zone) or findByName(zone.parts, ctx.zoneText)
+      isRoom, via = false, "by zone text"
+    end
+    if id then
+      r.partID, r.partVia = id, isRoom and "by room name" or via
+      found = zone.parts[id]
+    end
+  end
+  for _, id in ipairs(found) do
+    -- the Volcanic list isn't confirmed (no item uses it): only /gsw biome check shows it
+    if id == "volcanic" then r.volcanic = true else r.list[#r.list + 1] = id end
+  end
+  return r
+end
+
+-- Everything behind the result, to report a wrong one (/gsw biome check).
+function B.check()
+  local ctx = IS.Conditions.context()
+  local function q(v) return '"' .. tostring(v or "") .. '"' end
+  local function area(id, via)
+    return id and string.format("%d %s (%s)", id, B.areaNameOf(id) or "?", via or "?") or "none"
+  end
+  local version, build
+  if GetBuildInfo then version, build = GetBuildInfo() end
+  local client = tostring(version) .. "." .. tostring(build)
+  IS:Print("biome check. Client " .. client .. ", biome data " .. IS.BiomeData.BUILD
+    .. (client ~= IS.BiomeData.BUILD and " (another build: new or changed areas may be missing)." or "."))
+  IS:Print("map " .. tostring(ctx.instanceID) .. ", instance " .. q(ctx.instanceName) .. ", type " .. tostring(ctx.instanceType))
+  IS:Print("zone " .. q(ctx.zone) .. ", zone text " .. q(ctx.zoneText) .. ", subzone " .. q(ctx.subzone) .. ", minimap " .. q(ctx.minimap))
+  local r = B.lookup(ctx)
+  if r then
+    IS:Print("game data zone: " .. area(r.zoneID, r.zoneVia))
+    IS:Print("game data part: " .. area(r.partID, r.partVia))
+    if r.volcanic then IS:Print("also on the list that is probably Volcanic (not confirmed, so not counted).") end
+  else
+    IS:Print("this place isn't in the game data.")
+  end
+  local names = {}
+  for _, b in ipairs(B.LIST) do if ctx.biomes[b.id] then names[#names + 1] = b.name end end
+  IS:Print("biomes: " .. (#names > 0 and table.concat(names, ", ") or "none") .. " (" .. tostring(ctx.biomeSource) .. ")")
+end
+
+-- Built-in biomes only (no overrides), as a set, and the source.
 function B.builtin(ctx)
+  local r = B.lookup(ctx)
+  if r then return set(r.list), "game data" end
   if ctx.instanceType ~= "none" and ctx.instanceName then
     local room = ctx.subzone and ctx.subzone ~= "" and ROOM_IDX[B.norm(ctx.subzone)]
     if room then return set(room), "room table" end
@@ -323,7 +428,7 @@ function B.record(ctx, key, zoneWide, list)
   if not list then r[key] = nil return end
   local inInstance = ctx.instanceType ~= "none" and ctx.instanceName
   local tctx = ctx
-  if zoneWide and not inInstance then tctx = { instanceType = "none", zone = ctx.zone, subzone = "" } end
+  if zoneWide and not inInstance then tctx = { instanceType = "none", instanceID = ctx.instanceID, zone = ctx.zone, subzone = "" } end
   local builtin = ids((B.builtin(tctx)))
   if table.concat(builtin, ",") == table.concat(list, ",") then r[key] = nil return end -- same as the table
   local mapId

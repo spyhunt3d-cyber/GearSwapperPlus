@@ -34,7 +34,7 @@ GetSubZoneText = function() return "" end
 C_Timer = { After = function() end, NewTicker = function() end }
 
 local IS = {}
-for _, f in ipairs({ "Core", "News", "Slots", "Items", "Instances", "Specs", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "UI/Window", "UI/Prompt", "UI/Minimap", "UI/Options", "UI/News" }) do
+for _, f in ipairs({ "Core", "News", "Slots", "Items", "Instances", "Specs", "BiomeData", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "Trinkets", "UI/Window", "UI/Prompt", "UI/Trinkets", "UI/BiomeStrip", "UI/Minimap", "UI/Options", "UI/News" }) do
   assert(loadfile(ADDON_DIR .. f .. ".lua"))("GearSwapperPlus", IS)
 end
 IS:InitDB()
@@ -316,5 +316,70 @@ do -- Ask First button, tracking menu, mob types
   IS.Mobs.edit(IS.Conditions.context(), "reset")
   GetInstanceInfo = oldII
   print("ask/tracking/mobs ok")
+end
+do -- trinket buttons
+  local B, T = IS.TrinketUI, IS.Trinkets
+  local bound = {}
+  ClearOverrideBindings = function() bound = {} end
+  SetOverrideBindingClick = function(_, _, key, name) bound[key] = name end
+  GetInventoryItemCooldown = function() return 0, 0, 1 end
+  GetItemSpell = function() return "Use" end
+  local combat = false
+  InCombatLockdown = function() return combat end
+  -- Alt-Click on the window's trinket slot
+  IS.UI.sel = "base:1"
+  IS.UI:Refresh()
+  IsAltKeyDown = function() return true end
+  local slot = IS.UI.frame.slots[13]
+  slot._scripts.OnClick(slot, "LeftButton")
+  IsAltKeyDown = function() return false end
+  assert(T.isOn(13) and not T.isOn(14) and B.buttons[13], "alt-click shows the button")
+  local b = B.buttons[13]
+  assert(b.glowing, "glows")
+  B.askKey(13)
+  T.setKey(13, "F")
+  B.applyKeys()
+  assert(bound.F == "GearSwapperPlusTrinketKey13", "key bound")
+  b._scripts.OnEnter(b)
+  B.driver._scripts.OnUpdate(B.driver, 0.2)
+  b._scripts.OnLeave(b)
+  local real, menu = IS.UI.openMenu, nil
+  IS.UI.openMenu = function(_, opts, pick) menu = pick end
+  b._scripts.PostClick(b, "RightButton")
+  menu("glow")
+  assert(not b.glowing and T.opts().glow == false, "glow off")
+  menu("glow")
+  menu(1.3)
+  assert(T.opts().scale == 1.3, "size")
+  -- in combat nothing protected changes; it catches up afterwards
+  combat = true
+  menu("off")
+  B.setAll(true)
+  assert(T.isOn(13) and not T.isOn(14), "no changes in combat")
+  B.apply()
+  assert(B.pending, "waits for combat to end")
+  combat = false
+  B.setAll(true)
+  assert(B.buttons[14] and not B.pending, "both shown")
+  B.setAll(false)
+  assert(next(bound) == nil, "keys freed when hidden")
+  IS:Slash("trinkets")
+  assert(T.anyOn(), "/gsw trinkets")
+  -- biome strip
+  local D = IS.BiomeStrip
+  D.create()
+  D.refresh()
+  D.tooltip(D.frame)
+  D.menu()
+  menu("hide")
+  assert(not D.isShown(), "strip hidden")
+  IS:Slash("biome strip")
+  assert(D.isShown(), "strip shown")
+  IS:Slash("biome lock")
+  IS:Slash("biome place")
+  IS:Slash("biome check")
+  assert(D.text({ biomes = { cave = true, city = true } }):find("Cavern", 1, true), "strip text")
+  IS.UI.openMenu = real
+  print("trinkets and strip ok")
 end
 print("ui smoke ok")

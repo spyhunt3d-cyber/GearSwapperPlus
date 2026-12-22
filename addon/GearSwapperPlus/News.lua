@@ -2,6 +2,14 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.12.0", date = "December 2026", items = {
+    "|cffffffffTrinket buttons:|r Alt-Click a trinket slot, on the character sheet or in the GearSwapper+ window, to put a button for it on your screen. Click it to use the trinket, drag it anywhere, and right-click it to set a key, change the size, lock it or hide it. |cffffd133/gsw trinkets|r shows or hides both.",
+    "|cffffffffTrinket menu:|r point at a trinket button to see the other trinkets in your bags with their cooldowns, and click one to wear it. The game doesn't allow trinket swaps in combat, so a pick there waits and goes on when combat ends (click it again to cancel).",
+    "|cffffffffReady glow:|r a trinket with a Use effect glows gold when it's off cooldown. Right-click a button to glow only in combat, or not at all.",
+    "|cffffffffBiome strip:|r the biomes you're standing in, in a small strip under the minimap. Drag it anywhere, hover for the full names, right-click for options. |cffffd133/biome|r shows or hides it. Added from Biomes Forever by tovox, with thanks.",
+    "|cffffffffBetter biome data:|r biomes now come from the game's own area lists (also from Biomes Forever), in every game language. Towns and raid rooms keep the biomes of the place around them: Gadgetzan is City, Desert and Wasteland, and Booty Bay is City, Forest and Mountainous. Rules with a Biome condition may now apply in more places. Your own biome fixes still win.",
+    "|cffffd133/gsw biome check|r prints the details behind the biomes here, to report a wrong one.",
+  } },
   { version = "0.11.1", date = "December 2026", items = {
     "The Ask First button starts in the middle of the screen (it was near the bottom) until you drag it somewhere else.",
   } },

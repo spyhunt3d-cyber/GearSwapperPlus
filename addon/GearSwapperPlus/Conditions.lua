@@ -74,6 +74,9 @@ end
 ----------------------------------------------------------------------
 -- Snapshot of the player's situation
 ----------------------------------------------------------------------
+local PLACE = { "instanceName", "instanceType", "instanceID", "zone", "subzone", "zoneText", "minimap" }
+local lastPlace = { instanceType = "none", zone = "", subzone = "", zoneText = "", minimap = "" }
+
 function C.context()
   local ctx = { instanceType = "none", zone = "", subzone = "" }
   if GetInstanceInfo then
@@ -84,6 +87,18 @@ function C.context()
   end
   ctx.zone = (GetRealZoneText and GetRealZoneText()) or ""
   ctx.subzone = (GetSubZoneText and GetSubZoneText()) or ""
+  ctx.zoneText = (GetZoneText and GetZoneText()) or ""
+  ctx.minimap = (GetMinimapZoneText and GetMinimapZoneText()) or ""
+  -- if the game hides where you are from addons, the last known place stands
+  local hidden = false
+  for _, k in ipairs(PLACE) do
+    if issecretvalue and issecretvalue(ctx[k]) then hidden = true end
+  end
+  if hidden then
+    for _, k in ipairs(PLACE) do ctx[k] = lastPlace[k] end
+  else
+    for _, k in ipairs(PLACE) do lastPlace[k] = ctx[k] end
+  end
   ctx.mounted = (IsMounted and IsMounted()) and true or false
   ctx.taxi = (UnitOnTaxi and UnitOnTaxi("player")) and true or false
   ctx.resting = (IsResting and IsResting()) and true or false

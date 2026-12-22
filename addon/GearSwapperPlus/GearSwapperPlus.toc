@@ -3,7 +3,7 @@
 ## Notes: Swaps gear in any slot based on where you are and what you're doing: dungeons, raids, mounted, resting and more.
 ## Author: spyhunt3d-cyber
 ## IconTexture: Interface\AddOns\GearSwapperPlus\Art\logo
-## Version: 0.11.1
+## Version: 0.12.0
 ## SavedVariables: GearSwapperPlusDB
 ## SavedVariablesPerCharacter: GearSwapperPlusCharDB
 
@@ -13,6 +13,7 @@ Slots.lua
 Items.lua
 Instances.lua
 Specs.lua
+BiomeData.lua
 Biomes.lua
 Mobs.lua
 Tracking.lua
@@ -21,8 +22,11 @@ Gather.lua
 Conditions.lua
 Rules.lua
 Engine.lua
+Trinkets.lua
 UI\Window.lua
 UI\Prompt.lua
+UI\Trinkets.lua
+UI\BiomeStrip.lua
 UI\Minimap.lua
 UI\Options.lua
 UI\News.lua

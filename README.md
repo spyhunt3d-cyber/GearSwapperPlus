@@ -14,12 +14,16 @@ A World of Warcraft (WoW Forever) addon that swaps gear in any slot based on whe
 
 - **Tracking**: a rule can switch the minimap tracking (Track Undead, Track Beasts, Find Herbs...) while it applies.
 - **Ask First**: tick it on a rule and its swaps wait for a click on a floating button (movable, resizable) instead of happening on their own.
+- **Trinket buttons**: Alt-Click a trinket slot for an on-screen button with a menu of your other trinkets, a key of your choice and a glow when it's ready.
+- **Biome strip**: the biomes you're standing in, on screen (from Biomes Forever by tovox).
 
 ## Biomes
-WoW Forever's biomes (Forest and Grassland, Marsh and Swamp, Wasteland, Desert, Snowy, Mountainous, Haunted, Cavernous or Underground, Stronghold or City, Volcanic) come from a built-in zone and instance table. If an area is wrong, fix it in game:
+WoW Forever's biomes (Forest and Grassland, Marsh and Swamp, Wasteland, Desert, Snowy, Mountainous, Haunted, Cavernous or Underground, Stronghold or City, Volcanic) come from the game's own area lists. If an area is wrong, fix it in game:
 
 ```
 /gsw biome                    which biomes you're in
+/gsw biome strip              show or hide the on-screen strip (or /biome)
+/gsw biome check              the details, to report a wrong one
 /gsw biome add volcanic       add a biome to this subzone or instance
 /gsw biome zone add forest    same, for the whole zone
 /gsw biome reset              back to the built-in table
@@ -35,7 +39,7 @@ The Time of Day condition follows the game's own day/night cycle (`C_DateAndTime
 Copy `addon/GearSwapperPlus` into `World of Warcraft\_forever_\Interface\AddOns\` and restart the game.
 
 ## Commands
-`/gsw` opens the window (or click the minimap button; right-click pauses). `/gsw status`, `/gsw pause`, `/gsw resume`, `/gsw normal`, `/gsw where`, `/gsw quiet`, `/gsw minimap`, `/gsw help`.
+`/gsw` opens the window (or click the minimap button; right-click pauses). `/gsw status`, `/gsw pause`, `/gsw resume`, `/gsw normal`, `/gsw where`, `/gsw quiet`, `/gsw minimap`, `/gsw trinkets`, `/biome`, `/gsw help`.
 
 ## License
-MIT. See `LICENSE`. Item tag data from Biome Ahead (MIT), and Raid-Helper's General emotes in `Art/RaidHelper` (used with Raid-Helper's permission, not MIT): see `THIRD-PARTY-NOTICES.md`.
+MIT. See `LICENSE`. Item tag data from Biome Ahead (MIT), biome data and strip from Biomes Forever by tovox (MIT), and Raid-Helper's General emotes in `Art/RaidHelper` (used with Raid-Helper's permission, not MIT): see `THIRD-PARTY-NOTICES.md`.

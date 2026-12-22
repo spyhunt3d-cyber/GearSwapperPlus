@@ -978,7 +978,7 @@ function UI.biomeMenu(anchor)
   local where = zoneWide and ctx.zone or B.areaName(ctx)
   -- what applies to the chosen scope (a zone-wide view shows the zone's own biomes)
   local cur = ctx.biomes or {}
-  if zoneWide then cur = B.current({ instanceType = "none", zone = ctx.zone, subzone = "" }) end
+  if zoneWide then cur = B.current({ instanceType = "none", instanceID = ctx.instanceID, zone = ctx.zone, subzone = "" }) end
   local opts = { { title = true, text = "Biomes in " .. tostring(where) } }
   for _, b in ipairs(B.LIST) do
     opts[#opts + 1] = { value = b.id, text = b.name, checked = cur[b.id] and true or false }
@@ -1002,7 +1002,7 @@ function UI.biomeMenu(anchor)
     elseif v == "#zone" then UI.biomeZoneWide = true
     elseif v == "#reset" then B.edit(ctx, "reset", nil, zoneWide)
     else
-      if zoneWide then ctx = { instanceType = "none", zone = ctx.zone, subzone = "" } end
+      if zoneWide then ctx = { instanceType = "none", instanceID = ctx.instanceID, zone = ctx.zone, subzone = "" } end
       B.edit(ctx, cur[v] and "remove" or "add", v, zoneWide)
       UI.biomeChanged = true
     end
@@ -1353,6 +1353,9 @@ local function slotTooltip(btn)
   GameTooltip:AddLine(" ")
   GameTooltip:AddLine("Click: Pick an item, or drop one here.", 0.6, 0.62, 0.66)
   GameTooltip:AddLine("Shift-Click: What you wear now. Right-Click: Clear.", 0.6, 0.62, 0.66)
+  if IS.Trinkets.isTrinket(btn.inv) then
+    GameTooltip:AddLine("Alt-Click: Show or hide its on-screen button.", 0.6, 0.62, 0.66)
+  end
   GameTooltip:Show()
 end
 
@@ -1390,6 +1393,10 @@ local function makeSlot(f, inv, x, y, rightSide)
     local t = target()
     if not t then return end
     if CursorHasItem and CursorHasItem() then setFromCursor(self.inv) return end
+    if mouse == "LeftButton" and IS.Trinkets.isTrinket(self.inv) and IsAltKeyDown and IsAltKeyDown() then
+      IS.TrinketUI.toggle(self.inv)
+      return
+    end
     if mouse == "RightButton" then
       Rl.setSlot(t, self.inv, nil)
     elseif IsShiftKeyDown() then

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0 (December 2026)
+
+- **Trinket buttons:** Alt-Click a trinket slot, on the character sheet or in the GearSwapper+ window, to put a button for it on your screen. Click it to use the trinket, drag it anywhere, and right-click it to set a key, change the size, lock it or hide it. `/gsw trinkets` shows or hides both.
+- **Trinket menu:** point at a trinket button to see the other trinkets in your bags with their cooldowns, and click one to wear it. The game doesn't allow trinket swaps in combat, so a pick there waits and goes on when combat ends (click it again to cancel).
+- **Ready glow:** a trinket with a Use effect glows gold when it's off cooldown. Right-click a button to glow only in combat, or not at all.
+- **Biome strip:** the biomes you're standing in, in a small strip under the minimap. Drag it anywhere, hover for the full names, right-click for options. `/biome` shows or hides it. Added from Biomes Forever by tovox, with thanks.
+- **Better biome data:** biomes now come from the game's own area lists (also from Biomes Forever), in every game language. Towns and raid rooms keep the biomes of the place around them: Gadgetzan is City, Desert and Wasteland, and Booty Bay is City, Forest and Mountainous. Rules with a Biome condition may now apply in more places. Your own biome fixes still win.
+- `/gsw biome check` prints the details behind the biomes here, to report a wrong one.
+
 ## 0.11.1 (December 2026)
 
 - The Ask First button starts in the middle of the screen (it was near the bottom) until you drag it somewhere else.
