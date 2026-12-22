@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1 (December 2026)
+
+- The Ask First button starts in the middle of the screen (it was near the bottom) until you drag it somewhere else.
+
 ## 0.11.0 (December 2026)
 
 - **Tracking in rules:** a rule can switch your minimap tracking while it applies (Track Undead, Track Beasts and the other hunter trackings, Find Herbs, Find Minerals). Pick it under WHILE TRUE in the rule.

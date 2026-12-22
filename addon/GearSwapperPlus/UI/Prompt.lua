@@ -83,7 +83,7 @@ local function place(f)
   if o.left and o.top then
     f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", o.left, o.top)
   else
-    f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 190)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   end
 end
 
