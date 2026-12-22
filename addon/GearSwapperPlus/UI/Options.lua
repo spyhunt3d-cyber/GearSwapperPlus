@@ -39,11 +39,10 @@ O.SETTINGS = {
     set = function(on) if IS.char and IS.TrinketUI then IS.TrinketUI.setAll(on) end end },
   { key = "minimap", label = "Show the minimap button",
     note = "Same as /gsw minimap.",
-    get = function() return not (IS.db and IS.db.minimap and IS.db.minimap.hidden) end,
+    get = function() return IS.Minimap ~= nil and IS.Minimap.isShown() end,
     set = function(on)
       if not IS.Minimap then return end
-      local hidden = IS.db.minimap and IS.db.minimap.hidden
-      if (on and hidden) or (not on and not hidden) then IS.Minimap.toggle() end
+      if on ~= IS.Minimap.isShown() then IS.Minimap.toggle() end
     end },
 }
 

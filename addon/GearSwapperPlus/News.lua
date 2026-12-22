@@ -2,6 +2,9 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.12.1", date = "December 2026", items = {
+    "|cffffffffMinimap button drawers:|r the minimap button now goes into the button bag of Leatrix Plus and other addons that collect LibDBIcon buttons. Its position and hidden setting carry over.",
+  } },
   { version = "0.12.0", date = "December 2026", items = {
     "|cffffffffTrinket buttons:|r Alt-Click a trinket slot, on the character sheet or in the GearSwapper+ window, to put a button for it on your screen. Click it to use the trinket, drag it anywhere, and right-click it to set a key, change the size, lock it or hide it. |cffffd133/gsw trinkets|r shows or hides both.",
     "|cffffffffTrinket menu:|r point at a trinket button to see the other trinkets in your bags with their cooldowns, and click one to wear it. The game doesn't allow trinket swaps in combat, so a pick there waits and goes on when combat ends (click it again to cancel).",

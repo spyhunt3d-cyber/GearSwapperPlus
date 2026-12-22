@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.1 (December 2026)
+
+- **Minimap button drawers:** the minimap button now goes into the button bag of Leatrix Plus and other addons that collect LibDBIcon buttons. Its position and hidden setting carry over.
+
 ## 0.12.0 (December 2026)
 
 - **Trinket buttons:** Alt-Click a trinket slot, on the character sheet or in the GearSwapper+ window, to put a button for it on your screen. Click it to use the trinket, drag it anywhere, and right-click it to set a key, change the size, lock it or hide it. `/gsw trinkets` shows or hides both.
