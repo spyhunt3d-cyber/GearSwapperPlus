@@ -1234,5 +1234,37 @@ test("fishing: the pole brings the gear, the weapon brings it back", function()
   check("only poles count", not IS.Items.isFishingPole(link(302)) and not IS.Items.isFishingPole(nil))
 end)
 
+test("forms: ghost wolf, vanish", function()
+  load()
+  local C = IS.Conditions
+  local function is(v) return C.test({ type = "form", value = v }, C.context()) end
+  local cls, form, id = "SHAMAN", 0, nil
+  UnitClass = function() return "x", cls end
+  local oldForm = GetShapeshiftForm
+  GetShapeshiftForm = function() return form end
+  GetShapeshiftFormID = function() return id end
+  check("shaman, no form", is(0) and not is("wolf"))
+  local before = C.fingerprint(C.context())
+  id = 16
+  check("ghost wolf by id", is("wolf") and not is(0))
+  check("the engine notices", C.fingerprint(C.context()) ~= before)
+  id = nil
+  C_UnitAuras = { GetPlayerAuraBySpellID = function(s) return s == 2645 and {} or nil end }
+  check("ghost wolf by buff", is("wolf") and not is(0))
+  C_UnitAuras = nil
+  form = 1
+  check("if the client numbers it", is("wolf") and not is(0))
+  local found
+  for _, d in ipairs(C.TYPES) do if d.id == "form" then for _, o in ipairs(d.options()) do if o.value == "wolf" then found = o.text end end end end
+  check("in the menu", found == "Ghost Wolf", found)
+  cls, form = "ROGUE", 2
+  check("vanish is stealth", is(1) and not is(0) and not is("wolf"))
+  cls = "WARRIOR"
+  check("defensive isn't battle", is(2) and not is(1))
+  cls, form, id = "DRUID", 0, 16
+  check("only shamans", not is("wolf") and is(0))
+  UnitClass, GetShapeshiftFormID, GetShapeshiftForm = nil, nil, oldForm
+end)
+
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -74,6 +74,33 @@ end
 ----------------------------------------------------------------------
 -- Snapshot of the player's situation
 ----------------------------------------------------------------------
+local function class()
+  return UnitClass and (select(2, UnitClass("player"))) or nil
+end
+
+-- Ghost Wolf isn't a stance: the stance bar and its numbers can leave it out. It
+-- has a fixed form id, and a buff.
+local WOLF_FORM, WOLF_SPELL = 16, 2645
+local function inGhostWolf()
+  if class() ~= "SHAMAN" then return false end
+  if GetShapeshiftFormID then
+    local ok, id = pcall(GetShapeshiftFormID)
+    if ok and not (issecretvalue and issecretvalue(id)) and id == WOLF_FORM then return true end
+  end
+  if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
+    local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, WOLF_SPELL)
+    if ok and type(aura) == "table" then return true end
+  end
+  return false
+end
+
+-- The stance bar number (0 = none), or "wolf" for a Ghost Wolf the bar doesn't have.
+function C.currentForm()
+  local f = (GetShapeshiftForm and GetShapeshiftForm()) or 0
+  if f == 0 and inGhostWolf() then return "wolf" end
+  return f
+end
+
 local PLACE = { "instanceName", "instanceType", "instanceID", "zone", "subzone", "zoneText", "minimap" }
 local lastPlace = { instanceType = "none", zone = "", subzone = "", zoneText = "", minimap = "" }
 
@@ -108,7 +135,7 @@ function C.context()
   if IsInRaid and IsInRaid() then ctx.group = "raid"
   elseif IsInGroup and IsInGroup() then ctx.group = "party"
   else ctx.group = "solo" end
-  ctx.form = (GetShapeshiftForm and GetShapeshiftForm()) or 0
+  ctx.form = C.currentForm()
   if UnitExists and UnitExists("target") and not (UnitIsDead and UnitIsDead("target")) then
     -- Forever can hide these from addons (secret values): treat as unknown
     local tt = UnitCreatureType and UnitCreatureType("target") or nil
@@ -341,18 +368,22 @@ add({
   test = function(v, ctx) return ctx.tree ~= nil and lower(ctx.tree) == lower(v) end,
 })
 
+local function spellName(id)
+  if C_Spell and C_Spell.GetSpellName then return C_Spell.GetSpellName(id) end
+  if GetSpellInfo then return (GetSpellInfo(id)) end
+end
+
 -- Stance / form / aura index (0 = none), named from the class's own forms.
 local function forms()
   local out = { { value = 0, text = "No Form" } }
   local n = GetNumShapeshiftForms and GetNumShapeshiftForms() or 0
   for i = 1, n do
     local _, _, _, spellId = GetShapeshiftFormInfo(i)
-    local name
-    if spellId then
-      if C_Spell and C_Spell.GetSpellName then name = C_Spell.GetSpellName(spellId)
-      elseif GetSpellInfo then name = GetSpellInfo(spellId) end
-    end
+    local name = spellId and spellName(spellId) or nil
     out[#out + 1] = { value = i, text = name or ("Form " .. i) }
+  end
+  if n == 0 and class() == "SHAMAN" then
+    out[#out + 1] = { value = "wolf", text = spellName(WOLF_SPELL) or "Ghost Wolf" }
   end
   return out
 end
@@ -360,7 +391,14 @@ add({
   id = "form", label = "Form", kind = "choice",
   options = forms,
   text = function(v) return textOf(forms(), v) end,
-  test = function(v, ctx) return ctx.form == v end,
+  test = function(v, ctx)
+    local f = ctx.form
+    if v == f then return true end
+    if type(f) ~= "number" or f == 0 then return false end
+    -- a rogue's Vanish can be form 2: it's still Stealth
+    if v == 1 and f == 2 then return class() == "ROGUE" end
+    return v == "wolf" and class() == "SHAMAN"
+  end,
 })
 
 -- Creature type names are the client's (English on an enUS client).

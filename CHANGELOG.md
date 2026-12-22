@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.1 (December 2026)
+
+- **Ghost Wolf:** shamans can pick it in the Form condition. It isn't on the stance bar, so it was missing from the list.
+- A rogue's Stealth form also counts while Vanish is up.
+
 ## 0.13.0 (December 2026)
 
 - **Fishing Pole Equipped:** a new condition for rules. Equip your pole and the rule's fishing hat, gloves, boots and the rest go on; equip your weapon again and your normal gear comes back, off hand included.
