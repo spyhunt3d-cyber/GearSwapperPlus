@@ -245,6 +245,15 @@ do -- options page: swap-message box mirrors char.quiet
   assert(IS.char.quiet == true, "untick -> quiet")
   checked = true; cb._scripts.OnClick(cb)
   assert(IS.char.quiet == false, "tick -> messages on")
+  -- the same settings from the window's Options menu
+  IS.UI.optionsMenu(UIParent)
+  local before = IS.db.newsPopup
+  for _, def in ipairs(IS.OptionsPanel.SETTINGS) do
+    if def.key == "news" then def.set(false) end
+  end
+  assert(IS.db.newsPopup == false, "news setting")
+  IS.db.newsPopup = before
+  IS.OptionsPanel.openGame()
   print("options ok")
 end
 do -- biome fix log window

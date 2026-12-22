@@ -952,6 +952,24 @@ function UI.biomeMenu(anchor)
   end)
 end
 
+-- Options menu in the title bar: the same settings as the game's Options page.
+function UI.optionsMenu(anchor)
+  local O = IS.OptionsPanel
+  local opts = { { title = true, text = "Options" } }
+  for _, def in ipairs(O.SETTINGS) do
+    opts[#opts + 1] = { value = def.key, text = def.label, checked = def.get() and true or false }
+  end
+  opts[#opts + 1] = { value = "#game", text = "More in Game Options..." }
+  UI.openMenu(anchor, opts, function(v)
+    if v == "#game" then O.openGame() return end
+    for _, def in ipairs(O.SETTINGS) do
+      if def.key == v then def.set(not def.get()) end
+    end
+    if O.sync and O.panel and O.panel:IsShown() then O.sync() end
+    UI.optionsMenu(anchor)
+  end)
+end
+
 -- "Send Biome Fixes" window: the fix log as text to copy into a GitHub issue.
 function UI.biomeReport()
   local B = IS.Biomes
@@ -1948,6 +1966,8 @@ function UI:Build()
   close:HookScript("OnLeave", function(self) textColor(self.text, C.text) end)
   f.pauseBtn = button(tb, 70, 20, "", function() IS:SetPaused(not IS.char.paused) end)
   f.pauseBtn:SetPoint("RIGHT", close, "LEFT", -6, 0)
+  f.optionsBtn = button(tb, 70, 20, "Options", function(self) UI.optionsMenu(self) end)
+  f.optionsBtn:SetPoint("RIGHT", f.pauseBtn, "LEFT", -6, 0)
 
   buildList(f)
   buildHeader(f)

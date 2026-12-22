@@ -20,6 +20,7 @@ WoW Forever's biomes (Forest and Grassland, Marsh and Swamp, Wasteland, Desert, 
 /gsw biome add volcanic       add a biome to this subzone or instance
 /gsw biome zone add forest    same, for the whole zone
 /gsw biome reset              back to the built-in table
+/gsw options                  the settings page in the game's Options window
 /gsw news                     what changed in this version (the What's New window)
 /gsw biomelog                 your fixes as text, to send in a "Biome fix" issue
 ```

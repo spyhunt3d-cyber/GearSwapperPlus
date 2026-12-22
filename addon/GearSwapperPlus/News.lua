@@ -2,6 +2,9 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.10.1", date = "December 2026", items = {
+    "|cffffffffOptions|r button in the window's title bar: swap messages, What's New after updates, the biome-fix window and the minimap button, all tick on or off right there. The same settings are on the game's Options page (Esc > Options > AddOns > GearSwapper+), which |cffffd133/gsw options|r opens.",
+  } },
   { version = "0.10.0", date = "December 2026", items = {
     "|cffffffffWhat's New window:|r after an update, GearSwapper+ shows what changed since the version you last played, once per character. |cffffffffFull Changelog|r lists every version. Turn it off with the tick box, and reopen it with |cffffd133/gsw news|r.",
   } },

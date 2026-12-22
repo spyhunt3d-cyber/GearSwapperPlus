@@ -15,6 +15,45 @@ function O.open()
   IS.UI:Open()
 end
 
+-- Settings shown both here and in the window's Options menu.
+O.SETTINGS = {
+  { key = "swaps", label = "Show a message for each swap",
+    note = "Only you see it. Warnings, such as a missing item, always show. Same as /gsw quiet. Saved per character.",
+    get = function() return not (IS.char and IS.char.quiet) end,
+    set = function(on) if IS.char then IS.char.quiet = not on end end },
+  { key = "news", label = "Show What's New after updates",
+    note = "Opens once per character after GearSwapper+ is updated. /gsw news shows it any time.",
+    get = function() return not (IS.db and IS.db.newsPopup == false) end,
+    set = function(on) if IS.db then IS.db.newsPopup = on end end },
+  { key = "biome", label = "Offer to send biome fixes",
+    note = "After you use Fix Biomes, show the text to send so the built-in table can be fixed. /gsw biomelog.",
+    get = function() return not (IS.db and IS.db.biomePrompt == false) end,
+    set = function(on) if IS.db then IS.db.biomePrompt = on end end },
+  { key = "minimap", label = "Show the minimap button",
+    note = "Same as /gsw minimap.",
+    get = function() return not (IS.db and IS.db.minimap and IS.db.minimap.hidden) end,
+    set = function(on)
+      if not IS.Minimap then return end
+      local hidden = IS.db.minimap and IS.db.minimap.hidden
+      if (on and hidden) or (not on and not hidden) then IS.Minimap.toggle() end
+    end },
+}
+
+-- Open this page in the game's Options window.
+function O.openGame()
+  if not O.registered then O.register() end
+  if Settings and Settings.OpenToCategory and O.category then
+    local id = (O.category.GetID and O.category:GetID()) or O.category.ID
+    if pcall(Settings.OpenToCategory, id) then return true end
+  end
+  if InterfaceOptionsFrame_OpenToCategory and O.panel then
+    InterfaceOptionsFrame_OpenToCategory(O.panel)
+    InterfaceOptionsFrame_OpenToCategory(O.panel) -- the old client needs it twice
+    return true
+  end
+  IS:Print("open Esc > Options > AddOns > GearSwapper+.")
+end
+
 function O.register()
   if O.registered then return end
   local f = CreateFrame("Frame", "GearSwapperPlusOptionsPanel")
@@ -40,25 +79,37 @@ function O.register()
 
   local head = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
   head:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -24)
-  head:SetText("Chat")
-  local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-  cb:SetSize(26, 26)
-  cb:SetPoint("TOPLEFT", head, "BOTTOMLEFT", -4, -6)
-  local label = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-  label:SetPoint("LEFT", cb, "RIGHT", 4, 1)
-  label:SetText("Show a message for each swap")
-  local note = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-  note:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -4)
-  note:SetText("Only you see it. Warnings, such as a missing item, always show. Same as /gsw quiet. Saved per character.")
-  cb:SetScript("OnClick", function(self)
-    if IS.char then IS.char.quiet = not self:GetChecked() end
-  end)
-  O.swapBox = cb
-  local function sync() cb:SetChecked(not (IS.char and IS.char.quiet)) end
+  head:SetText("Settings")
+  O.boxes = {}
+  local prev = head
+  for i, def in ipairs(O.SETTINGS) do
+    local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    cb:SetSize(26, 26)
+    cb:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", i == 1 and -4 or 0, i == 1 and -6 or -12)
+    local label = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    label:SetPoint("LEFT", cb, "RIGHT", 4, 1)
+    label:SetText(def.label)
+    local note = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    note:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -4)
+    note:SetText(def.note)
+    cb:SetScript("OnClick", function(self)
+      def.set(self:GetChecked() and true or false)
+      if IS.UI and IS.UI.closeMenu then IS.UI.closeMenu() end
+    end)
+    O.boxes[def.key] = cb
+    prev = cb
+  end
+  O.swapBox = O.boxes.swaps
+  local function sync()
+    for _, def in ipairs(O.SETTINGS) do O.boxes[def.key]:SetChecked(def.get() and true or false) end
+  end
+  O.sync = sync
   f:SetScript("OnShow", sync)
   sync()
+  O.panel = f
   if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
-    Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(f, f.name))
+    O.category = Settings.RegisterCanvasLayoutCategory(f, f.name)
+    Settings.RegisterAddOnCategory(O.category)
   elseif InterfaceOptions_AddCategory then
     InterfaceOptions_AddCategory(f)
   else

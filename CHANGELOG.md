@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1 (December 2026)
+
+- **Options** button in the window's title bar: swap messages, What's New after updates, the biome-fix window and the minimap button, all tick on or off right there. The same settings are on the game's Options page (Esc > Options > AddOns > GearSwapper+), which `/gsw options` opens.
+
 ## 0.10.0 (December 2026)
 
 - **What's New window:** after an update, GearSwapper+ shows what changed since the version you last played, once per character. **Full Changelog** lists every version. Turn it off with the tick box, and reopen it with `/gsw news`.
