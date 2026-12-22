@@ -103,6 +103,7 @@ function C.context()
   ctx.taxi = (UnitOnTaxi and UnitOnTaxi("player")) and true or false
   ctx.resting = (IsResting and IsResting()) and true or false
   ctx.swimming = (IsSwimming and IsSwimming()) and true or false
+  ctx.fishing = IS.Items ~= nil and IS.Items.isFishingPole(IS.Items.invLink(16))
   ctx.pvp = (UnitIsPVP and UnitIsPVP("player")) and true or false
   if IsInRaid and IsInRaid() then ctx.group = "raid"
   elseif IsInGroup and IsInGroup() then ctx.group = "party"
@@ -198,7 +199,7 @@ end
 function C.fingerprint(ctx)
   return table.concat({
     tostring(ctx.instanceType), tostring(ctx.instanceID), ctx.zone, ctx.subzone,
-    tostring(ctx.mounted), tostring(ctx.taxi), tostring(ctx.resting), tostring(ctx.swimming),
+    tostring(ctx.mounted), tostring(ctx.taxi), tostring(ctx.resting), tostring(ctx.swimming), tostring(ctx.fishing),
     tostring(ctx.pvp), ctx.group, tostring(ctx.form), tostring(ctx.targetType), tostring(ctx.targetName),
     IS.Biomes and IS.Biomes.fingerprint(ctx) or "", IS.Mobs and IS.Mobs.fingerprint(ctx) or "", tostring(ctx.night), C.nearbyKey(ctx.nearby), IS.Gather and IS.Gather.key(ctx.gather) or "", tostring(ctx.spec), tostring(ctx.tree),
   }, "|")
@@ -297,6 +298,7 @@ add({ id = "mounted",  label = "Mounted",              kind = "flag", test = fun
 add({ id = "taxi",     label = "On a Flight Path",     kind = "flag", test = function(_, ctx) return ctx.taxi end })
 add({ id = "resting",  label = "Resting",              kind = "flag", test = function(_, ctx) return ctx.resting end })
 add({ id = "swimming", label = "Swimming",             kind = "flag", test = function(_, ctx) return ctx.swimming end })
+add({ id = "fishing",  label = "Fishing Pole Equipped", kind = "flag", test = function(_, ctx) return ctx.fishing end })
 add({ id = "pvp",      label = "PvP Flagged",          kind = "flag", test = function(_, ctx) return ctx.pvp end })
 
 local GROUPS = {

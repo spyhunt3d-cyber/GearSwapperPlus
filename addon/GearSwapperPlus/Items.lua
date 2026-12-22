@@ -54,6 +54,14 @@ function I.equipLoc(item)
   return loc
 end
 
+-- A fishing pole: item class Weapon (2), subclass Fishing Pole (20), the same in every language.
+function I.isFishingPole(item)
+  local fn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  if not fn or not item then return false end
+  local ok, _, _, _, _, _, class, sub = pcall(fn, item)
+  return ok and class == 2 and sub == 20
+end
+
 function I.icon(item)
   local _, _, icon = instant(item)
   if icon then return icon end

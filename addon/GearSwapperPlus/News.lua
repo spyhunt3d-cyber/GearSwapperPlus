@@ -2,6 +2,9 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.13.0", date = "December 2026", items = {
+    "|cffffffffFishing Pole Equipped:|r a new condition for rules. Equip your pole and the rule's fishing hat, gloves, boots and the rest go on; equip your weapon again and your normal gear comes back, off hand included.",
+  } },
   { version = "0.12.1", date = "December 2026", items = {
     "|cffffffffMinimap button drawers:|r the minimap button now goes into the button bag of Leatrix Plus and other addons that collect LibDBIcon buttons. Its position and hidden setting carry over.",
   } },

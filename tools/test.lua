@@ -27,7 +27,7 @@ reset()
 local LOC = {
   [100] = "INVTYPE_TRINKET", [101] = "INVTYPE_TRINKET", [102] = "INVTYPE_TRINKET", [11122] = "INVTYPE_TRINKET", [280071] = "INVTYPE_TRINKET",
   [200] = "INVTYPE_FINGER", [201] = "INVTYPE_FINGER",
-  [300] = "INVTYPE_WEAPONMAINHAND", [301] = "INVTYPE_SHIELD", [302] = "INVTYPE_2HWEAPON",
+  [6256] = "INVTYPE_2HWEAPON", [501] = "INVTYPE_HEAD", [300] = "INVTYPE_WEAPONMAINHAND", [301] = "INVTYPE_SHIELD", [302] = "INVTYPE_2HWEAPON",
   [400] = "INVTYPE_FEET", [500] = "INVTYPE_HEAD", [600] = "INVTYPE_TABARD",
 }
 local function link(id, ench) return "|cff1eff00|Hitem:" .. id .. ":" .. (ench or 0) .. ":0:0|h[Item " .. id .. "]|h|r" end
@@ -53,7 +53,8 @@ NUM_BAG_SLOTS = 1
 GetItemInfoInstant = function(item)
   local id = type(item) == "number" and item or idOf(item)
   if not id then return nil end
-  return id, "Armor", "Misc", LOC[id] or "", 134400
+  if id == 6256 then return id, "Weapon", "Fishing Poles", LOC[id], 132932, 2, 20 end
+  return id, "Armor", "Misc", LOC[id] or "", 134400, 4, 0
 end
 GetItemInfo = function(item)
   local id = type(item) == "number" and item or idOf(item)
@@ -1196,6 +1197,41 @@ test("trinkets: keys", function()
   T.setKey(14, "SPACE")
   check("one key, one trinket", T.opts()[13].key == nil and T.opts()[14].key == "SPACE")
   GetBindingAction = nil
+end)
+
+test("fishing: the pole brings the gear, the weapon brings it back", function()
+  local function byHand(bag, slot) PickupContainerItem(bag, slot) EquipCursorItem(16) settle(8) end
+  local function find(id) for b = 0, 1 do for s = 1, G.bagSize[b] do if idOf(G.bags[b][s]) == id then return b, s end end end end
+  for _, withPole in ipairs({ false, true }) do   -- also with the pole itself in the rule ("Use Current Gear")
+    reset()
+    G.inv[16], G.inv[17], G.inv[1] = link(300), link(301), link(500)
+    G.bags[0][1], G.bags[0][2] = link(6256), link(501)
+    load()
+    local r = IS.Rules.new("Fishing")
+    IS.Rules.addCondition(r, "fishing")
+    IS.Rules.setSlot(r, 1, link(501))
+    if withPole then IS.Rules.setSlot(r, 16, link(6256)) end
+    settle(8)
+    local tag = withPole and " (pole in rule)" or ""
+    check("not fishing yet" .. tag, wears(1) == 500 and wears(16) == 300 and wears(17) == 301)
+    for round = 1, 2 do
+      byHand(find(6256))
+      check("pole on: hat on" .. tag .. round, wears(16) == 6256 and wears(1) == 501, tostring(wears(16)) .. "/" .. tostring(wears(1)))
+      byHand(find(300))
+      check("weapon on: all back" .. tag .. round, wears(16) == 300 and wears(1) == 500 and wears(17) == 301,
+        tostring(wears(16)) .. "/" .. tostring(wears(1)) .. "/" .. tostring(wears(17)))
+    end
+  end
+  -- the off hand's change can be reported before the main hand's
+  reset()
+  G.inv[16], G.inv[17] = link(300), link(301)
+  load()
+  G.inv[17] = nil
+  IS.Engine.onEquipChanged(17)
+  G.inv[16] = link(6256)
+  IS.Engine.onEquipChanged(16)
+  check("off hand kept, other order", IS:BaseSlots()[17].id == 301 and IS:BaseSlots()[16].id == 6256)
+  check("only poles count", not IS.Items.isFishingPole(link(302)) and not IS.Items.isFishingPole(nil))
 end)
 
 print_(string.format("%d passed, %d failed", passed, failed))

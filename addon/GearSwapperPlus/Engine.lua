@@ -382,6 +382,29 @@ function E.tick()
   if Cond.fingerprint(Cond.context()) ~= E.fp then E.schedule(0) end
 end
 
+-- Does a rule go by the fishing pole in your hand?
+local function byPole(rule)
+  for _, c in ipairs(rule.conditions or {}) do
+    if c.type == "fishing" then return true end
+  end
+  return false
+end
+
+-- A two-handed pole pushes the off hand into your bags. That isn't a choice to
+-- wear nothing there, so the normal off hand is kept and comes back with your
+-- weapon. The two slots can report in either order. Returns true if handled.
+local function poleOffHand(inv, link)
+  local base = IS:BaseSlots()
+  if inv == 17 and not link then
+    if I.isFishingPole(I.invLink(16)) then return true end
+    E.dropped = { ref = base[17], t = now() }
+  elseif inv == 16 and I.isFishingPole(link) and E.dropped and now() - E.dropped.t < 1 then
+    base[17] = E.dropped.ref
+    E.dropped = nil
+  end
+  return false
+end
+
 -- The player (not us) changed a slot.
 function E.onEquipChanged(inv)
   if not IS.char or not S.byId[inv] then return end
@@ -392,8 +415,12 @@ function E.onEquipChanged(inv)
   local link = I.invLink(inv)
   local c = E.claims[inv]
   if c then
-    if not I.sameRef(I.ref(link), c.item) then E.override[inv] = c.rule.id end
-  else
+    if not I.sameRef(I.ref(link), c.item) then
+      E.override[inv] = c.rule.id
+      -- putting the pole away ends the rule: this weapon is the normal one then
+      if inv == 16 and byPole(c.rule) then IS:BaseSlots()[inv] = I.ref(link) end
+    end
+  elseif not poleOffHand(inv, link) then
     IS:BaseSlots()[inv] = I.ref(link)
     IS:Fire("BASE")
   end

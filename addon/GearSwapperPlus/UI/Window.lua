@@ -1190,6 +1190,7 @@ local function drawHere()
   if ctx.taxi then flags[#flags + 1] = "On a Flight Path" end
   if ctx.resting then flags[#flags + 1] = "Resting" end
   if ctx.swimming then flags[#flags + 1] = "Swimming" end
+  if ctx.fishing then flags[#flags + 1] = "Fishing Pole Equipped" end
   if ctx.pvp then flags[#flags + 1] = "PvP" end
   flags[#flags + 1] = ctx.night and "Night" or "Day"
   local near = {}
