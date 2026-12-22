@@ -30,6 +30,9 @@ E.claims = {}    -- [inv] = { item = ref, rule = rule }
 E.active = {}    -- rules that apply now
 E.want = {}
 E.held = 0       -- swaps waiting for combat to end
+E.approved = {}  -- [rule id] = true: an Ask First rule you said yes to (until it stops)
+E.skipped = {}   -- [rule id] = true: an Ask First rule you skipped (until it stops)
+E.asking = {}    -- [rule id] = { rule, items = { {inv, item} }, tracking }: waiting for a click
 E.readyAt = math.huge
 
 local function now() return (GetTime and GetTime()) or 0 end
@@ -102,6 +105,81 @@ function E.plan(claims)
 end
 
 ----------------------------------------------------------------------
+-- Ask First
+----------------------------------------------------------------------
+-- true if this rule's changes wait for the player's click
+function E.waiting(rule)
+  return rule ~= nil and rule.ask == true and not E.approved[rule.id]
+end
+
+local function askEntry(rule)
+  if E.skipped[rule.id] then return nil end
+  local a = E.asking[rule.id]
+  if not a then
+    a = { rule = rule, items = {} }
+    E.asking[rule.id] = a
+  end
+  return a
+end
+
+function E.approve(id)
+  E.approved[id] = true
+  E.skipped[id] = nil
+  E.asking[id] = nil
+  E.trackTried = nil
+  E.schedule(0)
+  IS:Fire("STATE")
+end
+
+function E.skip(id)
+  E.skipped[id] = true
+  E.asking[id] = nil
+  IS:Fire("STATE")
+end
+
+-- forget answers for rules that stopped applying
+local function pruneAnswers(active)
+  local live = {}
+  for _, r in ipairs(active) do live[r.id] = true end
+  for id in pairs(E.approved) do if not live[id] then E.approved[id] = nil end end
+  for id in pairs(E.skipped) do if not live[id] then E.skipped[id] = nil end end
+end
+
+----------------------------------------------------------------------
+-- Tracking: the top active rule that picks one wins
+----------------------------------------------------------------------
+function E.applyTracking(active)
+  local T = IS.Tracking
+  if not T then return end
+  local rule
+  for _, r in ipairs(active) do
+    if r.tracking then rule = r break end
+  end
+  if not rule then return end
+  if not T.find(rule.tracking) then
+    warnOnce("track:none:" .. tostring(rule.tracking), rule.name .. ": this character doesn't have " .. T.name(rule.tracking) .. ".")
+    return
+  end
+  if T.isActive(rule.tracking) then return end
+  if E.waiting(rule) then
+    local a = askEntry(rule)
+    if a then a.tracking = rule.tracking end
+    return
+  end
+  if IS.char.paused then return end
+  local key = tostring(E.fp) .. ":" .. tostring(rule.id) .. ":" .. tostring(rule.tracking)
+  if E.trackTried == key then return end
+  E.trackTried = key
+  if not T.canSet() then
+    warnOnce("track:api", "this game client doesn't let addons change tracking, so " .. T.name(rule.tracking) .. " has to be picked by hand.")
+    return
+  end
+  if T.set(rule.tracking) and not IS.char.quiet then
+    IS:Print(rule.name .. ": " .. T.name(rule.tracking) .. ".")
+  end
+end
+
+----------------------------------------------------------------------
 -- Swapping
 ----------------------------------------------------------------------
 local function touch(inv, t)
@@ -149,6 +227,7 @@ end
 -- Work out where each wanted item is, then move what's wrong.
 -- Returns: moves sent, swaps held for combat, swaps held for other reasons.
 function E.apply(want)
+  E.asking = {}
   local list = I.scan()
   local used, byInv = {}, {}
   for _, e in ipairs(list) do
@@ -210,7 +289,13 @@ function E.apply(want)
 
   for _, inv in ipairs(S.ORDER) do
     local w = want[inv]
-    if w and not w.done and (moved[inv] or (w.loc and w.loc.inv and moved[w.loc.inv])) then
+    if w and not w.done and (w.item.empty or w.loc) and E.waiting(w.rule) then
+      local a = askEntry(w.rule)   -- Ask First: wait for the click
+      if a then
+        a.items[#a.items + 1] = { inv = inv, item = w.item }
+        if not S.WEAPON[inv] then a.armor = true end
+      end
+    elseif w and not w.done and (moved[inv] or (w.loc and w.loc.inv and moved[w.loc.inv])) then
       held = held + 1
     elseif w and not w.done and (w.item.empty or w.loc) then
       local key = w.item.empty and "empty" or w.item.key
@@ -265,10 +350,12 @@ function E.update()
   E.spec = ctx.spec
   local claims, active = E.resolve(ctx)
   E.ctx, E.claims, E.active = ctx, claims, active
+  pruneAnswers(active)
   local want = E.plan(claims)
   E.want = want
   local did, heldCombat, held = E.apply(want)
   E.held = heldCombat
+  E.applyTracking(active)
   IS:Fire("STATE")
   if did > 0 then
     E.schedule(0.5)        -- check the result, finish multi-step swaps
@@ -389,7 +476,7 @@ for _, ev in ipairs({
   "UPDATE_SHAPESHIFT_FORM", "PLAYER_UPDATE_RESTING", "PLAYER_ALIVE", "PLAYER_UNGHOST",
   "UNIT_AURA", "PLAYER_MOUNT_DISPLAY_CHANGED", "UNIT_SPELLCAST_STOP",
   "NAME_PLATE_UNIT_ADDED", "PLAYER_SOFT_INTERACT_CHANGED", "UPDATE_MOUSEOVER_UNIT", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED",
-  "DIEL_CYCLE_CHANGED",
+  "DIEL_CYCLE_CHANGED", "MINIMAP_UPDATE_TRACKING",
 }) do
   pcall(f.RegisterEvent, f, ev)   -- some events don't exist on every client
 end

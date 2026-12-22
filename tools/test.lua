@@ -175,7 +175,7 @@ local IS
 local function load()
   IS = {}
   GearSwapperPlusCharDB, GearSwapperPlusDB = nil, nil
-  for _, file in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "Biomes", "ItemTags", "Gather", "Conditions", "Rules", "Engine" }) do
+  for _, file in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine" }) do
     local chunk = assert(loadfile(ADDON_DIR .. file .. ".lua"))
     chunk("GearSwapperPlus", IS)
   end
@@ -410,7 +410,7 @@ test("biomes: zone table, subzone, instance, overrides", function()
   check("fix logged", #reps == 1 and reps[1].instance == "Molten Core" and reps[1].instanceId == 409)
   local line = B.reportLine(reps[1])
   check("fix line", line:find("Molten Core [instance 409]", 1, true) and line:find("built-in Cavernous or Underground -> should be Cavernous or Underground, Volcanic", 1, true), line)
-  check("fix text header", B.reportText():find("^GearSwapper%+ .- biome fixes"))
+  check("fix text header", B.reportText():find("^GearSwapper%+ .- fixes"))
   B.edit(ctx, "reset")
   ctx = C.context()
   check("reset", not ctx.biomes.volcanic)
@@ -525,6 +525,133 @@ test("enemy type nearby from nameplates, held a few seconds", function()
   check("gone after hold", wears(13) == 100, wears(13))
   UnitExists = function() return false end
   UnitCreatureType, UnitIsDead, UnitCanAttack = nil, nil, nil
+end)
+
+test("instance mob types: built-in, learned from nameplates, fixed by hand", function()
+  G.inv[13] = link(100)
+  G.bags[0][1] = link(101)
+  load()
+  local M, C = IS.Mobs, IS.Conditions
+  local plates = {}
+  UnitExists = function(u) return plates[u] ~= nil end
+  UnitCreatureType = function(u) return plates[u] and plates[u].type end
+  UnitGUID = function(u) return plates[u] and plates[u].guid end
+  UnitCanAttack = function(_, u) return plates[u] ~= nil end
+  local r = IS.Rules.new("Undead Instance")
+  IS.Rules.addCondition(r, "instmobs")
+  IS.Rules.setCondition(r, 1, { "Undead" })
+  IS.Rules.setSlot(r, 13, link(101))
+  IS.Engine.tick() settle(1)
+  check("open world: no instance mobs", wears(13) == 100 and next(C.context().instMobs) == nil)
+  G.instance = { "Scholomance", "party", 1, "", 5, 0, false, 289 }
+  fire("ZONE_CHANGED_NEW_AREA") settle(1)
+  local ctx = C.context()
+  check("Scholomance built-in undead", ctx.instMobs.undead and ctx.instMobsSource == "built-in")
+  check("rule swaps on zoning in", wears(13) == 101, wears(13))
+  -- a new Forever instance learns from nameplates
+  G.instance = { "The Barrow Deeps", "raid", 9, "", 20, 0, false, 3052 }
+  fire("ZONE_CHANGED_NEW_AREA") settle(1)
+  check("unknown instance", next(C.context().instMobs) == nil and wears(13) == 100)
+  for i = 1, 2 do plates["nameplate" .. i] = { type = "Undead", guid = "Creature-" .. i } end
+  IS.Engine.tick() settle(1)
+  check("two seen: not yet", not C.context().instMobs.undead)
+  plates.nameplate1 = { type = "Undead", guid = "Creature-1" }   -- same mob again
+  IS.Engine.tick() settle(1)
+  check("same mob counts once", not C.context().instMobs.undead)
+  plates.nameplate3 = { type = "Undead", guid = "Creature-3" }
+  IS.Engine.tick() settle(1)
+  ctx = C.context()
+  check("three seen: learned", ctx.instMobs.undead and ctx.instMobsSource == "seen here", ctx.instMobsSource)
+  check("rule swaps once learned", wears(13) == 101, wears(13))
+  local lines = M.reportLines()
+  check("learned type reported", #lines == 1 and lines[1]:find("The Barrow Deeps [instance 3052] mobs: built-in none; seen Undead 3", 1, true), lines[1])
+  M.clearReports()
+  check("sent lines hidden", #M.reportLines() == 0)
+  -- fix by hand
+  plates = {}
+  M.edit(C.context(), "remove", "Undead")
+  M.edit(C.context(), "add", "Giant")
+  ctx = C.context()
+  check("fix replaces", ctx.instMobs.giant and not ctx.instMobs.undead and ctx.instMobsSource == "set by you")
+  check("fix reported", #M.reportLines() == 1 and M.reportLines()[1]:find("should be Giant", 1, true))
+  check("in the send text", IS.Biomes.reportText():find("should be Giant", 1, true) ~= nil)
+  settle(1)
+  check("rule off after fix", wears(13) == 100, wears(13))
+  M.edit(C.context(), "reset")
+  check("reset back to learned", C.context().instMobs.undead)
+  UnitExists = function() return false end
+  UnitCreatureType, UnitGUID, UnitCanAttack = nil, nil, nil
+end)
+
+test("ask first: waits for the click, skip holds until the rule stops", function()
+  G.inv[13] = link(100)
+  G.bags[0][1] = link(101)
+  load()
+  local r = IS.Rules.new("Mounted Ask")
+  IS.Rules.addCondition(r, "mounted")
+  IS.Rules.setSlot(r, 13, link(101))
+  IS.Rules.setAsk(r, true)
+  G.mounted = true
+  IS.Engine.tick() settle(1)
+  local a = IS.Engine.asking[r.id]
+  check("no swap yet", wears(13) == 100)
+  check("asking", a and #a.items == 1 and a.items[1].inv == 13 and a.armor)
+  IS.Engine.approve(r.id) settle(1)
+  check("swapped after click", wears(13) == 101, wears(13))
+  check("no longer asking", IS.Engine.asking[r.id] == nil)
+  G.mounted = false
+  IS.Engine.tick() settle(1)
+  check("back to normal without asking", wears(13) == 100, wears(13))
+  G.mounted = true
+  IS.Engine.tick() settle(1)
+  check("asks again next time", wears(13) == 100 and IS.Engine.asking[r.id] ~= nil)
+  IS.Engine.skip(r.id)
+  IS.Engine.tick() settle(1)
+  check("skipped: stays, no prompt", wears(13) == 100 and IS.Engine.asking[r.id] == nil)
+  G.mounted = false IS.Engine.tick() settle(1)
+  G.mounted = true IS.Engine.tick() settle(1)
+  check("skip ends when the rule stops", IS.Engine.asking[r.id] ~= nil)
+  IS.Rules.setAsk(r, false) settle(1)
+  check("ask off: swaps on its own", wears(13) == 101, wears(13))
+end)
+
+test("rules switch tracking (and ask first for it)", function()
+  load()
+  local tracks = {
+    { name = "Track Beasts", texture = 1, active = true, type = "spell", spellID = 1494 },
+    { name = "Track Undead", texture = 2, active = false, type = "spell", spellID = 19884 },
+  }
+  local calls = 0
+  C_Minimap = {
+    GetNumTrackingTypes = function() return #tracks end,
+    GetTrackingInfo = function(i) return tracks[i] end,
+    SetTracking = function(i, on)
+      calls = calls + 1
+      for k, t in ipairs(tracks) do t.active = (k == i) and on end
+    end,
+  }
+  local T = IS.Tracking
+  check("list", #T.list() == 2 and T.find(19884).name == "Track Undead" and T.isActive(1494))
+  local r = IS.Rules.new("Undead")
+  IS.Rules.addCondition(r, "mounted")
+  IS.Rules.setTracking(r, 19884)
+  G.mounted = true
+  IS.Engine.tick() settle(1)
+  check("switched to undead", T.isActive(19884) and calls == 1, calls)
+  fire("MINIMAP_UPDATE_TRACKING") settle(1)
+  check("not switched twice", calls == 1, calls)
+  -- ask first
+  G.mounted = false IS.Engine.tick() settle(1)
+  C_Minimap.SetTracking(1, true)
+  calls = 0
+  IS.Rules.setAsk(r, true)
+  G.mounted = true IS.Engine.tick() settle(1)
+  check("asks for tracking", calls == 0 and IS.Engine.asking[r.id] and IS.Engine.asking[r.id].tracking == 19884)
+  IS.Engine.approve(r.id) settle(1)
+  check("switched after click", T.isActive(19884) and calls == 1, calls)
+  -- secret values are skipped, no SetTracking: warn
+  C_Minimap = nil
+  check("no API: empty list", #T.list() == 0)
 end)
 
 test("each talent spec wears its own set; rules still apply on top", function()

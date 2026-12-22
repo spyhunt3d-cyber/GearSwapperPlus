@@ -682,6 +682,7 @@ local MENU_NAMES = {
   talenttree = "Main Talent Tree",
   targettype = "Target Creature Type",
   nearbytype = "Enemy Nearby (Nameplates)",
+  instmobs = "Dungeon or Raid Has Mob Type",
   gather = "Gathering Node Nearby",
   targetname = "Target Name",
 }
@@ -762,7 +763,54 @@ function UI.valueMenu(anchor, index, offset)
   end, offset)
 end
 
+-- Tracking a rule switches to, from the character's own tracking list.
+function UI.trackingMenu(anchor)
+  local r = selRule()
+  if not r then return end
+  local T = IS.Tracking
+  local opts = { { title = true, text = "Switch Tracking To" }, { value = 0, text = "No Change", checked = r.tracking == nil } }
+  local list = T.list()
+  for _, e in ipairs(list) do
+    opts[#opts + 1] = { value = e.id, text = (e.icon and ("|T" .. e.icon .. ":14:14|t ") or "") .. e.name, checked = r.tracking == e.id }
+  end
+  if r.tracking and not T.find(r.tracking) then
+    opts[#opts + 1] = { value = r.tracking, text = T.name(r.tracking) .. " (not on this character)", checked = true }
+  end
+  if #list == 0 then opts[#opts + 1] = { text = "This character has no tracking to pick.", disabled = true } end
+  UI.openMenu(anchor, opts, function(v) Rl.setTracking(r, v ~= 0 and v or nil) end)
+end
+
 local function buildConditions(f)
+  -- what else the rule does while true: tracking, and whether it asks first
+  f.alsoLabel = label(f, 10, C.accent)
+  f.alsoLabel:SetPoint("TOPLEFT", CX, -H + 204)
+  f.alsoLabel:SetText("WHILE TRUE")
+  f.trackBtn = button(f, 172, 22, "", function(self) UI.trackingMenu(self) end)
+  f.trackBtn:SetPoint("TOPLEFT", CX, -H + 188)
+  f.trackBtn:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Tracking")
+    GameTooltip:AddLine("Switch the minimap tracking while this rule applies,", 1, 1, 1)
+    GameTooltip:AddLine("such as Track Undead or Find Herbs. It isn't switched back.", 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  f.trackBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
+  f.askBtn = button(f, 96, 22, "", function()
+    local r = selRule()
+    if r then Rl.setAsk(r, not r.ask) end
+  end)
+  f.askBtn:SetPoint("LEFT", f.trackBtn, "RIGHT", 4, 0)
+  f.askBtn:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Ask First")
+    GameTooltip:AddLine("On: when this rule applies, a floating button shows what", 1, 1, 1)
+    GameTooltip:AddLine("it would change. Nothing changes until you click Swap.", 1, 1, 1)
+    GameTooltip:AddLine("Off: it swaps on its own.", 1, 1, 1)
+    GameTooltip:AddLine("Going back to normal gear never asks.", 0.6, 0.62, 0.66)
+    GameTooltip:Show()
+  end)
+  f.askBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
+
   f.whenLabel = label(f, 10, C.accent)
   f.whenLabel:SetPoint("TOPLEFT", CX, TOP - 40)
   f.whenLabel:SetText("CONDITIONS")
@@ -897,6 +945,20 @@ local function buildConditions(f)
     GameTooltip:Show()
   end)
   f.biomeBtn:SetScript("OnLeave", function(self) setColor(self.bg, C.btn) GameTooltip:Hide() end)
+  f.mobBtn = button(f, 110, 18, "Fix Mob Types", function(self) UI.mobMenu(self) end)
+  f.mobBtn:SetPoint("RIGHT", f.biomeBtn, "LEFT", -6, 0)
+  f.mobBtn.text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 10, "")
+  f.mobBtn:SetScript("OnEnter", function(self)
+    setColor(self.bg, C.btnHi)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Fix Mob Types")
+    GameTooltip:AddLine("The creature types in this dungeon or raid, for the", 1, 1, 1)
+    GameTooltip:AddLine("Dungeon or Raid Has Mob Type condition. Types seen on", 1, 1, 1)
+    GameTooltip:AddLine("enemy nameplates here are added on their own.", 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  f.mobBtn:SetScript("OnLeave", function(self) setColor(self.bg, C.btn) GameTooltip:Hide() end)
+  f.mobBtn:Hide()
   f.hereText = label(f, 11, C.muted)
   f.hereText:SetPoint("TOPLEFT", f.hereLabel, "BOTTOMLEFT", 0, -6)
   f.hereText:SetWidth(CW)
@@ -930,7 +992,7 @@ function UI.biomeMenu(anchor)
   if B.hasOverride(ctx, zoneWide) then
     opts[#opts + 1] = { value = "#reset", text = "|cfff26666Reset to Built-in Biomes|r" }
   end
-  local n = #B.reports()
+  local n = UI.fixCount()
   if n > 0 then
     opts[#opts + 1] = { value = "#send", text = "Send My Fixes to the Author (" .. n .. ")" }
   end
@@ -947,7 +1009,7 @@ function UI.biomeMenu(anchor)
     UI.biomeMenu(anchor)
   end, nil, function()
     -- after fixing biomes, offer to send the log (unless turned off)
-    if UI.biomeChanged and #B.reports() > 0 and IS.db.biomePrompt ~= false then UI.biomeReport() end
+    if UI.biomeChanged and UI.fixCount() > 0 and IS.db.biomePrompt ~= false then UI.biomeReport() end
     UI.biomeChanged = false
   end)
 end
@@ -968,6 +1030,43 @@ function UI.optionsMenu(anchor)
     if O.sync and O.panel and O.panel:IsShown() then O.sync() end
     UI.optionsMenu(anchor)
   end)
+end
+
+-- Mob type corrections for the dungeon or raid you're in.
+function UI.mobMenu(anchor)
+  local M = IS.Mobs
+  local ctx = Cond.context()
+  if ctx.instanceType == "none" or not ctx.instanceName then return end
+  local cur, source = M.current(ctx)
+  local _, counts = M.learned(ctx)
+  local opts = { { title = true, text = "Mobs in " .. ctx.instanceName } }
+  for _, t in ipairs(M.TYPES) do
+    local n = counts[t]
+    opts[#opts + 1] = { value = t, text = t .. (n and ("  |cff777777(seen " .. n .. ")|r") or ""),
+                        checked = cur[t:lower()] and true or false }
+  end
+  if M.hasOverride(ctx) then
+    opts[#opts + 1] = { value = "#reset", text = "|cfff26666Reset to Built-in and Seen|r" }
+  end
+  local n = UI.fixCount()
+  if n > 0 then opts[#opts + 1] = { value = "#send", text = "Send My Fixes to the Author (" .. n .. ")" } end
+  UI.openMenu(anchor, opts, function(v)
+    if v == "#send" then UI.biomeChanged = false UI.biomeReport() return end
+    if v == "#reset" then M.edit(ctx, "reset")
+    else
+      M.edit(ctx, cur[v:lower()] and "remove" or "add", v)
+      UI.biomeChanged = true
+    end
+    UI.mobMenu(anchor)
+  end, nil, function()
+    if UI.biomeChanged and UI.fixCount() > 0 and IS.db.biomePrompt ~= false then UI.biomeReport() end
+    UI.biomeChanged = false
+  end)
+end
+
+-- biome fixes + mob type findings waiting to be sent
+function UI.fixCount()
+  return #IS.Biomes.reports() + (IS.Mobs and #IS.Mobs.reportLines() or 0)
 end
 
 -- "Send Biome Fixes" window: the fix log as text to copy into a GitHub issue.
@@ -991,7 +1090,7 @@ function UI.biomeReport()
     border(p, C.accent)
     local title = label(p, 13, C.accent)
     title:SetPoint("TOPLEFT", 12, -10)
-    title:SetText("Send Biome Fixes")
+    title:SetText("Send Fixes")
     local close = button(p, 22, 20, "x", function() p:Hide() end)
     close:SetPoint("TOPRIGHT", -4, -4)
     local help = label(p, 11, C.text)
@@ -999,7 +1098,7 @@ function UI.biomeReport()
     help:SetWidth(496)
     if help.SetWordWrap then help:SetWordWrap(true) end
     help:SetJustifyV("TOP")
-    help:SetText("You fixed biomes the built-in table got wrong. Send these to the author so everyone gets them: "
+    help:SetText("Biomes and mob types you fixed, and mob types seen that the built-in table doesn't have. Send them to the author so everyone gets them: "
       .. "click the text, press Ctrl+C, then paste it into a new issue at the address below. Addons can't send anything themselves.")
 
     local url = CreateFrame("EditBox", nil, p)
@@ -1043,14 +1142,15 @@ function UI.biomeReport()
     again:SetPoint("BOTTOMLEFT", 8, 12)
     local againText = label(p, 11, C.muted)
     againText:SetPoint("LEFT", again, "RIGHT", 2, 0)
-    againText:SetText("Show this after I fix biomes")
+    againText:SetText("Show this after I fix biomes or mob types")
     again:SetScript("OnClick", function(self) IS.db.biomePrompt = self:GetChecked() and true or false end)
     p.again = again
 
     local clear = button(p, 90, 22, "Clear Log", function()
       B.clearReports()
+      if IS.Mobs then IS.Mobs.clearReports() end
       p:Hide()
-      IS:Print("biome fix log cleared. Your fixes still apply; only the list to send was cleared.")
+      IS:Print("fix log cleared. Your fixes still apply; only the list to send was cleared.")
     end)
     clear:SetPoint("BOTTOMRIGHT", -110, 12)
     clear:HookScript("OnEnter", function(self)
@@ -1065,7 +1165,7 @@ function UI.biomeReport()
     if UISpecialFrames then table.insert(UISpecialFrames, "GearSwapperPlusBiomeReport") end
   end
   p.report = B.reportText()
-  if p.report == "" then p.report = "No biome fixes logged yet. Use Fix Biomes in the GearSwapper+ window first." end
+  if p.report == "" then p.report = "Nothing to send yet. Use Fix Biomes or Fix Mob Types in the GearSwapper+ window first." end
   p.url:SetText(B.REPORT_URL)
   p.url:SetCursorPosition(0)
   p.text:SetText(p.report)
@@ -1099,9 +1199,17 @@ local function drawHere()
   local node = IS.Gather and IS.Gather.describe(ctx.node)
   if node then flags[#flags + 1] = "Node: " .. node end
   flags[#flags + 1] = Cond.groupName(ctx.group)
-  f.hereText:SetText(string.format("%s\nBiome: %s |cff777777(%s)|r\n%s",
+  local mobs = ""
+  local inInst = ctx.instanceType ~= "none" and ctx.instanceName ~= nil
+  if inInst and IS.Mobs then
+    local list = IS.Mobs.ordered(ctx.instMobs or {})
+    mobs = string.format("\nMobs: %s |cff777777(%s)|r", #list > 0 and table.concat(list, ", ") or "Unknown",
+      tostring(ctx.instMobsSource))
+  end
+  f.mobBtn:SetShown(inInst)
+  f.hereText:SetText(string.format("%s\nBiome: %s |cff777777(%s)|r%s\n%s",
     tostring(where), #biomes > 0 and table.concat(biomes, ", ") or "Unknown",
-    tostring(ctx.biomeSource), table.concat(flags, ", ")))
+    tostring(ctx.biomeSource), mobs, table.concat(flags, ", ")))
 end
 
 ----------------------------------------------------------------------
@@ -2020,6 +2128,9 @@ function UI:Refresh()
   f.matchBtn:SetShown(rule ~= nil)
   f.outfitBtn:SetShown(rule ~= nil)
   f.whenLabel:SetShown(rule ~= nil)
+  f.alsoLabel:SetShown(rule ~= nil)
+  f.trackBtn:SetShown(rule ~= nil)
+  f.askBtn:SetShown(rule ~= nil)
   if outfit then
     if not f.nameBox:HasFocus() then f.nameBox:SetText(outfit.name) end
     local wearing = IS.char.wearing == outfit.id
@@ -2042,6 +2153,12 @@ function UI:Refresh()
     local o = rule.outfit and Rl.getOutfit(rule.outfit)
     f.outfitBtn.text:SetText(o and ("Outfit: " .. o.name) or "Outfit: None")
     textColor(f.outfitBtn.text, o and C.text or C.muted)
+    local tr = rule.tracking
+    f.trackBtn.text:SetText(tr and ("Tracking: " .. IS.Tracking.name(tr)) or "Tracking: No Change")
+    textColor(f.trackBtn.text, tr and C.text or C.muted)
+    f.askBtn.text:SetText(rule.ask and "Ask First: On" or "Ask First: Off")
+    f.askBtn.color = rule.ask and C.gold or C.muted
+    textColor(f.askBtn.text, f.askBtn.color)
   end
 
   drawList()

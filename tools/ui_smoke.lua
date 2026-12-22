@@ -34,7 +34,7 @@ GetSubZoneText = function() return "" end
 C_Timer = { After = function() end, NewTicker = function() end }
 
 local IS = {}
-for _, f in ipairs({ "Core", "News", "Slots", "Items", "Instances", "Specs", "Biomes", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "UI/Window", "UI/Minimap", "UI/Options", "UI/News" }) do
+for _, f in ipairs({ "Core", "News", "Slots", "Items", "Instances", "Specs", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "UI/Window", "UI/Prompt", "UI/Minimap", "UI/Options", "UI/News" }) do
   assert(loadfile(ADDON_DIR .. f .. ".lua"))("GearSwapperPlus", IS)
 end
 IS:InitDB()
@@ -290,5 +290,31 @@ do -- What's New window
   assert(not N.frame and IS.char.newsSeen == IS.version, "off")
   IS.db.newsPopup = nil
   print("news ok")
+end
+do -- Ask First button, tracking menu, mob types
+  local r = IS.Rules.new("Ask Rule")
+  IS.Rules.setAsk(r, true)
+  IS.Rules.setTracking(r, 19884)
+  IS.Engine.asking = { [r.id] = { rule = r, armor = true, tracking = 19884,
+    items = { { inv = 13, item = { id = 100, key = "100:0", link = "|Hitem:100:0|h[x]|h" } },
+              { inv = 14, item = { id = 101, key = "101:0", link = "|Hitem:101:0|h[y]|h" } } } } }
+  IS.Prompt.refresh()
+  assert(IS.Prompt.frame, "prompt built")
+  assert(IS.Prompt.whatText(IS.Engine.asking[r.id]):find("2 items", 1, true), "what text")
+  IS.Engine.asking = {}
+  IS.Prompt.refresh()
+  IS.UI.sel = r.id
+  IS.UI:Refresh()
+  IS.UI.trackingMenu(UIParent)
+  local oldII = GetInstanceInfo
+  GetInstanceInfo = function() return "Scholomance", "party", 1, "", 5, 0, false, 289 end
+  IS.UI:Refresh()
+  IS.UI.mobMenu(UIParent)
+  IS.Mobs.edit(IS.Conditions.context(), "add", "Beast")
+  assert(IS.Biomes.reportText():find("Beast", 1, true), "mob fix in send text")
+  IS.UI.biomeReport()
+  IS.Mobs.edit(IS.Conditions.context(), "reset")
+  GetInstanceInfo = oldII
+  print("ask/tracking/mobs ok")
 end
 print("ui smoke ok")

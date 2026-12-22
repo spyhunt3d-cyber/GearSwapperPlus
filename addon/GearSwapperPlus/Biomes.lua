@@ -376,10 +376,12 @@ end
 
 function B.reportText()
   local list = B.reports()
-  if #list == 0 then return "" end
+  local mobs = IS.Mobs and IS.Mobs.reportLines() or {}
+  if #list == 0 and #mobs == 0 then return "" end
   local build = GetBuildInfo and select(1, GetBuildInfo()) or "?"
-  local lines = { "GearSwapper+ " .. tostring(IS.version) .. " biome fixes (client " .. tostring(build) .. ")" }
+  local lines = { "GearSwapper+ " .. tostring(IS.version) .. " fixes (client " .. tostring(build) .. ")" }
   for _, e in ipairs(list) do lines[#lines + 1] = B.reportLine(e) end
+  for _, l in ipairs(mobs) do lines[#lines + 1] = l end
   return table.concat(lines, "\n")
 end
 

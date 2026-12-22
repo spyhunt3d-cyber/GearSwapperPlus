@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 (December 2026)
+
+- **Tracking in rules:** a rule can switch your minimap tracking while it applies (Track Undead, Track Beasts and the other hunter trackings, Find Herbs, Find Minerals). Pick it under WHILE TRUE in the rule.
+- **Ask First:** tick it on a rule and its swaps and tracking wait for your click. A floating button shows what the rule would change, with **Swap** and **Skip** (Skip lasts until the rule stops and starts again). Drag it anywhere, resize it from its corner grip (right-click the grip for normal size). In combat, armor shows **After Combat**: click and it swaps when combat ends. Going back to normal gear never asks.
+- **Mob types in dungeons and raids:** new condition **Dungeon or Raid Has Mob Type**. The main creature types of the original instances are built in; the rest is learned from enemy nameplates while you're inside (3 different mobs of a type). Fix any instance with **Fix Mob Types** in Here Now. Fixes and new findings go into the Send Fixes window with biome fixes.
+- Target type and name are treated as unknown when the game hides them from addons.
+
 ## 0.10.1 (December 2026)
 
 - **Options** button in the window's title bar: swap messages, What's New after updates, the biome-fix window and the minimap button, all tick on or off right there. The same settings are on the game's Options page (Esc > Options > AddOns > GearSwapper+), which `/gsw options` opens.

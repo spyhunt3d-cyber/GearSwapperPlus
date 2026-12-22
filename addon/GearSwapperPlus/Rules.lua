@@ -56,6 +56,18 @@ function R.setEnabled(rule, on)
   changed()
 end
 
+-- Minimap tracking the rule switches to (spell id), or nil.
+function R.setTracking(rule, spellID)
+  rule.tracking = spellID
+  changed()
+end
+
+-- Ask first: the rule's swaps wait for a click on the floating button.
+function R.setAsk(rule, on)
+  rule.ask = on and true or nil
+  changed()
+end
+
 function R.setMatch(rule, m)
   rule.match = (m == "any") and "any" or "all"
   changed()

@@ -6,11 +6,14 @@ A World of Warcraft (WoW Forever) addon that swaps gear in any slot based on whe
 
 ## What it does
 - **Rules**: each rule has conditions (WHEN) and items for any slots (WEAR). When a rule's conditions are true, its items go on. When they stop being true, your normal gear comes back.
-- **Conditions**: instance type (dungeon, raid, battleground, arena, open world), a specific dungeon or raid (including WoW Forever's new ones), **biome**, zone or subzone, mounted, flight path, resting, swimming, PvP flagged, group type, form/stance, target creature type, target name. Combine with "all" or "any", and flip any condition with NOT.
+- **Conditions**: instance type (dungeon, raid, battleground, arena, open world), a specific dungeon or raid (including WoW Forever's new ones), **biome**, zone or subzone, mounted, flight path, resting, swimming, PvP flagged, group type, form/stance, target creature type, enemy type nearby, **mob types of the dungeon or raid you're in**, gathering node, target name. Combine with "all" or "any", and flip any condition with NOT.
 - **Priority**: rules higher in the list win a slot when two apply. A "Mounted" rule that only sets trinket 2 and boots works next to a "Raid" rule that sets everything else.
 - **Normal gear** follows you: change gear yourself in a slot no rule controls and that becomes your normal item.
 - **Combat**: armor can't change in combat, so armor swaps wait until combat ends. Weapons swap at once.
 - **Enchants count**: boots with Mithril Spurs and the same boots without are different items.
+
+- **Tracking**: a rule can switch the minimap tracking (Track Undead, Track Beasts, Find Herbs...) while it applies.
+- **Ask First**: tick it on a rule and its swaps wait for a click on a floating button (movable, resizable) instead of happening on their own.
 
 ## Biomes
 WoW Forever's biomes (Forest and Grassland, Marsh and Swamp, Wasteland, Desert, Snowy, Mountainous, Haunted, Cavernous or Underground, Stronghold or City, Volcanic) come from a built-in zone and instance table. If an area is wrong, fix it in game:

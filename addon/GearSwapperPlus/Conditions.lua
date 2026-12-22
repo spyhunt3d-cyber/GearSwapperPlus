@@ -94,10 +94,15 @@ function C.context()
   else ctx.group = "solo" end
   ctx.form = (GetShapeshiftForm and GetShapeshiftForm()) or 0
   if UnitExists and UnitExists("target") and not (UnitIsDead and UnitIsDead("target")) then
-    ctx.targetType = UnitCreatureType and UnitCreatureType("target") or nil
-    ctx.targetName = UnitName and UnitName("target") or nil
+    -- Forever can hide these from addons (secret values): treat as unknown
+    local tt = UnitCreatureType and UnitCreatureType("target") or nil
+    local tn = UnitName and UnitName("target") or nil
+    if issecretvalue and issecretvalue(tt) then tt = nil end
+    if issecretvalue and issecretvalue(tn) then tn = nil end
+    ctx.targetType, ctx.targetName = tt, tn
   end
   if IS.Biomes then ctx.biomes, ctx.biomeSource = IS.Biomes.current(ctx) end
+  if IS.Mobs then ctx.instMobs, ctx.instMobsSource = IS.Mobs.current(ctx) end
   if IS.Specs then
     ctx.spec = IS.Specs.active()
     ctx.tree = IS.Specs.mainTree(ctx.spec)
@@ -153,7 +158,11 @@ function C.scanNearby(now)
     if UnitExists and UnitExists(unit) and not (UnitIsDead and UnitIsDead(unit))
        and (not UnitCanAttack or UnitCanAttack("player", unit)) then
       local t = UnitCreatureType and UnitCreatureType(unit)
-      if t then C.lastSeen[t:lower()] = now end
+      if type(t) == "string" and not (issecretvalue and issecretvalue(t)) then
+        t = t:lower()
+        C.lastSeen[t] = now
+        if IS.Mobs then IS.Mobs.observe(unit, t) end
+      end
     end
   end
   local out = {}
@@ -176,7 +185,7 @@ function C.fingerprint(ctx)
     tostring(ctx.instanceType), tostring(ctx.instanceID), ctx.zone, ctx.subzone,
     tostring(ctx.mounted), tostring(ctx.taxi), tostring(ctx.resting), tostring(ctx.swimming),
     tostring(ctx.pvp), ctx.group, tostring(ctx.form), tostring(ctx.targetType), tostring(ctx.targetName),
-    IS.Biomes and IS.Biomes.fingerprint(ctx) or "", tostring(ctx.night), C.nearbyKey(ctx.nearby), IS.Gather and IS.Gather.key(ctx.gather) or "", tostring(ctx.spec), tostring(ctx.tree),
+    IS.Biomes and IS.Biomes.fingerprint(ctx) or "", IS.Mobs and IS.Mobs.fingerprint(ctx) or "", tostring(ctx.night), C.nearbyKey(ctx.nearby), IS.Gather and IS.Gather.key(ctx.gather) or "", tostring(ctx.spec), tostring(ctx.tree),
   }, "|")
 end
 
@@ -354,6 +363,15 @@ add({
   options = function() return CREATURE end,
   text = function(v) return v end,
   test = function(v, ctx) return ctx.nearby ~= nil and ctx.nearby[lower(v)] == true end,
+})
+
+-- The dungeon or raid you're in has this creature type (Mobs.lua: built-in,
+-- seen on nameplates, or fixed by you). Never true outside instances.
+add({
+  id = "instmobs", label = "Instance Mobs", kind = "choice", multi = true,
+  options = function() return CREATURE end,
+  text = function(v) return v end,
+  test = function(v, ctx) return ctx.instMobs ~= nil and ctx.instMobs[lower(v)] == true end,
 })
 
 -- A herb, ore node or skinnable corpse in front of you (Gather.lua).

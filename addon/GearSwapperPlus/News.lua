@@ -2,6 +2,12 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.11.0", date = "December 2026", items = {
+    "|cffffffffTracking in rules:|r a rule can switch your minimap tracking while it applies (Track Undead, Track Beasts and the other hunter trackings, Find Herbs, Find Minerals). Pick it under WHILE TRUE in the rule.",
+    "|cffffffffAsk First:|r tick it on a rule and its swaps and tracking wait for your click. A floating button shows what the rule would change, with |cffffffffSwap|r and |cffffffffSkip|r (Skip lasts until the rule stops and starts again). Drag it anywhere, resize it from its corner grip (right-click the grip for normal size). In combat, armor shows |cffffffffAfter Combat|r: click and it swaps when combat ends. Going back to normal gear never asks.",
+    "|cffffffffMob types in dungeons and raids:|r new condition |cffffffffDungeon or Raid Has Mob Type|r. The main creature types of the original instances are built in; the rest is learned from enemy nameplates while you're inside (3 different mobs of a type). Fix any instance with |cffffffffFix Mob Types|r in Here Now. Fixes and new findings go into the Send Fixes window with biome fixes.",
+    "Target type and name are treated as unknown when the game hides them from addons.",
+  } },
   { version = "0.10.1", date = "December 2026", items = {
     "|cffffffffOptions|r button in the window's title bar: swap messages, What's New after updates, the biome-fix window and the minimap button, all tick on or off right there. The same settings are on the game's Options page (Esc > Options > AddOns > GearSwapper+), which |cffffd133/gsw options|r opens.",
   } },
