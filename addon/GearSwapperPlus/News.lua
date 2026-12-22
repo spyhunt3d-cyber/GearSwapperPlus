@@ -2,6 +2,10 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.14.0", date = "December 2026", items = {
+    "|cffffffffFlyout side:|r choose where a trinket button's flyout opens. Right-click a button > Flyout Side: Left, Right, Above, Below or Automatic. Automatic now opens beside the button when your two trinkets are stacked, so it no longer covers the other one.",
+    "|cffffffffBrighter ready glow:|r a thick, bright frame around the trinket. The old one barely showed in game.",
+  } },
   { version = "0.13.1", date = "December 2026", items = {
     "|cffffffffGhost Wolf:|r shamans can pick it in the Form condition. It isn't on the stance bar, so it was missing from the list.",
     "A rogue's Stealth form also counts while Vanish is up.",

@@ -23,7 +23,7 @@ local function secret(v) return issecretvalue ~= nil and issecretvalue(v) and tr
 
 function T.isTrinket(inv) return inv == 13 or inv == 14 end
 
--- Settings, per character: { glow, combatGlow, locked, scale, [13] = { on, key, x, y }, [14] = ... }
+-- Settings, per character: { glow, combatGlow, locked, scale, side, [13] = { on, key, x, y }, [14] = ... }
 function T.opts()
   local c = IS.char
   c.trinkets = c.trinkets or {}

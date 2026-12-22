@@ -18,12 +18,14 @@ local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local EMPTY = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
 local SIZE, CELL, GAP, PER_COL = 40, 34, 3, 6
 local SIZES = { { "Small", 0.8 }, { "Normal", 1 }, { "Large", 1.3 }, { "Extra Large", 1.6 } }
+local SIDES = { { "auto", "Automatic" }, { "left", "Left" }, { "right", "Right" }, { "up", "Above" }, { "down", "Below" } }
 
 local C = {
   bg     = { 0.06, 0.07, 0.09, 0.96 },
   line   = { 0.22, 0.24, 0.29, 1 },
   accent = { 0.31, 0.76, 0.97, 1 },
   gold   = { 1.00, 0.82, 0.20, 1 },
+  glow   = { 1.00, 0.90, 0.35, 1 },
   muted  = { 0.58, 0.60, 0.65, 1 },
   white  = { 1, 1, 1, 1 },
 }
@@ -142,7 +144,9 @@ local fly
 
 local function flyTooltip(c)
   GameTooltip:SetOwner(fly, "ANCHOR_NONE")
-  GameTooltip:SetPoint("BOTTOMLEFT", fly, "BOTTOMRIGHT", 6, 0)
+  -- on the far side of the flyout, clear of the buttons
+  if fly.side == "left" then GameTooltip:SetPoint("BOTTOMRIGHT", fly, "BOTTOMLEFT", -6, 0)
+  else GameTooltip:SetPoint("BOTTOMLEFT", fly, "BOTTOMRIGHT", 6, 0) end
   GameTooltip:SetHyperlink(c.entry.link)
   local q = T.queued[fly.inv]
   GameTooltip:AddLine(" ")
@@ -205,16 +209,35 @@ function B.drawFlyout()
   end
 end
 
--- Fill the flyout: a column away from the nearer screen edge, more beside it.
+-- Which side of a button its flyout opens on. Automatic: above or below, away
+-- from the nearer screen edge, or beside it if the other button is in the way.
+function B.sideOf(b)
+  local want = T.opts().side
+  if want and want ~= "auto" then return want end
+  local x, y = b:GetCenter()
+  x, y = tonumber(x), tonumber(y)
+  local s = tonumber(b:GetScale()) or 1
+  local w, h = tonumber((UIParent:GetWidth())), tonumber((UIParent:GetHeight()))
+  if not (x and y and w and h) then return "up" end
+  local other = B.buttons[S.PAIR[b.inv]]
+  if other and T.isOn(other.inv) then
+    local ox, oy = other:GetCenter()
+    ox, oy = tonumber(ox), tonumber(oy)
+    if ox and oy and math.abs(ox - x) < SIZE and math.abs(oy - y) < SIZE * 6 then
+      return x * s > w / 2 and "left" or "right"
+    end
+  end
+  return y * s < h / 2 and "up" or "down"
+end
+
+-- Fill the flyout: a column, with more columns beside it if there are many.
 function B.openFlyout(b)
   fly = fly or buildFlyout()
   local list = T.choices()
   fly.inv, fly.owner, fly.count, fly.away = b.inv, b, #list, 0
-  local up = true
-  local _, y = b:GetCenter()
+  local side = B.sideOf(b)
+  fly.side = side
   local s = tonumber(b:GetScale()) or 1
-  local h = tonumber(UIParent:GetHeight())
-  if tonumber(y) and h then up = y * s < h / 2 end
   local cols = math.max(1, math.ceil(#list / PER_COL))
   local rows = math.max(1, math.min(#list, PER_COL))
   local step = CELL + GAP
@@ -222,7 +245,10 @@ function B.openFlyout(b)
   if #list == 0 then fly:SetSize(112, 24) else fly:SetSize(cols * step + GAP, rows * step + GAP) end
   fly.none:SetShown(#list == 0)
   fly:ClearAllPoints()
-  if up then fly:SetPoint("BOTTOMLEFT", b, "TOPLEFT", 0, 4) else fly:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -4) end
+  if side == "up" then fly:SetPoint("BOTTOMLEFT", b, "TOPLEFT", 0, 4)
+  elseif side == "left" then fly:SetPoint("TOPRIGHT", b, "TOPLEFT", -4, 0)
+  elseif side == "right" then fly:SetPoint("TOPLEFT", b, "TOPRIGHT", 4, 0)
+  else fly:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -4) end
   for i, e in ipairs(list) do
     local c = cell(i)
     c.entry = e
@@ -230,7 +256,9 @@ function B.openFlyout(b)
     c.icon:SetTexture(I.icon(e.link) or "Interface\\Icons\\INV_Misc_QuestionMark")
     local col, row = math.floor((i - 1) / PER_COL), (i - 1) % PER_COL
     c:ClearAllPoints()
-    if up then c:SetPoint("BOTTOMLEFT", GAP + col * step, GAP + row * step)
+    -- the first trinket is always the one nearest the button
+    if side == "up" then c:SetPoint("BOTTOMLEFT", GAP + col * step, GAP + row * step)
+    elseif side == "left" then c:SetPoint("TOPRIGHT", -GAP - col * step, -GAP - row * step)
     else c:SetPoint("TOPLEFT", GAP + col * step, -GAP - row * step) end
     c:Show()
   end
@@ -302,6 +330,18 @@ end
 ----------------------------------------------------------------------
 -- Right-click menu
 ----------------------------------------------------------------------
+function B.sideMenu(b)
+  local o = T.opts()
+  local opts = { { title = true, text = "Flyout Side" } }
+  for _, s in ipairs(SIDES) do
+    opts[#opts + 1] = { value = s[1], text = s[2], checked = (o.side or "auto") == s[1] }
+  end
+  IS.UI.openMenu(b, opts, function(v)
+    o.side = v
+    B.openFlyout(b)       -- show where it opens now
+  end)
+end
+
 function B.menu(b)
   local UI, inv = IS.UI, b.inv
   local o = T.opts()
@@ -316,6 +356,9 @@ function B.menu(b)
   opts[#opts + 1] = { value = "glow", text = "Glow When Ready", checked = o.glow, box = true }
   opts[#opts + 1] = { value = "combatGlow", text = "Glow Only in Combat", checked = o.combatGlow, box = true, disabled = not o.glow }
   opts[#opts + 1] = { value = "locked", text = "Lock Position", checked = o.locked, box = true }
+  local side = SIDES[1][2]
+  for _, s in ipairs(SIDES) do if s[1] == o.side then side = s[2] end end
+  opts[#opts + 1] = { value = "side", text = "Flyout Side: " .. side .. "..." }
   opts[#opts + 1] = { title = true, text = "Size" }
   for _, s in ipairs(SIZES) do
     opts[#opts + 1] = { value = s[2], text = s[1], checked = math.abs(o.scale - s[2]) < 0.01 }
@@ -327,6 +370,8 @@ function B.menu(b)
       B.menu(b)
     elseif v == "key" then
       B.askKey(inv)
+    elseif v == "side" then
+      B.sideMenu(b)
     elseif allowed() then
       if v == "nokey" then
         T.setKey(inv, nil)
@@ -349,7 +394,8 @@ end
 ----------------------------------------------------------------------
 local function buttonTooltip(b)
   GameTooltip:SetOwner(b, "ANCHOR_NONE")
-  GameTooltip:SetPoint("TOPRIGHT", b, "TOPLEFT", -6, 0)
+  if fly and fly:IsShown() and fly.side == "left" then GameTooltip:SetPoint("TOPLEFT", b, "TOPRIGHT", 6, 0)
+  else GameTooltip:SetPoint("TOPRIGHT", b, "TOPLEFT", -6, 0) end
   if I.invLink(b.inv) then GameTooltip:SetInventoryItem("player", b.inv)
   else GameTooltip:AddLine(S.name(b.inv)) GameTooltip:AddLine("Empty", 1, 1, 1) end
   GameTooltip:AddLine(" ")
@@ -375,12 +421,12 @@ local function build(inv)
   b:RegisterForDrag("LeftButton")
   dress(b)
 
-  b.glow = b:CreateTexture(nil, "OVERLAY")
-  b.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-  b.glow:SetBlendMode("ADD")
-  b.glow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3])
+  -- our own texture (tools/glow.py): above the icon, below the key and time
+  b.glow = b.over:CreateTexture(nil, "BACKGROUND")
+  b.glow:SetTexture("Interface\\AddOns\\GearSwapperPlus\\Art\\glow")
+  b.glow:SetVertexColor(C.glow[1], C.glow[2], C.glow[3])
   b.glow:SetPoint("CENTER")
-  b.glow:SetSize(SIZE * 1.8, SIZE * 1.8)
+  b.glow:SetSize(SIZE * 2, SIZE * 2)
   b.glow:Hide()
 
   b.key = text(b.over, 11, C.white)
@@ -494,7 +540,7 @@ local since, clock = 0, 0
 B.driver:SetScript("OnUpdate", function(_, dt)
   dt = tonumber(dt) or 0
   clock, since = clock + dt, since + dt
-  local alpha = 0.65 + 0.35 * math.sin(clock * 4)
+  local alpha = 0.85 + 0.15 * math.sin(clock * 4)
   for _, b in pairs(B.buttons) do if b.glowing then b.glow:SetAlpha(alpha) end end
   if since < 0.1 then return end
   local step = since

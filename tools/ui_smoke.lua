@@ -365,6 +365,29 @@ do -- trinket buttons
   assert(next(bound) == nil, "keys freed when hidden")
   IS:Slash("trinkets")
   assert(T.anyOn(), "/gsw trinkets")
+  -- which side the flyout opens on
+  do
+    local b1, b2 = B.buttons[13], B.buttons[14]
+    B.setAll(true)
+    UIParent.GetWidth = function() return 1000 end
+    UIParent.GetHeight = function() return 800 end
+    b1.GetScale, b2.GetScale = function() return 1 end, function() return 1 end
+    local function at(x1, y1, x2, y2)
+      b1.GetCenter = function() return x1, y1 end
+      b2.GetCenter = function() return x2, y2 end
+      return B.sideOf(b1) .. "/" .. B.sideOf(b2)
+    end
+    assert(at(700, 300, 746, 300) == "up/up", "side by side, low")
+    assert(at(700, 600, 746, 600) == "down/down", "side by side, high")
+    assert(at(700, 300, 700, 254) == "left/left", "stacked, right half")
+    assert(at(200, 300, 200, 254) == "right/right", "stacked, left half")
+    menu("side")
+    menu("left")
+    assert(T.opts().side == "left" and at(200, 300, 246, 300) == "left/left", "picked side wins")
+    for _, s in ipairs({ "right", "up", "down", "left" }) do T.opts().side = s B.openFlyout(b1) end
+    b1._scripts.OnEnter(b1)
+    T.opts().side = nil
+  end
   -- biome strip
   local D = IS.BiomeStrip
   D.create()
