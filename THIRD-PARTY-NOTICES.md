@@ -30,7 +30,7 @@ SOFTWARE.
 
 ## Biomes Forever
 
-The area data in `addon/GearSwapperPlus/BiomeData.lua`, the area lookup in `addon/GearSwapperPlus/Biomes.lua` and the biome strip in `addon/GearSwapperPlus/UI/BiomeStrip.lua` come from Biomes Forever v1.0.0 by tovox.
+The area data in `addon/GearSwapperPlus/BiomeData.lua`, the area lookup in `addon/GearSwapperPlus/Biomes.lua` and the biome strip in `addon/GearSwapperPlus/UI/BiomeStrip.lua` come from Biomes Forever v1.0.0 by [tovox](https://github.com/tovoxious).
 
 ```
 MIT License

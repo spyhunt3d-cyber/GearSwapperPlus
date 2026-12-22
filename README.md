@@ -43,7 +43,7 @@ Copy `addon/GearSwapperPlus` into `World of Warcraft\_forever_\Interface\AddOns\
 
 ## Credits
 - **spyhunt3d-cyber**: author
-- **tovox**: collaborator, creator of Biomes Forever (the biome strip and biome data)
+- **[tovox](https://github.com/tovoxious)**: collaborator, creator of Biomes Forever (the biome strip and biome data)
 
 ## License
 MIT. See `LICENSE`. Item tag data from Biome Ahead (MIT), biome data and strip from Biomes Forever by tovox (MIT), and Raid-Helper's General emotes in `Art/RaidHelper` (used with Raid-Helper's permission, not MIT): see `THIRD-PARTY-NOTICES.md`.
