@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0 (December 2026)
+
+- **What's New window:** after an update, GearSwapper+ shows what changed since the version you last played, once per character. **Full Changelog** lists every version. Turn it off with the tick box, and reopen it with `/gsw news`.
+
 ## 0.9.0 (December 2026)
 
 - Biome fixes are logged. After you change biomes with Fix Biomes, a window shows your fixes as text to copy into a "Biome fix" issue on GitHub, so the built-in table can be corrected. Reopen it any time from the Fix Biomes menu ("Send My Fixes to the Author") or with /gsw biomelog. A tick box turns the window off after fixes.

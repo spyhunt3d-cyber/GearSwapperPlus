@@ -1,0 +1,97 @@
+-- News.lua: generated from CHANGELOG.md by tools/gen_news.lua. Don't edit by hand.
+local _, IS = ...
+IS = IS or {}
+IS.NEWS = {
+  { version = "0.10.0", date = "December 2026", items = {
+    "|cffffffffWhat's New window:|r after an update, GearSwapper+ shows what changed since the version you last played, once per character. |cffffffffFull Changelog|r lists every version. Turn it off with the tick box, and reopen it with |cffffd133/gsw news|r.",
+  } },
+  { version = "0.9.0", date = "December 2026", items = {
+    "Biome fixes are logged. After you change biomes with Fix Biomes, a window shows your fixes as text to copy into a \"Biome fix\" issue on GitHub, so the built-in table can be corrected. Reopen it any time from the Fix Biomes menu (\"Send My Fixes to the Author\") or with /gsw biomelog. A tick box turns the window off after fixes.",
+  } },
+  { version = "0.8.6", date = "December 2026", items = {
+    "Options > AddOns > GearSwapper+ has a \"Show a message for each swap\" checkbox (same as /gsw quiet, saved per character).",
+  } },
+  { version = "0.8.5", date = "December 2026", items = {
+    "|cffffffffMounted Speed|r in the stats panel: the mount speed bonus from your gear (Carrot on a Stick, riding gloves, Mithril Spurs), and how the selected rule or outfit changes it. Mount speed items add up; run speed items don't.",
+  } },
+  { version = "0.8.4", date = "December 2026", items = {
+    "The slot menu names each item's enchant in green (Mithril Spurs, armor kits, weapon chains and other enchants), for items in your bags and bank too, plus a worn weapon's oil or stone. The same item with and without an enchant shows as two entries.",
+    "Enchants that the tooltip shows as a plain green line, with no Enchanted: prefix, are now recognised.",
+  } },
+  { version = "0.8.3", date = "December 2026", items = {
+    "The stats panel shows two columns: NOW (what you're wearing) and CHANGE (with the selected outfit). The OUTFIT column is gone, and the panel is narrower.",
+  } },
+  { version = "0.8.2", date = "December 2026", items = {
+    "|cffffffffMovement Speed|r in the stats panel: your run speed now (100% is normal), and the outfit's, from run-speed items and the Minor Speed boot enchant. Speed bonuses don't stack, so the biggest one counts.",
+  } },
+  { version = "0.8.1", date = "December 2026", items = {
+    "Shorter item tags in the slot menu: what the item gives and when, such as \"Mounted +3% Speed\", \"Undead +81 Attack Power\", \"Snowy\" or \"Ogres\". Biomes are one word, and zone lists are just \"Zone\" (the zone names are in the slot's tooltip). The amount comes from the item's own Equip: line when the game has it.",
+    "The slot menu no longer marks the item you're wearing.",
+  } },
+  { version = "0.8.0", date = "December 2026", items = {
+    "|cffffffffStats panel shows the whole character sheet:|r attributes, melee, ranged, spell, defense and resistances, as the game reports them for your character (NOW), with the outfit's value (OUTFIT) and the difference (CHANGE). Stats that are zero both ways are hidden, other item stats such as weapon DPS are listed at the end, and the panel scrolls with the mouse wheel. The outfit column adds its items' stats; talents and conversions such as Agility to crit aren't estimated. In combat, the last clean reading is shown.",
+    "|cffffffffEnchants on the character sheet:|r a green E on each enchanted slot (armor kits and weapon chains included), and the enchant beside the slot name. Worn weapons with an oil or sharpening stone show a T and the temporary enchant.",
+  } },
+  { version = "0.7.2", date = "December 2026", items = {
+    "Raid-Helper's General emotes as icons for rules, sets and outfits (accepted, maybe, declined, tentative, late, bench, roles, coloured stars and more), used with Raid-Helper's permission.",
+  } },
+  { version = "0.7.1", date = "December 2026", items = {
+    "More icons to choose from for rules, sets and outfits, grouped like Raid-Helper's emotes: General (ready, not ready, tentative and others), Raid Markers, Roles, Classes, every class's Specs, and magic schools. All are the game's own icons.",
+  } },
+  { version = "0.7.0", date = "December 2026", items = {
+    "|cffffffffBank items in the slot menu:|r each time you open your bank, GearSwapper+ saves a list of what's in it. Slot menus then show fitting bank items under \"In Your Bank\" with when the list was last updated, so you can pick them for a rule or set. A slot whose item is in the bank gets a gold border, and its tooltip says to take it out.",
+    "|cffffffffRaid biomes:|r Hyjal Summit (Forest, Mountainous) and The Barrow Deeps (Haunted, Cavernous) now have biomes, and so do their named rooms (Southern Peaks, The Undergrove, Lucent Grotto, Vault of Chains and others). Inside a listed room, the room's biomes replace the raid's. Archimonde's Fall and Manor Mistmantle are added too. Data from forever-codex.com.",
+    "|cffffffffStats panel:|r wider, with OUTFIT and CHANGE columns, names that no longer run into the numbers, weapon DPS rounded, and a stat the game reports twice (Nature Resistance) counted once. Close it with the x in its corner (the Stats button brings it back). It moves to the left of the window when there's no room on the right.",
+  } },
+  { version = "0.6.1", date = "December 2026", items = {
+    "|cffffffffTime of Day|r now follows the game's own day and night (the client reports it), instead of guessing from the server clock. |cffffd133/gsw night|r hours are only used if the game can't say.",
+    "Hyjal Summit and Barrow Deeps also match by instance ID.",
+    "Item tags for Pauldrons of Shattered Summits (Mountainous) and the four Krol'dok Speed items (Stranglethorn Vale, Riverglades).",
+  } },
+  { version = "0.6.0", date = "December 2026", items = {
+    "|cffffffffOutfits:|r save whole sets of gear under a name (New > New Outfit takes what you wear), in a new Outfits section. A rule can wear an outfit with its Outfit button, and the rule's own slots still go on top. Put one on by hand with Wear Now (right-click an outfit, or |cffffd133/gsw wear <name>|r for macros): it wins over every rule until you take it off (|cffffd133/gsw takeoff|r).",
+    "|cffffffffIcons|r for rules, talent sets and outfits: click the icon beside the name, or right-click > Choose Icon. Pick from the icons of its own items or a few common ones. Without a choice, the first item's icon is used.",
+  } },
+  { version = "0.5.0", date = "December 2026", items = {
+    "|cffffffffItem tags in the slot menu:|r each item shows what makes it special (its biome, a zone, Mounted, Swimming, Day or Night, or \"vs Elemental\" and other creature types), in green when it applies where you are now. Hover an item in the menu to see its tooltip beside it. Item data from Biome Ahead by Lahume-wow (MIT licence).",
+    "|cffffffffStats panel|r to the right of the window: the stats of the outfit you're editing, with the change from what you wear now in green or red. The Stats button shows or hides it.",
+    "|cffffffffGathering Node Nearby|r condition: Herb, Ore or Skinnable, for the node or corpse in front of you. Here Now shows the node and what it requires (for example \"Copper Vein (Requires Mining 1)\"). It reads the game's interact-key targeting (on if you use GlowingNodes) or the node under your mouse, and never changes your settings. |cffffd133/gsw node|r shows what the game reports.",
+  } },
+  { version = "0.4.2", date = "December 2026", items = {
+    "The minimap button is now a round GearSwapper+ badge with its own gold rim.",
+    "Options > AddOns shows the logo beside the title.",
+  } },
+  { version = "0.4.1", date = "December 2026", items = {
+    "New logo, also shown as the addon's icon in the in-game AddOns list.",
+  } },
+  { version = "0.4.0", date = "December 2026", items = {
+    "ItemSwapper is now |cffffffffGearSwapper+|r. Type |cffffd133/gsw|r or |cffffd133/gearswapper|r to open it; |cffffd133/isw|r still works.",
+    "The addon folder is now |cffffd133GearSwapperPlus|r. If you had ItemSwapper installed, delete its folder: settings saved under the old name don't carry over by themselves.",
+  } },
+  { version = "0.3.1", date = "December 2026", items = {
+    "New conditions start blank (\"Select...\") instead of a preset value such as Molten Core. A condition with nothing picked never applies, even with Not.",
+  } },
+  { version = "0.3.0", date = "December 2026", items = {
+    "Tick several dungeons, raids, instance types, biomes or creature types in one condition, instead of adding one condition for each. The menu stays open while you tick.",
+    "The window no longer stays on top of everything: whichever window you clicked or dragged last is in front.",
+  } },
+  { version = "0.2.1", date = "December 2026", items = {
+    "Drag the grip in the bottom-right corner to make the whole window bigger or smaller. Right-click it for normal size.",
+    "Wider window, so item names and the list buttons aren't cut off.",
+  } },
+  { version = "0.2.0", date = "December 2026", items = {
+    "Spec swaps on WoW Forever are detected, and each talent spec puts on its own set.",
+    "Sets take the spec names you set in EllesmereUI (for example Cat and Bear), or the main talent tree. Your own name for a set wins; right-click > Use Spec Name goes back.",
+    "Item names and quality colours show in the window, and slot borders take the item's quality colour.",
+    "Slot names match the character sheet (Main Hand, Off Hand...), and all buttons, menus and messages follow WoW's wording style.",
+    "The list is split into |cffffffffTalent Sets|r and |cffffffffRules|r, and the character sheet is bigger.",
+  } },
+  { version = "0.1.0", date = "December 2026", items = {
+    "First version: rules that swap gear in any slot by condition, with a normal set worn when no rule applies.",
+    "Conditions: instance type, specific dungeon or raid (WoW Forever's new ones included), biome, zone, time of day, mounted, flight path, resting, swimming, PvP, group, form, talent spec and tree, target creature type, enemy type nearby (nameplates) and target name.",
+    "WoW Forever biomes from a built-in zone table, with |cffffffffFix Biomes|r to correct any area.",
+    "Weapons swap in combat; armor waits until combat ends.",
+    "Rename rules and sets from the list (double-click or right-click).",
+    "Minimap button and an Options > AddOns entry.",
+  } },
+}

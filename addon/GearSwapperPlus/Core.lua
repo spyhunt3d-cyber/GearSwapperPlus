@@ -93,6 +93,7 @@ IS.SLASH_HELP = {
   "/gsw biome add|remove <biome> - Correct the biomes of this area (subzone or instance).",
   "/gsw biome zone add|remove <biome> - The same, for the whole zone.",
   "/gsw biome clear | reset - No biomes here, or back to the built-in table.",
+  "/gsw news - What's new in this version and earlier ones.",
   "/gsw biomelog - Your biome fixes as text to send to the author, so the built-in table can be fixed.",
   "/gsw biomeapi - List any biome function the game client has, and your buffs.",
   "/gsw night [start end] - Day or night now. Hours (server time) are only used if the game can't tell.",
@@ -182,6 +183,8 @@ function IS:Slash(msg)
       tostring(ctx.zone), tostring(ctx.subzone)))
   elseif cmd == "biome" or cmd == "biomes" then
     self:BiomeSlash(rest)
+  elseif cmd == "news" then
+    self.News.open(self.char.newsSeen ~= self.version and self.char.newsSeen or nil)
   elseif cmd == "biomelog" then
     self.UI.biomeReport()
   elseif cmd == "biomeapi" then

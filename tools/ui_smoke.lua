@@ -34,7 +34,7 @@ GetSubZoneText = function() return "" end
 C_Timer = { After = function() end, NewTicker = function() end }
 
 local IS = {}
-for _, f in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "Biomes", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "UI/Window", "UI/Minimap", "UI/Options" }) do
+for _, f in ipairs({ "Core", "News", "Slots", "Items", "Instances", "Specs", "Biomes", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "UI/Window", "UI/Minimap", "UI/Options", "UI/News" }) do
   assert(loadfile(ADDON_DIR .. f .. ".lua"))("GearSwapperPlus", IS)
 end
 IS:InitDB()
@@ -254,5 +254,32 @@ do -- biome fix log window
   assert(IS.UI.reportFrame.report:find("Volcanic", 1, true), "report text")
   IS.Biomes.edit(IS.Conditions.context(), "reset")
   print("biome report ok")
+end
+do -- What's New window
+  local N = IS.News
+  assert(N.compare("0.10.0", "0.9.0") == 1 and N.compare("0.9", "0.9.0") == 0 and N.compare("0.8.5", "0.9.0") == -1, "compare")
+  IS.version = IS.NEWS[1].version -- no TOC here; test.lua checks News.lua against it
+  local n = #N.since("0.8.6")
+  assert(n >= 2 and N.since("0.8.6")[n].version == "0.9.0", "since")
+  -- first install: no window, version stored
+  IS.char.newsSeen, IS.char.sets, IS.char.rules = nil, {}, {}
+  N.frame = nil
+  N.check()
+  assert(IS.char.newsSeen == IS.version and not N.frame, "first install is quiet")
+  -- updated: window opens
+  IS.char.newsSeen = "0.8.6"
+  N.check()
+  assert(N.frame and N.frame.since == "0.8.6", "opens after an update")
+  N.open("0.8.6", true)
+  assert(N.frame.showingAll, "full changelog")
+  N.frame._scripts.OnHide()
+  assert(IS.char.newsSeen == IS.version, "seen on close")
+  -- turned off
+  IS.char.newsSeen, IS.db.newsPopup = "0.8.6", false
+  N.frame = nil
+  N.check()
+  assert(not N.frame and IS.char.newsSeen == IS.version, "off")
+  IS.db.newsPopup = nil
+  print("news ok")
 end
 print("ui smoke ok")
