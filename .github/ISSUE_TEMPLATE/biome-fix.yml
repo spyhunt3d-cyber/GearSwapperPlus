@@ -1,0 +1,18 @@
+name: Biome fix
+description: Send the biome fixes GearSwapper+ logged (Fix Biomes > Send My Fixes, or /gsw biomelog).
+title: "Biome fixes"
+labels: ["biome"]
+body:
+  - type: textarea
+    id: log
+    attributes:
+      label: Biome fix log
+      description: Paste the text from the Send Biome Fixes window.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Optional. For example, which item's bonus showed the right biome.

@@ -214,11 +214,8 @@ function B.areaName(ctx)
   return ctx.zone
 end
 
--- Biomes here, as a set { id = true }, and where the answer came from.
-function B.current(ctx)
-  local o = overrides()
-  local key = B.areaKey(ctx)
-  if o[key] then return set(o[key]), "set by you" end
+-- Biomes from the built-in tables only (no overrides), as a set, and the source.
+function B.builtin(ctx)
   if ctx.instanceType ~= "none" and ctx.instanceName then
     local room = ctx.subzone and ctx.subzone ~= "" and ROOM_IDX[B.norm(ctx.subzone)]
     if room then return set(room), "room table" end
@@ -226,12 +223,22 @@ function B.current(ctx)
     if list then return set(list), "instance table" end
     return {}, "unknown instance"
   end
-  -- a zone-wide override (set with no subzone) covers the whole zone
-  local zkey = B.norm(ctx.zone) .. "|"
-  if o[zkey] then return set(o[zkey]), "set by you (zone)" end
   local list = SUB_IDX[B.norm(ctx.subzone)] or ZONE_IDX[B.norm(ctx.zone)]
   if list then return set(list), "zone table" end
   return {}, "unknown zone"
+end
+
+-- Biomes here, as a set { id = true }, and where the answer came from.
+function B.current(ctx)
+  local o = overrides()
+  local key = B.areaKey(ctx)
+  if o[key] then return set(o[key]), "set by you" end
+  -- a zone-wide override (set with no subzone) covers the whole zone
+  if ctx.instanceType == "none" or not ctx.instanceName then
+    local zkey = B.norm(ctx.zone) .. "|"
+    if o[zkey] then return set(o[zkey]), "set by you (zone)" end
+  end
+  return B.builtin(ctx)
 end
 
 function B.fingerprint(ctx)
@@ -278,7 +285,102 @@ function B.edit(ctx, op, id, zoneWide)
     end
     o[key] = list
   end
+  B.record(ctx, key, zoneWide, o[key])
   IS:Fire("RULES")
+end
+
+----------------------------------------------------------------------
+-- Fix log: each area the player corrected, kept account-wide in
+-- GearSwapperPlusDB.biomeReports[key] so it can be sent to the author and the
+-- built-in tables fixed. Addons can't send anything themselves: the window
+-- shows the text to copy into a GitHub issue.
+----------------------------------------------------------------------
+B.REPORT_URL = "https://github.com/spyhunt3d-cyber/GearSwapperPlus/issues/new?template=biome-fix.yml"
+
+local function reports()
+  if not IS.db then return {} end
+  IS.db.biomeReports = IS.db.biomeReports or {}
+  return IS.db.biomeReports
+end
+
+local function names(list)
+  local out = {}
+  for _, id in ipairs(list or {}) do out[#out + 1] = B.name(id) end
+  return #out > 0 and table.concat(out, ", ") or "none"
+end
+
+local function ids(setT)
+  local out = {}
+  for _, b in ipairs(B.LIST) do
+    if setT[b.id] then out[#out + 1] = b.id end
+  end
+  return out
+end
+
+-- Record (or drop, list = nil) the fix for one area.
+function B.record(ctx, key, zoneWide, list)
+  local r = reports()
+  if not list then r[key] = nil return end
+  local inInstance = ctx.instanceType ~= "none" and ctx.instanceName
+  local tctx = ctx
+  if zoneWide and not inInstance then tctx = { instanceType = "none", zone = ctx.zone, subzone = "" } end
+  local builtin = ids((B.builtin(tctx)))
+  if table.concat(builtin, ",") == table.concat(list, ",") then r[key] = nil return end -- same as the table
+  local mapId
+  if C_Map and C_Map.GetBestMapForUnit then
+    local ok, m = pcall(C_Map.GetBestMapForUnit, "player")
+    if ok and type(m) == "number" then mapId = m end
+  end
+  local e = r[key] or {}
+  e.zone = ctx.zone
+  e.subzone = (not zoneWide and not inInstance) and ctx.subzone or nil
+  e.instance = inInstance and ctx.instanceName or nil
+  e.instanceId = inInstance and ctx.instanceID or nil
+  e.room = inInstance and ctx.subzone ~= "" and ctx.subzone or nil
+  e.mapId = mapId or e.mapId
+  e.zoneWide = (zoneWide and not inInstance) and true or nil
+  e.builtin = builtin
+  e.biomes = { unpack(list) }
+  e.time = time and time() or 0
+  r[key] = e
+end
+
+-- Sorted list of fixes, oldest first.
+function B.reports()
+  local out = {}
+  for key, e in pairs(reports()) do
+    e.key = key
+    out[#out + 1] = e
+  end
+  table.sort(out, function(a, b) return (a.time or 0) < (b.time or 0) end)
+  return out
+end
+
+function B.clearReports()
+  if IS.db then IS.db.biomeReports = {} end
+end
+
+-- One line per fix, ready to paste into an issue.
+function B.reportLine(e)
+  local where
+  if e.instance then
+    where = e.instance .. (e.instanceId and (" [instance " .. e.instanceId .. "]") or "")
+    if e.room then where = where .. " / room " .. e.room end
+  else
+    where = (e.zone or "?") .. (e.subzone and e.subzone ~= "" and (" / " .. e.subzone) or "")
+    if e.zoneWide then where = where .. " (whole zone)" end
+  end
+  if e.mapId then where = where .. " [map " .. e.mapId .. "]" end
+  return where .. ": built-in " .. names(e.builtin) .. " -> should be " .. names(e.biomes)
+end
+
+function B.reportText()
+  local list = B.reports()
+  if #list == 0 then return "" end
+  local build = GetBuildInfo and select(1, GetBuildInfo()) or "?"
+  local lines = { "GearSwapper+ " .. tostring(IS.version) .. " biome fixes (client " .. tostring(build) .. ")" }
+  for _, e in ipairs(list) do lines[#lines + 1] = B.reportLine(e) end
+  return table.concat(lines, "\n")
 end
 
 -- The player's buffs and debuffs with spell ids (in case the biome is an aura).

@@ -247,4 +247,12 @@ do -- options page: swap-message box mirrors char.quiet
   assert(IS.char.quiet == false, "tick -> messages on")
   print("options ok")
 end
+do -- biome fix log window
+  IS.UI.biomeReport()
+  IS.Biomes.edit(IS.Conditions.context(), "add", "volcanic")
+  IS.UI.biomeReport()
+  assert(IS.UI.reportFrame.report:find("Volcanic", 1, true), "report text")
+  IS.Biomes.edit(IS.Conditions.context(), "reset")
+  print("biome report ok")
+end
 print("ui smoke ok")

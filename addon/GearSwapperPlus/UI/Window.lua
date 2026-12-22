@@ -222,16 +222,25 @@ local function buildMenu()
   cat:SetScript("OnClick", function() UI.closeMenu() end)
   cat:Hide()
   f.catcher = cat
-  f:SetScript("OnHide", function(self) self.catcher:Hide() end)
+  f:SetScript("OnHide", function(self)
+    self.catcher:Hide()
+    -- onClose runs only if the menu stays shut (a tick reopens it at once)
+    local cb = self.onClose
+    self.onClose = nil
+    if cb then C_Timer.After(0, function() if not self:IsShown() then cb() end end) end
+  end)
   f:Hide()
   if UISpecialFrames then table.insert(UISpecialFrames, "GearSwapperPlusMenu") end
   return f
 end
 
 -- offset: scroll position to open at (a menu reopened after a tick keeps its place)
-function UI.openMenu(anchor, options, onPick, offset)
+-- onClose: called once the menu is closed for good
+function UI.openMenu(anchor, options, onPick, offset, onClose)
   menu = menu or buildMenu()
-  menu.options, menu.onPick = options, onPick
+  menu.onClose = nil
+  if menu:IsShown() then menu:Hide() end
+  menu.options, menu.onPick, menu.onClose = options, onPick, onClose
   menu.offset = math.max(0, math.min(tonumber(offset) or 0, #options - MENU_ROWS))
   menu:ClearAllPoints()
   menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
@@ -921,16 +930,132 @@ function UI.biomeMenu(anchor)
   if B.hasOverride(ctx, zoneWide) then
     opts[#opts + 1] = { value = "#reset", text = "|cfff26666Reset to Built-in Biomes|r" }
   end
+  local n = #B.reports()
+  if n > 0 then
+    opts[#opts + 1] = { value = "#send", text = "Send My Fixes to the Author (" .. n .. ")" }
+  end
   UI.openMenu(anchor, opts, function(v)
+    if v == "#send" then UI.biomeChanged = false UI.biomeReport() return end
     if v == "#spot" then UI.biomeZoneWide = false
     elseif v == "#zone" then UI.biomeZoneWide = true
     elseif v == "#reset" then B.edit(ctx, "reset", nil, zoneWide)
     else
       if zoneWide then ctx = { instanceType = "none", zone = ctx.zone, subzone = "" } end
       B.edit(ctx, cur[v] and "remove" or "add", v, zoneWide)
+      UI.biomeChanged = true
     end
     UI.biomeMenu(anchor)
+  end, nil, function()
+    -- after fixing biomes, offer to send the log (unless turned off)
+    if UI.biomeChanged and #B.reports() > 0 and IS.db.biomePrompt ~= false then UI.biomeReport() end
+    UI.biomeChanged = false
   end)
+end
+
+-- "Send Biome Fixes" window: the fix log as text to copy into a GitHub issue.
+function UI.biomeReport()
+  local B = IS.Biomes
+  local p = UI.reportFrame
+  if not p then
+    p = CreateFrame("Frame", "GearSwapperPlusBiomeReport", UIParent)
+    UI.reportFrame = p
+    p:SetSize(520, 330)
+    p:SetPoint("CENTER")
+    p:SetFrameStrata("DIALOG")
+    p:SetToplevel(true)
+    p:EnableMouse(true)
+    p:SetMovable(true)
+    p:RegisterForDrag("LeftButton")
+    p:SetScript("OnDragStart", p.StartMoving)
+    p:SetScript("OnDragStop", p.StopMovingOrSizing)
+    p:SetClampedToScreen(true)
+    fill(p, C.bg)
+    border(p, C.accent)
+    local title = label(p, 13, C.accent)
+    title:SetPoint("TOPLEFT", 12, -10)
+    title:SetText("Send Biome Fixes")
+    local close = button(p, 22, 20, "x", function() p:Hide() end)
+    close:SetPoint("TOPRIGHT", -4, -4)
+    local help = label(p, 11, C.text)
+    help:SetPoint("TOPLEFT", 12, -34)
+    help:SetWidth(496)
+    if help.SetWordWrap then help:SetWordWrap(true) end
+    help:SetJustifyV("TOP")
+    help:SetText("You fixed biomes the built-in table got wrong. Send these to the author so everyone gets them: "
+      .. "click the text, press Ctrl+C, then paste it into a new issue at the address below. Addons can't send anything themselves.")
+
+    local url = CreateFrame("EditBox", nil, p)
+    url:SetSize(496, 20)
+    url:SetPoint("TOPLEFT", 12, -78)
+    url:SetAutoFocus(false)
+    url:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 11, "")
+    url:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+    url:SetTextInsets(6, 6, 0, 0)
+    fill(url, C.panel)
+    border(url, C.line)
+    url:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    url:SetScript("OnMouseUp", function(self) self:SetFocus() self:HighlightText() end)
+    url:SetScript("OnTextChanged", function(self, user) if user then self:SetText(B.REPORT_URL) self:HighlightText() end end)
+    url:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    p.url = url
+
+    local box = CreateFrame("Frame", nil, p)
+    box:SetPoint("TOPLEFT", 12, -106)
+    box:SetPoint("BOTTOMRIGHT", -12, 44)
+    fill(box, C.panel)
+    border(box, C.line)
+    local sf = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
+    sf:SetPoint("TOPLEFT", 6, -6)
+    sf:SetPoint("BOTTOMRIGHT", -26, 6)
+    local text = CreateFrame("EditBox", nil, sf)
+    text:SetMultiLine(true)
+    text:SetAutoFocus(false)
+    text:SetWidth(460)
+    text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 11, "")
+    text:SetTextColor(C.text[1], C.text[2], C.text[3])
+    text:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    text:SetScript("OnMouseUp", function(self) self:SetFocus() self:HighlightText() end)
+    text:SetScript("OnTextChanged", function(self, user) if user then self:SetText(p.report or "") self:HighlightText() end end)
+    text:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    sf:SetScrollChild(text)
+    p.text = text
+
+    local again = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
+    again:SetSize(22, 22)
+    again:SetPoint("BOTTOMLEFT", 8, 12)
+    local againText = label(p, 11, C.muted)
+    againText:SetPoint("LEFT", again, "RIGHT", 2, 0)
+    againText:SetText("Show this after I fix biomes")
+    again:SetScript("OnClick", function(self) IS.db.biomePrompt = self:GetChecked() and true or false end)
+    p.again = again
+
+    local clear = button(p, 90, 22, "Clear Log", function()
+      B.clearReports()
+      p:Hide()
+      IS:Print("biome fix log cleared. Your fixes still apply; only the list to send was cleared.")
+    end)
+    clear:SetPoint("BOTTOMRIGHT", -110, 12)
+    clear:HookScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:AddLine("Clear Log")
+      GameTooltip:AddLine("Use after you've sent it. Your biome fixes keep working.", 1, 1, 1)
+      GameTooltip:Show()
+    end)
+    clear:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    local done = button(p, 90, 22, "Close", function() p:Hide() end)
+    done:SetPoint("BOTTOMRIGHT", -12, 12)
+    if UISpecialFrames then table.insert(UISpecialFrames, "GearSwapperPlusBiomeReport") end
+  end
+  p.report = B.reportText()
+  if p.report == "" then p.report = "No biome fixes logged yet. Use Fix Biomes in the GearSwapper+ window first." end
+  p.url:SetText(B.REPORT_URL)
+  p.url:SetCursorPosition(0)
+  p.text:SetText(p.report)
+  p.again:SetChecked(IS.db.biomePrompt ~= false)
+  p:Show()
+  if p.Raise then p:Raise() end
+  p.text:SetFocus()
+  p.text:HighlightText()
 end
 
 local function drawHere()
