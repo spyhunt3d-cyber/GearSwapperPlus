@@ -1,5 +1,5 @@
 -- UI/Options.lua: an entry in the game's Options > AddOns list with a button
--- that opens the addon's own window (/gsw).
+-- that opens the addon's own window (/gsw) and a few chat settings.
 local _, IS = ...
 IS = IS or {}
 
@@ -28,7 +28,7 @@ function O.register()
   title:SetText("GearSwapper+")
   local sub = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-  sub:SetText("Version " .. IS.version .. ". All settings are in the addon's own window.")
+  sub:SetText("Version " .. IS.version .. ". Rules, outfits and gear sets are in the addon's own window.")
   local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
   b:SetSize(180, 26)
   b:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -16)
@@ -37,6 +37,26 @@ function O.register()
   local hint = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
   hint:SetPoint("LEFT", b, "RIGHT", 10, 0)
   hint:SetText("Or type /gsw.")
+
+  local head = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  head:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -24)
+  head:SetText("Chat")
+  local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+  cb:SetSize(26, 26)
+  cb:SetPoint("TOPLEFT", head, "BOTTOMLEFT", -4, -6)
+  local label = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  label:SetPoint("LEFT", cb, "RIGHT", 4, 1)
+  label:SetText("Show a message for each swap")
+  local note = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+  note:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -4)
+  note:SetText("Only you see it. Warnings, such as a missing item, always show. Same as /gsw quiet. Saved per character.")
+  cb:SetScript("OnClick", function(self)
+    if IS.char then IS.char.quiet = not self:GetChecked() end
+  end)
+  O.swapBox = cb
+  local function sync() cb:SetChecked(not (IS.char and IS.char.quiet)) end
+  f:SetScript("OnShow", sync)
+  sync()
   if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
     Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(f, f.name))
   elseif InterfaceOptions_AddCategory then

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.6 (December 2026)
+
+- Options > AddOns > GearSwapper+ has a "Show a message for each swap" checkbox (same as /gsw quiet, saved per character).
+
 ## 0.8.5 (December 2026)
 
 - **Mounted Speed** in the stats panel: the mount speed bonus from your gear (Carrot on a Stick, riding gloves, Mithril Spurs), and how the selected rule or outfit changes it. Mount speed items add up; run speed items don't.

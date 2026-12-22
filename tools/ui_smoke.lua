@@ -234,4 +234,17 @@ do
 end
 IS.Minimap.build()
 IS.Minimap.toggle()
+do -- options page: swap-message box mirrors char.quiet
+  InterfaceOptions_AddCategory = function() end
+  IS.OptionsPanel.register()
+  local cb = assert(IS.OptionsPanel.swapBox, "options checkbox")
+  local checked = true
+  cb.GetChecked = function() return checked end
+  IS.char.quiet = false
+  checked = false; cb._scripts.OnClick(cb)
+  assert(IS.char.quiet == true, "untick -> quiet")
+  checked = true; cb._scripts.OnClick(cb)
+  assert(IS.char.quiet == false, "tick -> messages on")
+  print("options ok")
+end
 print("ui smoke ok")
