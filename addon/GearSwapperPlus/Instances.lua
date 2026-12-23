@@ -3,20 +3,19 @@
 local _, IS = ...
 IS = IS or {}
 
--- WoW Forever's new instances have no published id: they match by name until
--- picked with "Where I am now" (which saves the id).
+-- Ids checked against the game's Map table (build 1.60.1.71619).
 IS.Instances = {
   { group = "WoW Forever Dungeons", list = {
-    { name = "The Hall of Thanes" },
-    { name = "Ruins of Lordaeron" },
-    { name = "Excavation Site" },
-    { name = "City of Dalaran" },
-    { name = "The Drowned City" },
-    { name = "Krol'dok Stronghold" },
-    { name = "Alcaz Prison" },
-    { name = "Blackmaw Hold" },
-    { name = "The Shaper's Terrace" },
-    { name = "Archimonde's Fall" },
+    { id = 3065, name = "The Hall of Thanes" },
+    { id = 2999, name = "Ruins of Lordaeron" },
+    { id = 2998, name = "Excavation Site: Wetlands" },
+    { id = 2959, name = "City of Dalaran" },
+    { id = 2970, name = "The Drowned City" },
+    { id = 3039, name = "Krol'dok Stronghold" },
+    { id = 2994, name = "Alcaz Prison" },
+    { id = 2974, name = "Blackmaw Hold" },
+    { id = 3001, name = "The Shaper's Terrace" },
+    { id = 3049, name = "Archimonde's Fall" },
   } },
   { group = "WoW Forever Raids", list = {
     { id = 3052, name = "Barrow Deeps" },
@@ -56,9 +55,26 @@ IS.Instances = {
     { id = 489, name = "Warsong Gulch" },
     { id = 529, name = "Arathi Basin" },
     { id = 30,  name = "Alterac Valley" },
-    { name = "Darkspear Islands" },
+    { id = 2997, name = "Darkspear Islands" },
   } },
 }
+
+-- The id for a name in the list. Rules saved before 0.15.2 have only a name for
+-- the new instances, and "Excavation Site" isn't what the game calls it.
+local OLD_NAMES = { ["Excavation Site"] = 2998 }
+local idByName
+function IS.InstanceId(name)
+  if type(name) ~= "string" then return nil end
+  local norm = IS.Biomes.norm
+  if not idByName then
+    idByName = {}
+    for _, g in ipairs(IS.Instances) do
+      for _, e in ipairs(g.list) do idByName[norm(e.name)] = e.id end
+    end
+    for n, id in pairs(OLD_NAMES) do idByName[norm(n)] = id end
+  end
+  return idByName[norm(name)]
+end
 
 function IS.InstanceName(id)
   for _, g in ipairs(IS.Instances) do

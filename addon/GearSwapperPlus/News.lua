@@ -2,6 +2,13 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.15.2", date = "December 2026", items = {
+    "|cffffffffExcavation Site:|r rules for this dungeon now work inside it. The game calls it \"Excavation Site: Wetlands\", so they never matched. Rules you already have start working without changes.",
+    "|cffffffffNew WoW Forever dungeons:|r rules now go by the game's own number instead of the English name, so they work in every language.",
+    "|cffffffffThe Stockade:|r rules for creature types know its humanoids right away.",
+    "|cffffffffItem notes:|r 92 more items show which creature type they're good against, most of them through a set bonus. Some zone notes were missing a place, such as Stratholme for the Horseman's set.",
+    "Biomes were compared with the latest game build and nothing had changed.",
+  } },
   { version = "0.15.1", date = "December 2026", items = {
     "|cffffffffWeapon button for every resource:|r each of the two weapons now lights up on its own rule. Pick mana, health, energy, rage, focus or whatever your bar shows, then above or below, then any number. Mana and health are a percentage; energy, rage and focus are plain points from 1 to 100. A tank can use a shield below 40% health, for example.",
     "Energy and rage only count while your bar shows them, so druids aren't bothered in the wrong form.",

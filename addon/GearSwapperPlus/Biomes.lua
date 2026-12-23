@@ -55,7 +55,7 @@ local ZONES = {
   ["Badlands"] = { "waste", "desert", "mountain" },
   ["Blackrock Mountain"] = { "mountain", "city" },
   ["Blasted Lands"] = { "waste", "desert" },
-  ["Booty Bay"] = { "forest", "city" },
+  ["Booty Bay"] = { "forest", "mountain", "city" },
   ["Burning Steppes"] = { "waste", "mountain" },
   ["Darkshore"] = { "forest", "marsh" },
   ["Darnassus"] = { "forest", "city" },
@@ -67,10 +67,10 @@ local ZONES = {
   ["Dustwallow Marsh"] = { "forest", "marsh" },
   ["Eastern Plaguelands"] = { "forest", "waste", "haunted" },
   ["Elwynn Forest"] = { "forest" },
-  ["Everlook"] = { "city" },
+  ["Everlook"] = { "forest", "snowy", "mountain", "city" },
   ["Felwood"] = { "forest", "waste", "haunted" },
   ["Feralas"] = { "forest", "marsh" },
-  ["Gadgetzan"] = { "city" },
+  ["Gadgetzan"] = { "waste", "desert", "city" },
   ["Gates of Ahn'Qiraj"] = { "desert", "city" },
   ["Gilneas"] = { "forest", "haunted", "city" },
   ["Hillsbrad Foothills"] = { "forest", "mountain" },
@@ -93,7 +93,7 @@ local ZONES = {
   ["Swamp of Sorrows"] = { "forest", "marsh", "haunted" },
   ["Tanaris"] = { "waste", "desert" },
   ["Teldrassil"] = { "forest" },
-  ["Thalanaar"] = { "forest" },
+  ["Thalanaar"] = { "forest", "marsh" },
   ["The Barrens"] = { "waste", "desert", "mountain" },
   ["The Hinterlands"] = { "forest", "mountain" },
   ["Thousand Needles"] = { "desert", "mountain" },
@@ -110,11 +110,11 @@ local ZONES = {
 
 -- Subzones that are their own biome, whatever the zone says.
 local SUBZONES = {
-  ["Manor Mistmantle"] = { "haunted" },   -- forever-codex.com; may be an instance instead
-  ["Booty Bay"] = { "forest", "city" },
-  ["Gadgetzan"] = { "city" },
-  ["Everlook"] = { "city" },
-  ["Thalanaar"] = { "forest" },
+  ["Manor Mistmantle"] = { "forest", "haunted" },   -- the spot in Duskwood; the dungeon is below
+  ["Booty Bay"] = { "forest", "mountain", "city" },
+  ["Gadgetzan"] = { "waste", "desert", "city" },
+  ["Everlook"] = { "forest", "snowy", "mountain", "city" },
+  ["Thalanaar"] = { "forest", "marsh" },
 }
 
 -- Instances (name GetInstanceInfo gives) -> biomes.
@@ -130,6 +130,7 @@ local INSTANCES = {
   ["Dire Maul"] = { "forest", "haunted", "city" },
   ["The Drowned City"] = { "marsh", "haunted", "city" },
   ["Excavation Site"] = { "forest", "marsh" },
+  ["Excavation Site: Wetlands"] = { "forest", "marsh" },
   ["Gnomeregan"] = { "cave", "city" },
   ["The Hall of Thanes"] = { "haunted", "cave", "city" },
   ["Krol'dok Stronghold"] = { "forest", "mountain", "city" },
@@ -163,26 +164,26 @@ local INSTANCES = {
   ["Hyjal Summit"] = { "forest", "mountain" },
   ["The Barrow Deeps"] = { "haunted", "cave" },
   ["Archimonde's Fall"] = { "forest", "mountain" },
-  ["Manor Mistmantle"] = { "haunted" },
+  ["Manor Mistmantle"] = { "haunted", "city" },
 }
 
 -- Named rooms inside instances (forever-codex.com, same build). Inside an
 -- instance, a listed room's biomes replace the instance's own.
 local ROOMS = {
   -- Hyjal Summit
-  ["Southern Peaks"] = { "snowy" },
-  ["The Undergrove"] = { "marsh", "haunted", "cave" },
-  ["Verdant Labyrinth"] = { "haunted" },
+  ["Southern Peaks"] = { "forest", "snowy", "mountain" },
+  ["The Undergrove"] = { "forest", "marsh", "mountain", "haunted", "cave" },
+  ["Verdant Labyrinth"] = { "forest", "mountain", "haunted" },
   -- The Barrow Deeps
-  ["Blackmaw Den"] = { "forest", "marsh" },
-  ["Fungi Forest"] = { "forest", "marsh" },
-  ["Lair of the Seer"] = { "forest", "marsh" },
+  ["Blackmaw Den"] = { "forest", "marsh", "cave" },
+  ["Fungi Forest"] = { "forest", "marsh", "cave" },
+  ["Lair of the Seer"] = { "forest", "marsh", "cave" },
   ["Lucent Grotto"] = { "snowy", "cave" },
-  ["Seat of the Raven"] = { "snowy", "cave" },
+  ["Seat of the Raven"] = { "snowy", "cave", "city" },
   ["Shimmering Cavern"] = { "snowy", "cave" },
-  ["Silken Hollow"] = { "marsh" },
-  ["Vault of Chains"] = { "waste", "cave" },
-  ["Vor'danar Prison"] = { "waste", "cave" },
+  ["Silken Hollow"] = { "marsh", "cave" },
+  ["Vault of Chains"] = { "waste", "cave", "city" },
+  ["Vor'danar Prison"] = { "waste", "cave", "city" },
 }
 
 local function index(t)
@@ -278,7 +279,7 @@ local ENTRANCES = {
   -- new in WoW Forever (outdoor zones from Blizzard's dungeon preview, 20 Oct 2026)
   { 16919, "The Hall of Thanes", 3065, 1 },
   { 16611, "Ruins of Lordaeron", 2999, 85 },
-  { 16732, "Excavation Site", 2998, 11 },
+  { 16732, "Excavation Site: Wetlands", 2998, 11 },
   { 16544, "City of Dalaran", 2959, 36 },
   { 16550, "The Drowned City", 2970, 33 },
   { 16842, "Krol'dok Stronghold", 3039, 16591 },

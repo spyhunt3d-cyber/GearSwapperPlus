@@ -285,18 +285,20 @@ add({
   text = function(v) return type(v) == "table" and (v.name or ("Instance " .. tostring(v.id))) or "?" end,
   same = function(a, b)
     if type(a) ~= "table" or type(b) ~= "table" then return false end
-    if a.id and b.id then return a.id == b.id end
+    local ai, bi = a.id or IS.InstanceId(a.name), b.id or IS.InstanceId(b.name)
+    if ai and bi then return ai == bi end
     return IS.Biomes.norm(a.name) == IS.Biomes.norm(b.name)
   end,
-  -- New WoW Forever instances have no known id yet: they match by name.
+  -- By id; by name for a place the list doesn't have.
   test = function(v, ctx)
     if type(v) ~= "table" then return false end
+    local id = v.id or IS.InstanceId(v.name)
     if ctx.instanceType == "none" then       -- at its door counts (Biomes.entrance)
       if not ctx.entranceID then return false end
-      if v.id == ctx.entranceID then return true end
+      if id == ctx.entranceID then return true end
       return v.name ~= nil and IS.Biomes.norm(v.name) == IS.Biomes.norm(ctx.entranceName)
     end
-    if v.id and ctx.instanceID and ctx.instanceID == v.id then return true end
+    if id and ctx.instanceID and ctx.instanceID == id then return true end
     return v.name ~= nil and IS.Biomes.norm(v.name) == IS.Biomes.norm(ctx.instanceName)
   end,
 })

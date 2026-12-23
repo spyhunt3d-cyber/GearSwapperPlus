@@ -1006,6 +1006,31 @@ test("night: the game's own day/night wins over the clock", function()
   check("hour test still works", C.isNight(23) == true and C.isNight(12) == false)
 end)
 
+test("checked against the game's data (build 1.60.1.71619)", function()
+  load()
+  local Cn, T, M = IS.Conditions, IS.ItemTags, IS.Mobs
+  local def = Cn.byId.instance
+  for _, g in ipairs(IS.Instances) do
+    for _, e in ipairs(g.list) do check("instance has an id: " .. e.name, type(e.id) == "number") end
+  end
+  local inside = { instanceType = "party", instanceID = 2998, instanceName = "Excavation Site: Wetlands" }
+  check("excavation site: old saved rule", def.test({ name = "Excavation Site" }, inside))
+  check("excavation site: new rule", def.test({ id = 2998, name = "Excavation Site: Wetlands" }, inside))
+  check("excavation site: not elsewhere", not def.test({ name = "Excavation Site" }, { instanceType = "party", instanceID = 289, instanceName = "Scholomance" }))
+  check("excavation site: old and new are the same tick", def.same({ name = "Excavation Site" }, { id = 2998, name = "Excavation Site: Wetlands" }))
+  check("new dungeon in another language", def.test({ name = "The Drowned City" }, { instanceType = "party", instanceID = 2970, instanceName = "Die versunkene Stadt" }))
+  check("stockade mobs", M.builtin({ instanceType = "party", instanceID = 34, instanceName = "Stormwind Stockade" }).humanoid)
+  local function tag(id, ctx, text)
+    for _, t in ipairs(T.tags(id, ctx)) do if t.text:find(text, 1, true) then return t end end
+  end
+  local demon = tag(276786, { zone = "", subzone = "", targetType = "Demon" }, "Demon")
+  check("quel'shalla vs demons", demon and demon.on)
+  check("set bonus vs undead", tag(10328, {}, "Undead") ~= nil and tag(23090, {}, "Undead") ~= nil)
+  check("eskhandar claws", tag(18202, {}, "Humanoid") ~= nil and tag(18202, {}, "Night") ~= nil)
+  local ride = tag(284100, { zone = "Stratholme", subzone = "", mounted = true }, "Mounted")
+  check("horseman set in stratholme", ride and ride.on)
+end)
+
 test("item tags: own additions (named zones, mountain pauldrons)", function()
   load()
   local T = IS.ItemTags
@@ -1040,7 +1065,7 @@ test("biomes: raid rooms beat the raid's own biomes", function()
   cur = B.current(ctx)
   check("raid haunted+cave", cur.haunted and cur.cave and not cur.snowy)
   cur = B.current({ instanceType = "raid", instanceName = "Hyjal Summit", zone = "Hyjal Summit", subzone = "Southern Peaks" })
-  check("hyjal room snowy", cur.snowy and not cur.forest)
+  check("hyjal room snowy", cur.snowy and cur.forest and cur.mountain and not cur.haunted)
 end)
 
 test("enchants: read from the item tooltip", function()

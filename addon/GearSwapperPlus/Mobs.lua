@@ -26,6 +26,7 @@ local BUILTIN = {
   ["Shadowfang Keep"] = { "Undead", "Humanoid" },
   ["Blackfathom Deeps"] = { "Humanoid", "Beast" },
   ["The Stockade"] = { "Humanoid" },
+  ["Stormwind Stockade"] = { "Humanoid" },   -- the instance's own name
   ["Gnomeregan"] = { "Mechanical", "Humanoid" },
   ["Razorfen Kraul"] = { "Humanoid", "Beast" },
   ["Scarlet Monastery"] = { "Humanoid", "Undead" },

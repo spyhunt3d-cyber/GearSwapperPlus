@@ -134,7 +134,7 @@ T.ITEMS = {
   [6321]   = { "Silverlaine's Family Seal", zones = { 85, 130, 209 } },
   [6693]   = { "Agamaggan's Clutch", zones = { 17, 400, 491, 722 } },
   [285089] = { "Swamp Roamer's Band", zones = { 15, 8 } },
-  [281598] = { "Rusthowl's Worn Collar", zones = { 616 } },
+  [281598] = { "Rusthowl's Worn Collar", zones = { 616, 16597 } },
   [18706]  = { "Arena Master", zones = { 2177, 3217 } },
   [19024]  = { "Arena Grand Master", zones = { 2177, 3217 } },
   [285331] = { "Mark of the Pack Leader", zones = { 17, 406 }, set = 2 },
@@ -172,9 +172,9 @@ T.MOUNT_ITEMS = {
   [287010] = { "Outrider's Gloves" },
   [274648] = { "The Desert Rose", DESERT },
   [284266] = { "Wintersaber Hide Lined Gloves", zones = { 618 } },
-  [284102] = { "Signet of the Soulless Rider", zones = { 28, 139 }, set = 2 },
-  [284101] = { "Blade of Senseless Slaughter", zones = { 28, 139 }, set = 2 },
-  [284100] = { "Horseman's Unyielding Shroud", zones = { 28, 139 }, set = 2 },
+  [284102] = { "Signet of the Soulless Rider", zones = { 28, 139, 2017 }, set = 2 },
+  [284101] = { "Blade of Senseless Slaughter", zones = { 28, 139, 2017 }, set = 2 },
+  [284100] = { "Horseman's Unyielding Shroud", zones = { 28, 139, 2017 }, set = 2 },
 }
 
 T.DAY_ITEMS = {
@@ -488,6 +488,7 @@ local function areaName(id)
       local ok, v = pcall(C_Map.GetAreaInfo, id)
       if ok and type(v) == "string" and v ~= "" then name = v end
     end
+    if not name and IS.BiomeData then name = IS.BiomeData.NAMES[id] or false end
     areaNames[id] = name
   end
   return areaNames[id] or nil
@@ -505,9 +506,43 @@ local function lower(s) return (tostring(s or ""):lower()) end
 -- (wowhead.com/forever/item=278915)
 T.ITEMS[278915] = T.ITEMS[278915] or { "Pauldrons of Shattered Summits", MOUNTAIN }
 -- Krol'dok Speed: +3% movement speed in Stranglethorn Vale and Riverglades
--- (wowhead.com/forever/spell=1319427). Riverglades has no known area id.
+-- (wowhead.com/forever/spell=1319427)
 for _, id in ipairs({ 279851, 279861, 279862, 279929 }) do
-  T.ITEMS[id] = T.ITEMS[id] or { "Krol'dok Speed", zones = { 33, "Riverglades" } }
+  T.ITEMS[id] = T.ITEMS[id] or { "Krol'dok Speed", zones = { 33, 16591 } }
+end
+
+-- From the game's own item data (build 1.60.1.71619): effects against a creature
+-- type that the tables above don't have.
+T.ITEMS[13544] = T.ITEMS[13544] or { "Spectral Essence", zones = { 2298 } }   -- only works in Caer Darrow
+for id, e in pairs({
+  [276786] = { "Quel'Shalla, the Perfect Darkness", DEMON },
+  [278969] = { "Idol of Primal Attraction", DEMON },
+  [278990] = { "Left Tusk of Umbrinoth", DEMON },
+  [280573] = { "Right Tusk of Umbrinoth", DEMON },
+  [289302] = { "Quel'Serrar", DRAGONKIN },
+}) do T.MONSTER_ITEMS[id] = T.MONSTER_ITEMS[id] or e end
+-- Set bonuses: { name, type, pieces needed, item ids }
+for _, s in ipairs({
+  { "Spirit of Eskhandar", HUMANOID, 2, { 18202, 18203 } },
+  { "Defias Leather", HUMANOID, 3, { 10399, 10400, 10401, 10402, 10403 } },
+  { "Chain of the Scarlet Crusade", UNDEAD, 3, { 10328, 10329, 10330, 10331, 10332, 10333 } },
+  { "Battlegear of Undead Slaying", UNDEAD, 3, { 23087, 23090 } },
+  { "Undead Slayer's Armor", UNDEAD, 3, { 23089, 23093 } },
+  { "Garb of the Undead Slayer", UNDEAD, 3, { 23088, 23092 } },
+  { "Regalia of Undead Cleansing", UNDEAD, 3, { 23085, 23091 } },
+  { "Manaflare Regalia", ELEMENTAL, 4, { 280450, 280451, 280452, 280453, 280454, 280455 } },
+  { "Grimstitch Armor", HUMANOID, 4, { 280872, 280875, 280876, 280877, 280878, 280879 } },
+  { "Demonheart Raiment", DEMON, 4, { 280882, 280883, 280886, 280887, 280888, 280889 } },
+  { "Wildstalker Armor", BEAST, 4, { 280893, 280894, 280895, 280896, 280897, 280898 } },
+  { "Battlegear of Glory", HUMANOID, 4, { 280899, 280900, 280901, 280902, 280903, 280904 } },
+  { "Raiments of Conviction", UNDEAD, 4, { 280919, 280920, 280921, 280922, 280923, 280924 } },
+  { "Justice Battlegear", UNDEAD, 4, { 280925, 280926, 280927, 280928, 280929, 280930 } },
+  { "The Spiritcaller's Rage", ELEMENTAL, 4, { 280952, 280953, 280954, 280955, 280956, 280957 } },
+  { "The Spiritcaller's Storm", ELEMENTAL, 4, { 280958, 280959, 280960, 280961, 280962, 280963 } },
+  { "Grovekeeper Ferocity", DEMON, 4, { 280992, 280993, 280994, 280995, 280996, 280997 } },
+  { "Grovekeeper Eclipse", DEMON, 4, { 280998, 280999, 281000, 281001, 281002, 281003 } },
+}) do
+  for _, id in ipairs(s[4]) do T.MONSTER_ITEMS[id] = T.MONSTER_ITEMS[id] or { s[1], s[2], set = s[3] } end
 end
 
 -- Short biome words for tags.
