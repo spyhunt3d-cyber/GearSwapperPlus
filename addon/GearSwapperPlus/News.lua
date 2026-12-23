@@ -2,6 +2,12 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.15.1", date = "December 2026", items = {
+    "|cffffffffWeapon button for every resource:|r each of the two weapons now lights up on its own rule. Pick mana, health, energy, rage, focus or whatever your bar shows, then above or below, then any number. Mana and health are a percentage; energy, rage and focus are plain points from 1 to 100. A tank can use a shield below 40% health, for example.",
+    "Energy and rage only count while your bar shows them, so druids aren't bothered in the wrong form.",
+    "How long it stays lit after a spell such as Innervate can be changed too.",
+    "The setup window warns you if your two levels overlap.",
+  } },
   { version = "0.15.0", date = "December 2026", items = {
     "|cffffffffWeapon button:|r one button and one key that swaps between a mana regen weapon and a healing weapon, in combat too. Set it up with |cffffd133/gsw weapon|r, or Alt-Click your main hand slot. Off hands are optional.",
     "|cffffffffIt lights up when it's time:|r below 20% mana for the regen weapon, and above 50% to swap back. Change both numbers to what you like.",

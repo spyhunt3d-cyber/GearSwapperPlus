@@ -1548,7 +1548,7 @@ test("weapon button", function()
   load()
   local W, I, o = IS.Weapons, IS.Items, nil
   o = W.opts()
-  check("druid starts with Innervate", o.spells[1] == "Innervate" and o.low == 20 and o.high == 50)
+  check("druid starts with Innervate", o.spells[1] == "Innervate" and o.low.pct == 20 and o.high.pct == 50 and o.low.res == "mana")
   check("not set up", not W.ready() and W.macro("regen") == nil and W.glow() == 0)
   W.setItem("heal", "mh", I.ref(G.inv[16]))
   W.setItem("heal", "oh", I.ref(G.inv[17]))
@@ -1659,6 +1659,57 @@ test("weapon button", function()
   check("ready again", W.evocationReady())
   cls = "DRUID"
   check("not for druids", W.glow(true) == 0)
+
+  -- other resources
+  mana = 1
+  local hp, bar, asked = 0.3, 0, nil
+  UnitHealthPercent = function(_, _, c)
+    local x, v = hp * scale, c.pts[1][2]
+    for _, p in ipairs(c.pts) do if p[1] <= x then v = p[2] end end
+    return v
+  end
+  local realPower = UnitPowerPercent
+  UnitPowerPercent = function(u, power, m, c) asked = power return realPower(u, 0, m, c) end
+  UnitPowerType = function() return bar end
+  o.low = { res = "health", dir = "below", pct = 33 }
+  check("health below 33%", W.glow(true) == 1)
+  hp = 0.34 check("34% health: quiet", W.glow(true) == 0)
+  o.low = { res = "rage", dir = "above", pct = 80 }
+  check("rage in caster form: quiet", W.glow(true) == 0)
+  bar = 1 check("rage above 80%", W.glow(true) == 1 and asked == 1)
+  o.low = { res = "energy", dir = "below", pct = 40 }
+  bar, mana = 3, 0.2 check("energy below 40%", W.glow(true) == 1 and asked == 3)
+  o.low = { res = "auto", dir = "below", pct = 40 }
+  bar = 1 check("current bar", W.glow(true) == 1 and asked == 1)
+  o.low = { res = "mana", dir = "below", pct = 40 }
+  check("mana counts in any form", W.glow(true) == 1 and asked == 0)
+  -- energy, rage and focus are points, not percentages
+  o.low = { res = "energy", dir = "below", pct = 40 }
+  bar = 3
+  local function energy(n, max) UnitPowerMax = function() return max end mana = n / max return W.glow(true) end
+  for _, max in ipairs({ 100, 110, 120 }) do
+    check("39 energy of " .. max, energy(39, max) == 1)
+    check("40 energy of " .. max, energy(40, max) == 0)
+  end
+  o.low.dir = "above" check("above 40: at 40", energy(40, 110) == 1 and energy(39, 110) == 0)
+  o.low.pct = 100 check("full energy", energy(100, 100) == 1 and energy(99, 100) == 0)
+  UnitPowerMax = nil
+  check("texts", W.ruleText({ res = "energy", dir = "below", pct = 40 }) == "energy below 40" and W.ruleText({ res = "mana", dir = "below", pct = 20 }) == "mana below 20%")
+  -- clients that show the numbers
+  C_CurveUtil, UnitPowerPercent, UnitHealthPercent = nil, nil, nil
+  UnitHealth, UnitHealthMax = function() return 200 end, function() return 1000 end
+  o.low = { res = "health", dir = "below", pct = 21 }
+  check("plain numbers", W.glow(true) == 1)
+  UnitHealth, UnitHealthMax, UnitPowerType = nil, nil, nil
+  check("numbers are kept in range", W.setPct(o.low, "120") and o.low.pct == 99 and W.setPct(o.low, 0) and o.low.pct == 1 and not W.setPct(o.low, "abc"))
+  o.low, o.high = { res = "mana", dir = "below", pct = 60 }, { res = "mana", dir = "above", pct = 50 }
+  check("overlap", W.overlap())
+  o.low.pct = 50 check("touching is fine", not W.overlap())
+  o.low.dir = "above" check("same side overlaps", W.overlap())
+  o.high.res = "health" check("different resources", not W.overlap())
+  o.low, o.high = 25, 60
+  W.opts()
+  check("0.15.0 settings carried over", o.low.pct == 25 and o.low.dir == "below" and o.high.pct == 60 and o.high.dir == "above")
 
   -- one key, one job
   local T = IS.Trinkets

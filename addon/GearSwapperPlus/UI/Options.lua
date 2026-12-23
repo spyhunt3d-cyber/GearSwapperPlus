@@ -46,7 +46,7 @@ O.SETTINGS = {
     get = function() return IS.char and IS.Trinkets.anyOn() end,
     set = function(on) if IS.char and IS.TrinketUI then IS.TrinketUI.setAll(on) end end },
   { key = "weapon", label = "Show the weapon button",
-    note = "One key for a mana regen and a healing weapon. Set it up with /gsw weapon. Saved per character.",
+    note = "One key that swaps between two weapons. Set it up with /gsw weapon. Saved per character.",
     get = function() return IS.char ~= nil and IS.Weapons.opts().on == true end,
     set = function(on) if IS.char and IS.WeaponUI then IS.WeaponUI.setShown(on) end end },
   { key = "minimap", label = "Show the minimap button",

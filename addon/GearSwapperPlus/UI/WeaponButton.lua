@@ -1,5 +1,5 @@
--- UI/WeaponButton.lua: one on-screen button that swaps between your regen and
--- healing weapon, and its setup window (/gsw weapon). The big icon is the weapon
+-- UI/WeaponButton.lua: one on-screen button that swaps between your situational
+-- and normal weapon, and its setup window (/gsw weapon). The big icon is the weapon
 -- it swaps to, the small one what you wear. When it lights up: see Weapons.lua.
 --
 -- The button is secure, so anything about it only changes out of combat.
@@ -50,12 +50,12 @@ local function tooltip(b)
     GameTooltip:AddLine("Click to pick your two weapons.", 1, 1, 1)
   else
     local o, to = W.opts(), W.target()
-    GameTooltip:AddLine(to == "regen" and "Swap to Regen Weapon" or "Swap to Healing Weapon")
+    GameTooltip:AddLine(to == "regen" and "Swap to Situational Weapon" or "Swap to Normal Weapon")
     GameTooltip:AddLine(I.name(o[to].mh), 1, 1, 1)
     if o[to].oh then GameTooltip:AddLine(I.name(o[to].oh), 1, 1, 1) end
     if not b.carried then GameTooltip:AddLine("Not in your bags.", 0.95, 0.4, 0.4) end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Lights up below " .. o.low .. "% mana, and above " .. o.high .. "% to swap back.", 0.6, 0.62, 0.66)
+    GameTooltip:AddLine("Lights up at " .. W.ruleText(o.low) .. ", and at " .. W.ruleText(o.high) .. " to swap back.", 0.6, 0.62, 0.66)
     GameTooltip:AddLine("Click: Swap." .. (o.locked and "" or " Drag: Move.") .. " Right-Click: Options.", 0.6, 0.62, 0.66)
   end
   GameTooltip:Show()
@@ -308,12 +308,51 @@ local function picker(parent, w, which, hand)
   return b
 end
 
-local function percent(parent, key, first, last)
-  return control(parent, 90, function(self)
-    local o, opts = W.opts(), {}
-    for v = first(o), last(o), 5 do opts[#opts + 1] = { value = v, text = v .. "%", checked = o[key] == v } end
-    IS.UI.openMenu(self, opts, function(v) o[key] = v U.refresh() end)
+-- a small text box over a control: Enter saves, Esc cancels
+local function ask(anchor, start, save)
+  local e = U.frame.edit
+  e.save = save
+  e:ClearAllPoints()
+  e:SetAllPoints(anchor)
+  e:SetText(start or "")
+  e:Show()
+  e:SetFocus()
+  if e.HighlightText then e:HighlightText() end
+end
+
+local function percent(parent, get, set, flat)
+  return control(parent, 70, function(self)
+    local opts = {}
+    local plain = flat and flat()
+    for v = 5, plain and 100 or 95, 5 do opts[#opts + 1] = { value = v, text = v .. (plain and "" or "%"), checked = get() == v } end
+    table.insert(opts, 1, { value = "type", text = "Type a Number..." })
+    IS.UI.openMenu(self, opts, function(v)
+      if v == "type" then ask(self, tostring(get()), function(t) set((t:gsub("%%", ""))) U.refresh() end)
+      else set(v) U.refresh() end
+    end)
   end)
+end
+
+-- one rule: [Mana] [below] [20%]
+local function rule(parent, key)
+  local g = {}
+  local function r() return W.opts()[key] end
+  g.pct = percent(parent, function() return r().pct end, function(v) W.setPct(r(), v) end, function() return W.isFlat(r().res) end)
+  g.pct:SetPoint("RIGHT", parent, "RIGHT", -13, 0)
+  g.dir = control(parent, 70, function() r().dir = r().dir == "below" and "above" or "below" U.refresh() end)
+  g.dir:SetPoint("RIGHT", g.pct, "LEFT", -6, 0)
+  g.res = control(parent, 110, function(self)
+    local opts = {}
+    for _, x in ipairs(W.RESOURCES) do opts[#opts + 1] = { value = x.value, text = x.text, checked = r().res == x.value } end
+    IS.UI.openMenu(self, opts, function(v) r().res = v W.setPct(r(), r().pct) U.refresh() end)
+  end)
+  g.res:SetPoint("RIGHT", g.dir, "LEFT", -6, 0)
+  function g:Draw()
+    self.res.text:SetText(W.resText(r().res))
+    self.dir.text:SetText(r().dir)
+    self.pct.text:SetText(W.numText(r()))
+  end
+  return g
 end
 
 function U.spellMenu(anchor)
@@ -332,9 +371,7 @@ function U.spellMenu(anchor)
   opts[#opts + 1] = { value = "type", text = "Type a Name..." }
   IS.UI.openMenu(anchor, opts, function(v)
     if v == "type" then
-      f.spellEdit:SetText("")
-      f.spellEdit:Show()
-      f.spellEdit:SetFocus()
+      ask(f.spells, "", function(t) W.addSpell(t) end)
       return
     end
     if v.off then W.removeSpell(v.off) else W.addSpell(v.on) end
@@ -399,7 +436,7 @@ local function buildSetup()
   local r = row("Show the weapon button", "Drag it anywhere. Works in and out of combat.")
   f.on = right(r, tick(r, function() U.setShown(not W.opts().on) U.draw() end))
   f.pick = {}
-  for _, s in ipairs({ { "regen", "Regen weapon", "Spirit or mana per 5 sec" }, { "heal", "Healing weapon", "The one you normally wear" } }) do
+  for _, s in ipairs({ { "regen", "Situational weapon", "Such as spirit, or a shield" }, { "heal", "Normal weapon", "The one you usually wear" } }) do
     r = row(s[2], s[3])
     local oh = right(r, picker(r, 150, s[1], "oh"))
     local mh = picker(r, 190, s[1], "mh")
@@ -407,20 +444,27 @@ local function buildSetup()
     f.pick[#f.pick + 1] = mh
     f.pick[#f.pick + 1] = oh
   end
-  r = row("Light up for the regen weapon", "When your mana drops below")
-  f.low = right(r, percent(r, "low", function() return 5 end, function(o) return o.high - 5 end))
-  r = row("Light up for the healing weapon", "When your mana is back above")
-  f.high = right(r, percent(r, "high", function(o) return o.low + 5 end, function() return 95 end))
+  r = row("Light up for the situational one", "Click each box to change it")
+  f.low = rule(r, "low")
+  r = row("Light up to swap back", "To your normal weapon")
+  f.high = rule(r, "high")
   f.evo = false
   if W.isMage() then
-    r = row("Sooner while Evocation is ready", "Swap first, then cast it. Light up below")
-    f.evo = right(r, percent(r, "evo", function(o) return o.low end, function(o) return o.high - 5 end))
+    r = row("Sooner while Evocation is ready", "Swap first, then cast it. Light up at mana below")
+    f.evo = right(r, percent(r, function() return W.opts().evo end, function(v)
+      local x = { pct = W.opts().evo }
+      if W.setPct(x, v) then W.opts().evo = x.pct end
+    end))
   end
-  r = row("Also light up after these spells", "For 20 seconds after you cast one yourself")
-  f.spells = right(r, control(r, 230, function(self) U.spellMenu(self) end))
-  local e = CreateFrame("EditBox", nil, r)
-  e:SetSize(230, 26)
-  e:SetPoint("RIGHT", r, "RIGHT", -13, 0)
+  r = row("Also light up after these spells", "When you cast one yourself, for this long")
+  f.spells = right(r, control(r, 190, function(self) U.spellMenu(self) end))
+  f.secs = control(r, 60, function(self)
+    local o, opts = W.opts(), {}
+    for _, v in ipairs({ 5, 10, 15, 20, 30, 45, 60 }) do opts[#opts + 1] = { value = v, text = v .. " seconds", checked = o.secs == v } end
+    IS.UI.openMenu(self, opts, function(v) o.secs = v U.draw() end)
+  end)
+  f.secs:SetPoint("RIGHT", f.spells, "LEFT", -6, 0)
+  local e = CreateFrame("EditBox", nil, f)
   e:SetFrameLevel((tonumber(f.spells:GetFrameLevel()) or 1) + 5)
   e:SetAutoFocus(false)
   e:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "")
@@ -430,11 +474,11 @@ local function buildSetup()
   eb:SetAllPoints()
   setColor(eb, C.bg)
   border(e, C.accent)
-  e:SetScript("OnEnterPressed", function(self) W.addSpell(self:GetText()) self:Hide() U.draw() end)
+  e:SetScript("OnEnterPressed", function(self) if self.save then self.save(self:GetText() or "") end self:Hide() U.draw() end)
   e:SetScript("OnEscapePressed", function(self) self:Hide() end)
   e:SetScript("OnEditFocusLost", function(self) self:Hide() end)
   e:Hide()
-  f.spellEdit = e
+  f.edit = e
   r = row("Glow only in combat", "Off: it also lights up between fights")
   f.combat = right(r, tick(r, function() local o = W.opts() o.combatOnly = not o.combatOnly U.refresh() end))
   r = row("Key", "One key swaps back and forth. Right-click removes it.")
@@ -449,7 +493,7 @@ local function buildSetup()
   note:SetPoint("TOPLEFT", 14, -(y + 9))
   note:SetPoint("RIGHT", -14, 0)
   note:SetJustifyH("LEFT")
-  note:SetText("The game only lets you swap weapons in combat yourself, so the button lights up and you press it.\nEach swap in combat costs a global cooldown.")
+  f.note = note
   f:SetSize(WIDTH, y + 46)
   if UISpecialFrames then table.insert(UISpecialFrames, "GearSwapperPlusWeaponSetup") end
   f:Hide()
@@ -462,9 +506,15 @@ function U.draw()
   f.on.mark:SetShown(o.on and true or false)
   f.combat.mark:SetShown(o.combatOnly and true or false)
   for _, p in ipairs(f.pick) do p:Draw() end
-  f.low.text:SetText(o.low .. "%")
-  f.high.text:SetText(o.high .. "%")
-  if f.evo then f.evo.text:SetText(math.min(o.evo, o.high - 5) .. "%") end
+  f.low:Draw()
+  f.high:Draw()
+  if f.evo then f.evo.text:SetText(o.evo .. "%") end
+  f.secs.text:SetText(o.secs .. "s")
+  local bad = W.overlap()
+  local nc = bad and { 0.95, 0.40, 0.40 } or C.muted
+  f.note:SetTextColor(nc[1], nc[2], nc[3])
+  f.note:SetText(bad and "These two levels overlap, so the button would stay lit after a swap and ask you to swap straight back.\nLeave a gap between them, such as below 20% and above 50%."
+    or "The game only lets you swap weapons in combat yourself, so the button lights up and you press it.\nEach swap in combat costs a global cooldown.")
   f.spells.text:SetText(#o.spells > 0 and table.concat(o.spells, ", ") or "Add a spell...")
   f.key.text:SetText(o.key or "Set a key...")
 end

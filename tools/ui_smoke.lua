@@ -504,14 +504,24 @@ do -- weapon button
   W.setKey("F")
   U.apply()
   assert(bound.F == "GearSwapperPlusWeaponKey", "key")
-  for _, c in ipairs({ f.low, f.high, f.spells, f.key, f.combat, f.pick[1], f.pick[2], f.pick[3], f.pick[4] }) do
+  for _, c in ipairs({ f.low.res, f.low.dir, f.low.pct, f.high.res, f.high.dir, f.high.pct, f.secs, f.spells, f.key, f.combat, f.pick[1], f.pick[2], f.pick[3], f.pick[4] }) do
     c._scripts.OnEnter(c) c._scripts.OnLeave(c) c._scripts.OnClick(c, "LeftButton")
   end
-  f.low._scripts.OnClick(f.low) menu(30)
-  assert(W.opts().low == 30, "percent")
+  assert(W.opts().low.dir == "above" and W.opts().high.dir == "below", "direction flips")
+  f.low.dir._scripts.OnClick(f.low.dir) f.high.dir._scripts.OnClick(f.high.dir)
+  f.low.pct._scripts.OnClick(f.low.pct) menu(30)
+  assert(W.opts().low.pct == 30, "percent")
+  f.low.pct._scripts.OnClick(f.low.pct) menu("type")
+  f.edit.GetText = function() return "33%" end
+  f.edit._scripts.OnEnterPressed(f.edit)
+  assert(W.opts().low.pct == 33, "typed percent")
+  f.low.res._scripts.OnClick(f.low.res) menu("health")
+  assert(W.opts().low.res == "health", "resource")
+  f.secs._scripts.OnClick(f.secs) menu(30)
+  assert(W.opts().secs == 30, "seconds")
   f.spells._scripts.OnClick(f.spells) menu("type")
-  f.spellEdit.GetText = function() return "Tranquility" end
-  f.spellEdit._scripts.OnEnterPressed(f.spellEdit)
+  f.edit.GetText = function() return "Tranquility" end
+  f.edit._scripts.OnEnterPressed(f.edit)
   assert(W.spellIndex("tranquility"), "typed spell")
   menu({ off = "Tranquility" })
   assert(not W.spellIndex("tranquility"), "spell removed")

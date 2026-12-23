@@ -1,11 +1,12 @@
 -- Weapons.lua: the logic behind the weapon button (UI/WeaponButton.lua draws it).
--- Two weapon sets, one for mana regen and one for healing. The button lights up
--- when it's time to swap; your click or key does the swap, because the game
--- doesn't let an addon change weapons in combat on its own.
+-- Two weapon sets: "regen" is the situational one (spirit, mp5, a shield...) and
+-- "heal" the normal one. Each lights the button up at a level you pick of your
+-- mana, health, energy or rage; your click or key does the swap, because the
+-- game doesn't let an addon change weapons in combat on its own.
 --
--- Your current mana is hidden from addons. The game itself compares it with the
--- numbers you picked (a step curve) and hands back a glow strength we can pass
--- on but never read.
+-- Your current mana, health and so on are hidden from addons. The game itself
+-- compares them with your numbers (a step curve) and hands back a glow strength
+-- we can pass on but never read.
 local _, IS = ...
 IS = IS or {}
 
@@ -16,7 +17,6 @@ local I, S, E = IS.Items, IS.Slots, IS.Engine
 
 local INNERVATE, EVOCATION = 29166, 12051
 local EVOCATION_CD = 480
-W.TRIGGER = 20        -- seconds the button stays lit after a listed spell (Innervate's length)
 W.recent = {}         -- names of spells you cast this session, newest first
 
 local function now() return (GetTime and GetTime()) or 0 end
@@ -36,13 +36,17 @@ end
 local function class() return UnitClass and select(2, UnitClass("player")) end
 function W.isMage() return class() == "MAGE" end
 
--- Settings, per character: { on, key, x, y, scale, locked, combatOnly, low, high,
--- evo, spells = { name }, regen = { mh, oh }, heal = { mh, oh } }
+-- Settings, per character: { on, key, x, y, scale, locked, combatOnly,
+-- low, high = { res, dir, pct } (when the regen / heal set lights up; pct is
+-- plain points for energy, rage and focus), evo,
+-- secs, spells = { name }, regen = { mh, oh }, heal = { mh, oh } }
 function W.opts()
   local c = IS.char
   c.weapons = c.weapons or {}
   local o = c.weapons
-  o.scale, o.low, o.high, o.evo = o.scale or 1, o.low or 20, o.high or 50, o.evo or 40
+  o.scale, o.evo, o.secs = o.scale or 1, o.evo or 40, o.secs or 20
+  if type(o.low) ~= "table" then o.low = { res = "mana", dir = "below", pct = tonumber(o.low) or 20 } end   -- 0.15.0 had just a number
+  if type(o.high) ~= "table" then o.high = { res = "mana", dir = "above", pct = tonumber(o.high) or 50 } end
   o.regen, o.heal = o.regen or {}, o.heal or {}
   if not o.spells then
     o.spells = {}
@@ -173,15 +177,78 @@ local function curve(pct, above)
   return curves[key]
 end
 
--- 1 or 0, possibly hidden: only ever hand this to SetAlpha.
-local function manaStep(pct, above)
+W.RESOURCES = {
+  { value = "mana",   text = "Mana",   power = 0 },
+  { value = "health", text = "Health" },
+  { value = "energy", text = "Energy", power = 3, form = true, flat = true },
+  { value = "rage",   text = "Rage",   power = 1, form = true, flat = true },
+  { value = "focus",  text = "Focus",  power = 2, form = true, flat = true },
+  { value = "auto",   text = "Current Bar" },      -- whatever your bar shows in this form
+}
+local RES = {}
+for _, r in ipairs(W.RESOURCES) do RES[r.value] = r end
+function W.resText(v) return (RES[v] or RES.mana).text end
+
+local function barPower()
+  local t = UnitPowerType and UnitPowerType("player")
+  if type(t) == "number" and not secret(t) then return t end
+end
+
+-- "20%" for mana and health, "40" for energy, rage and focus (and "Current Bar",
+-- which can be either)
+function W.isFlat(res) return res == "auto" or (RES[res] or RES.mana).flat == true end
+function W.numText(r) return r.pct .. (W.isFlat(r.res) and "" or "%") end
+-- "mana below 20%", "energy below 40"
+function W.ruleText(r) return W.resText(r.res):lower() .. " " .. r.dir .. " " .. W.numText(r) end
+
+-- Points of a power as a percentage of its maximum (talents can raise that above
+-- 100). Half a point less, so 40 itself never falls on the wrong side.
+local function pointsToPct(points, power)
+  local max = UnitPowerMax and UnitPowerMax("player", power)
+  if type(max) ~= "number" or secret(max) or max <= 0 then max = 100 end
+  return math.max(0.1, (points - 0.5) / max * 100)
+end
+
+-- Would both weapons ask for each other at the same level? Then it never goes dark.
+function W.overlap()
+  local a, b = W.opts().low, W.opts().high
+  if a.res ~= b.res then return false end
+  if a.dir == b.dir then return true end
+  local below, above = a.dir == "below" and a or b, a.dir == "below" and b or a
+  return below.pct > above.pct
+end
+
+function W.setPct(rule, v)
+  v = tonumber(v)
+  if not v then return false end
+  rule.pct = math.max(1, math.min(W.isFlat(rule.res) and 100 or 99, math.floor(v + 0.5)))
+  return true
+end
+
+-- Does the rule apply now? 1 or 0, possibly hidden: only ever hand this to SetAlpha.
+local function step(rule, pct)
+  local res, above = RES[rule.res] or RES.mana, rule.dir == "above"
+  pct = pct or rule.pct
+  local power = res.power
+  if rule.res == "auto" then power = barPower() or 0 end
+  -- energy and rage only mean something while your bar shows them (druid forms)
+  if res.form then
+    local bar = barPower()
+    if bar and bar ~= power then return 0 end
+  end
+  if power and power ~= 0 then pct = pointsToPct(pct, power) end
   local c = curve(pct, above)
-  if c and UnitPowerPercent then
-    local ok, v = pcall(UnitPowerPercent, "player", 0, false, c)
+  if c then
+    local ok, v
+    if rule.res == "health" then
+      if UnitHealthPercent then ok, v = pcall(UnitHealthPercent, "player", false, c) end
+    elseif UnitPowerPercent then ok, v = pcall(UnitPowerPercent, "player", power, false, c) end
     if ok and type(v) == "number" then return v end
   end
-  -- a client that shows mana
-  local cur, max = UnitPower and UnitPower("player", 0), UnitPowerMax and UnitPowerMax("player", 0)
+  -- a client that shows the numbers
+  local cur, max
+  if rule.res == "health" then cur, max = UnitHealth and UnitHealth("player"), UnitHealthMax and UnitHealthMax("player")
+  else cur, max = UnitPower and UnitPower("player", power), UnitPowerMax and UnitPowerMax("player", power) end
   if secret(cur) or secret(max) or type(cur) ~= "number" or type(max) ~= "number" or max <= 0 then return 0 end
   local below = cur / max < pct / 100
   return (above and not below or not above and below) and 1 or 0
@@ -207,6 +274,18 @@ end
 
 function W.triggered() return W.litUntil ~= nil and now() < W.litUntil end
 
+-- Mage with Evocation ready: the higher level to light up at, else nil.
+function W.usesEvocation() local r = W.opts().low return W.isMage() and r.res == "mana" and r.dir == "below" end
+function W.evoPct()
+  local o, pct = W.opts(), W.opts().evo
+  if o.high.res == "mana" and o.high.dir == "above" then pct = math.min(pct, o.high.pct) end
+  return pct
+end
+function W.soonerPct()
+  if not W.usesEvocation() or W.evoPct() <= W.opts().low.pct then return nil end
+  return W.evocationReady() and W.evoPct() or nil
+end
+
 -- How strongly the button glows: 0, 1 or a hidden number for SetAlpha.
 function W.glow(carried)
   local o = W.opts()
@@ -217,12 +296,10 @@ function W.glow(carried)
   if UnitChannelInfo and UnitChannelInfo("player") then return 0 end
   if W.worn() == "regen" then
     if W.triggered() then return 0 end      -- Innervate still running: keep the regen weapon
-    return manaStep(o.high, true)
+    return step(o.high)
   end
   if W.triggered() then return 1 end
-  local low = o.low
-  if o.evo > low and W.evocationReady() then low = math.min(o.evo, o.high - 5) end
-  return manaStep(low, false)
+  return step(o.low, W.soonerPct())
 end
 
 ----------------------------------------------------------------------
@@ -263,7 +340,7 @@ function W.onCast(id)
     local me = UnitName("player")
     if me and norm(sentTo) ~= norm(me) and norm(sentTo):match("^[^%-]+") ~= norm(me) then return end
   end
-  W.litUntil = now() + W.TRIGGER
+  W.litUntil = now() + W.opts().secs
 end
 
 ----------------------------------------------------------------------

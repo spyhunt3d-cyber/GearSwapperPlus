@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.1 (December 2026)
+
+- **Weapon button for every resource:** each of the two weapons now lights up on its own rule. Pick mana, health, energy, rage, focus or whatever your bar shows, then above or below, then any number. Mana and health are a percentage; energy, rage and focus are plain points from 1 to 100. A tank can use a shield below 40% health, for example.
+- Energy and rage only count while your bar shows them, so druids aren't bothered in the wrong form.
+- How long it stays lit after a spell such as Innervate can be changed too.
+- The setup window warns you if your two levels overlap.
+
 ## 0.15.0 (December 2026)
 
 - **Weapon button:** one button and one key that swaps between a mana regen weapon and a healing weapon, in combat too. Set it up with `/gsw weapon`, or Alt-Click your main hand slot. Off hands are optional.
