@@ -317,6 +317,24 @@ do -- Ask First button, tracking menu, mob types
   GetInstanceInfo = oldII
   print("ask/tracking/mobs ok")
 end
+do -- why a rule's gear isn't on
+  local E, f = IS.Engine, IS.UI.frame
+  local r = IS.Rules.new("Why")
+  IS.UI.sel = r.id
+  local real, real2 = E.blocked, IS.Rules.moveAbove
+  local moved
+  IS.Rules.moveAbove = function(a, b) moved = b end
+  E.blocked = function() return "rule", { id = 77, name = "PVP" }, { 14, 1, 2 } end
+  IS.UI:Refresh()
+  f.whyBtn._scripts.OnClick(f.whyBtn)
+  assert(moved == 77, "move above")
+  E.blocked = function() return "hand", nil, { 14 } end
+  IS.UI:Refresh()
+  f.whyBtn._scripts.OnClick(f.whyBtn)
+  E.blocked, IS.Rules.moveAbove = real, real2
+  IS.Rules.delete(r.id)
+  IS.UI:Refresh()
+end
 do -- trinket buttons
   local B, T = IS.TrinketUI, IS.Trinkets
   local bound = {}

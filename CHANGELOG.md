@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.1 (December 2026)
+
+- **Several places in one rule:** a rule listing two zones, or a zone and a dungeon, never applied under Match All, because you can't be in both at once. Now being in any one of them is enough, and the list shows "or" in front of them. Everything else in the rule still has to match.
+- **See why gear isn't on:** select a rule that applies here, and the bottom of the window tells you if a higher rule keeps its slots, or if you changed them by hand. One click fixes it: Move Above It, or Use Rule's Gear.
+- **Swaps after a loading screen:** entering a dungeon could use up all three tries and leave your old gear on. It now starts over after loading, and keeps retrying for a few minutes.
+- **Here button:** for a Zone condition it now asks whether you mean the whole zone or only the part you're standing in. It used to pick the smaller part.
+- Extra spaces around a typed zone name don't matter any more, and long names show from the start.
+
 ## 0.14.0 (December 2026)
 
 - **Flyout side:** choose where a trinket button's flyout opens. Right-click a button > Flyout Side: Left, Right, Above, Below or Automatic. Automatic now opens beside the button when your two trinkets are stacked, so it no longer covers the other one.

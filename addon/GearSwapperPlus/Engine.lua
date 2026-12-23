@@ -19,7 +19,8 @@ IS.Engine = E
 local S, I, Cond = IS.Slots, IS.Items, IS.Conditions
 
 local TOUCH_WINDOW = 3   -- seconds: equipment changes in a slot we just moved are ours
-local MAX_TRIES = 3      -- attempts per slot and item before giving up until things change
+local MAX_TRIES = 3      -- quick attempts per slot and item (a loading screen or lag can eat them all)
+local RETRIES = 5        -- then this many more, 10, 20, 40... seconds apart, until things change
 
 E.touched = {}   -- [inv] = time until which changes there are our own
 E.override = {}  -- [inv] = id of the rule the player overrode by hand
@@ -190,6 +191,13 @@ local function touch(inv, t)
   if inv == 16 then E.touched[17] = t elseif inv == 17 then E.touched[16] = t end
 end
 
+-- Quick attempts didn't work: try once more after a while, each wait twice as long.
+function E.retryLater(t)
+  local wait = 10 * 2 ^ math.max(0, t.n - MAX_TRIES)
+  t.at = now() + wait
+  if C_Timer and C_Timer.After then C_Timer.After(wait + 0.1, function() E.schedule(0) end) end
+end
+
 -- Issue one move. Returns true if the move was sent.
 function E.move(inv, w, taken)
   if ClearCursor then ClearCursor() end
@@ -224,6 +232,36 @@ local function locked(inv, w)
   if not loc then return false end
   if loc.inv then return I.invLocked(loc.inv) end
   return I.bagLocked(loc.bag, loc.slot)
+end
+
+-- Why an active rule's gear isn't on, for the window. Returns
+-- "rule", rule, slots: a higher rule (or an outfit worn by hand) sets them too
+-- "hand", nil, slots: you changed them by hand while the rule was on
+function E.blocked(rule)
+  local on = false
+  for _, r in ipairs(E.active) do if r == rule then on = true end end
+  if not on then return nil end
+  local mine = IS.Rules.ruleSlots(rule)
+  local byRule, first, byHand = {}, nil, {}
+  for _, s in ipairs(S.LIST) do
+    local ref, c = mine[s.id], E.claims[s.id]
+    if ref and c and c.rule ~= rule then
+      if not I.sameRef(ref, c.item) then byRule[c.rule] = byRule[c.rule] or {} table.insert(byRule[c.rule], s.id) end
+    elseif ref and c and E.override[s.id] == rule.id then
+      byHand[#byHand + 1] = s.id
+    end
+  end
+  for _, r in ipairs(E.active) do
+    if byRule[r] then first = r break end   -- the highest one
+  end
+  if first then return "rule", first, byRule[first] end
+  if #byHand > 0 then return "hand", nil, byHand end
+end
+
+-- Forget what was changed by hand in a rule's slots: the rule's gear goes on.
+function E.clearHand(rule)
+  for inv, id in pairs(E.override) do if id == rule.id then E.override[inv] = nil end end
+  E.schedule(0)
 end
 
 -- Work out where each wanted item is, then move what's wrong.
@@ -302,7 +340,11 @@ function E.apply(want)
     elseif w and not w.done and (w.item.empty or w.loc) then
       local key = w.item.empty and "empty" or w.item.key
       local t = E.tries[inv]
-      if t and t.key == key and t.n >= MAX_TRIES then
+      if t and t.key == key and t.n >= MAX_TRIES and now() < (t.at or 0) then
+        -- waiting for the next retry (E.retryLater)
+      elseif t and t.key == key and t.n >= MAX_TRIES and not t.at then
+        E.retryLater(t)
+      elseif t and t.key == key and t.n >= MAX_TRIES + RETRIES then
         warnOnce("stuck:" .. inv .. ":" .. key, "couldn't put " .. I.name(w.item) .. " in " .. S.name(inv) .. ". Trying again when something changes.")
       elseif combat and not S.WEAPON[inv] then
         heldCombat = heldCombat + 1
@@ -316,6 +358,7 @@ function E.apply(want)
         if w.loc and w.loc.inv then moved[w.loc.inv] = true end
         if not t or t.key ~= key then t = { key = key, n = 0 } E.tries[inv] = t end
         t.n = t.n + 1
+        if t.n > MAX_TRIES then E.retryLater(t) end
         if t.n == 1 and not w.item.empty then
           local who = w.rule and w.rule.name or IS:Set().name
           said[who] = said[who] or {}
@@ -519,6 +562,9 @@ f:SetScript("OnEvent", function(_, event, a1)
     E.tick()
   elseif event == "PLAYER_REGEN_ENABLED" then
     E.schedule(0)
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    E.tries = {}           -- swaps refused around a loading screen don't count
+    E.schedule(1)
   else
     E.schedule(0.2)
   end

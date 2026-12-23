@@ -1266,5 +1266,102 @@ test("forms: ghost wolf, vanish", function()
   UnitClass, GetShapeshiftFormID, GetShapeshiftForm = nil, nil, oldForm
 end)
 
+test("rules: two zones and a dungeon, below a full PvP set", function()
+  G.inv[13], G.inv[14], G.inv[1] = link(100), link(101), link(500)
+  G.bags[0][1] = link(102)
+  G.zone, G.subzone = "Western Plaguelands", "The Bulwark"
+  load()
+  local R, C, E = IS.Rules, IS.Conditions, IS.Engine
+  local pvp = R.new("PVP")
+  R.addCondition(pvp, "group") R.setCondition(pvp, 1, "solo")
+  R.captureWorn(pvp)
+  local p = R.new("Plaguelands")
+  R.addCondition(p, "zone") R.setCondition(p, 1, "Western Plaguelands ")
+  R.addCondition(p, "zone") R.setCondition(p, 2, "eastern plaguelands")
+  R.addCondition(p, "instance") R.setCondition(p, 3, { { id = 289, name = "Scholomance" }, { id = 329, name = "Stratholme" } })
+  R.setSlot(p, 14, link(102))
+  settle(5)
+  check("applies in one of its zones", C.matches(p, C.context()))
+  check("the higher rule still has the slot", wears(14) == 101)
+  local why, other, slots = E.blocked(p)
+  check("says which rule keeps it", why == "rule" and other == pvp and #slots == 1 and slots[1] == 14)
+  R.moveAbove(p.id, other.id)
+  settle(5)
+  check("trinket on after moving up", wears(14) == 102 and E.blocked(p) == nil, wears(14))
+  check("only that slot", wears(13) == 100 and wears(1) == 500)
+  G.zone, G.subzone = "Eastern Plaguelands", ""
+  settle(1) E.schedule(0) settle(5)
+  check("stays on in the other zone", wears(14) == 102)
+  G.zone = "Tirisfal Glades"
+  E.schedule(0) settle(5)
+  check("off elsewhere", wears(14) == 101, wears(14))
+  G.instance = { "Scholomance", "party", 1, "", 5, 0, false, 289 }
+  G.zone = "Scholomance"
+  E.schedule(0) settle(5)
+  check("on in the dungeon", wears(14) == 102, wears(14))
+  -- changed by hand while the rule is on
+  IS.Trinkets.pick(14, IS.Items.ref(link(101)))
+  settle(8)
+  check("by hand is respected and explained", wears(14) == 101 and E.blocked(p) == "hand", wears(14))
+  E.clearHand(p)
+  settle(5)
+  check("rule's gear again", wears(14) == 102 and E.blocked(p) == nil)
+end)
+
+test("rules: which places are an or", function()
+  G.zone, G.subzone = "Western Plaguelands", "The Bulwark"
+  load()
+  local R, C = IS.Rules, IS.Conditions
+  local r = R.new("x")
+  local function add(t, v) R.addCondition(r, t) R.setCondition(r, #r.conditions, v) end
+  add("zone", "Western Plaguelands") add("zone", "The Bulwark")
+  check("zone and subzone: both", C.matches(r, C.context()) and not C.isOr(r, 2))
+  G.subzone = "Andorhal"
+  check("elsewhere in the zone: no", not C.matches(r, C.context()))
+  R.setCondition(r, 2, "Eastern Plaguelands")
+  check("two zones: or", C.matches(r, C.context()) and C.isOr(r, 2) and not C.isOr(r, 1))
+  add("mounted")
+  check("the rest still has to match", not C.matches(r, C.context()))
+  G.mounted = true
+  check("mounted there", C.matches(r, C.context()))
+  R.toggleNegate(r, 2)
+  check("Not is never an or", not C.isOr(r, 2) and C.matches(r, C.context()))
+  R.toggleNegate(r, 1)
+  check("Not here", not C.matches(r, C.context()))
+  G.mounted = false
+  G.subzone = "The Bulwark"
+  local o = C.byId.zone.hereOptions()
+  check("here offers zone first", C.byId.zone.here() == "Western Plaguelands" and o[1].value == "Western Plaguelands" and o[2].value == "The Bulwark")
+end)
+
+test("engine: refused swaps are retried", function()
+  G.inv[14] = link(101)
+  G.bags[0][1] = link(102)
+  load()
+  local R, E = IS.Rules, IS.Engine
+  local r = R.new("Mounted") R.addCondition(r, "mounted") R.setSlot(r, 14, link(102))
+  settle(5)
+  local real, tries, refuse = EquipCursorItem, 0, true
+  EquipCursorItem = function(inv) tries = tries + 1 if refuse then ClearCursor() return end return real(inv) end
+  G.mounted = true
+  E.schedule(0) settle(8)
+  check("three quick tries", tries == 3 and wears(14) == 101, tries)
+  refuse = false
+  settle(10)
+  check("on at the next retry", wears(14) == 102, tostring(tries))
+  -- never works: it stops in the end
+  G.mounted = false
+  E.schedule(0) settle(8)
+  refuse, tries = true, 0
+  G.mounted = true
+  E.schedule(0) settle(2000)
+  check("gives up after a while", tries == 8, tries)
+  refuse = false
+  fire("PLAYER_ENTERING_WORLD")
+  settle(5)
+  check("a loading screen starts over", wears(14) == 102)
+  EquipCursorItem = real
+end)
+
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

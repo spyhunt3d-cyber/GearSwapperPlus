@@ -709,7 +709,7 @@ local function drawConditions(rule)
       row.notBtn.text:SetText(flag and (c.negate and "No" or "Yes") or (c.negate and "Not" or "Is"))
       row.notBtn.color = c.negate and C.red or C.muted
       textColor(row.notBtn.text, row.notBtn.color)
-      row.label:SetText(def and def.label or c.type)
+      row.label:SetText((Cond.isOr(rule, i) and "|cff9499a6or|r " or "") .. (def and def.label or c.type))
       row.valueBtn:Hide()
       row.edit:Hide()
       row.here:Hide()
@@ -719,7 +719,10 @@ local function drawConditions(rule)
         textColor(row.valueBtn.text, Cond.isBlank(def, c.value) and C.muted or C.text)
       elseif def and def.kind == "text" then
         row.edit:Show()
-        if not row.edit:HasFocus() then row.edit:SetText(c.value or "") end
+        if not row.edit:HasFocus() then
+          row.edit:SetText(c.value or "")
+          row.edit:SetCursorPosition(0)     -- show the start of a long name
+        end
         if def.here then row.here:Show() end
       end
     else
@@ -855,11 +858,23 @@ local function buildConditions(f)
       if r then Rl.setCondition(r, row.index, text) end
     end)
     row.edit:SetPoint("LEFT", row.notBtn, "RIGHT", 4, 0)
-    row.here = button(row, 40, 22, "Here", function()
+    row.edit:SetScript("OnEnter", function(self)
+      if (self:GetText() or "") == "" then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(self:GetText(), 1, 1, 1)
+      GameTooltip:Show()
+    end)
+    row.edit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row.here = button(row, 40, 22, "Here", function(self)
       local r = selRule()
       local c = r and r.conditions[row.index]
       local def = c and Cond.byId[c.type]
-      if def and def.here then Rl.setCondition(r, row.index, def.here() or "") end
+      local opts = def and def.hereOptions and def.hereOptions() or {}
+      if #opts > 1 then
+        UI.openMenu(self, opts, function(v) Rl.setCondition(r, row.index, v) end)
+      elseif def and def.here then
+        Rl.setCondition(r, row.index, def.here() or "")
+      end
     end)
     row.here:SetPoint("LEFT", row.edit, "RIGHT", 4, 0)
     row.here:SetScript("OnEnter", function(self)
@@ -2007,6 +2022,46 @@ local function buildStatus(f)
   f.status:SetPoint("RIGHT", -160, 0)
   f.statusRight = label(bar, 11, C.muted, "RIGHT")
   f.statusRight:SetPoint("RIGHT", -28, 0)   -- clear of the scale grip
+  -- the selected rule applies but its gear isn't on: say why, with a fix
+  f.whyBtn = button(bar, 124, 18, "", function()
+    local r = selRule()
+    local why, other = nil, nil
+    if r then why, other = IS.Engine.blocked(r) end
+    if why == "hand" then IS.Engine.clearHand(r)
+    elseif why == "rule" and other.outfitWorn then Rl.wear(nil)
+    elseif why == "rule" then Rl.moveAbove(r.id, other.id) end
+  end)
+  f.whyBtn:SetPoint("RIGHT", -28, 0)
+  f.whyBtn:Hide()
+end
+
+-- "Trinket 2", "Head and Neck", "Head, Neck and 3 more"
+local function slotNames(slots)
+  local n = {}
+  for i = 1, math.min(#slots, 2) do n[i] = S.name(slots[i]) end
+  if #slots > 2 then return table.concat(n, ", ") .. " and " .. (#slots - 2) .. " more" end
+  return table.concat(n, " and ")
+end
+
+-- The selected rule applies but doesn't get to dress you. Returns true if shown.
+local function drawWhy()
+  local f, r = UI.frame, selRule()
+  local why, other, slots
+  if r then why, other, slots = IS.Engine.blocked(r) end
+  f.whyBtn:SetShown(why ~= nil)
+  f.statusRight:SetShown(why == nil)
+  if not why then return false end
+  if why == "hand" then
+    f.status:SetText("|cffffd133You changed " .. slotNames(slots) .. " by hand, so this rule leaves it alone.|r")
+    f.whyBtn.text:SetText("Use Rule's Gear")
+  elseif other.outfitWorn then
+    f.status:SetText("|cffffd133The outfit you put on by hand keeps " .. slotNames(slots) .. ".|r")
+    f.whyBtn.text:SetText("Take Outfit Off")
+  else
+    f.status:SetText("|cffffd133Active, but " .. other.name .. " is higher in the list and keeps " .. slotNames(slots) .. ".|r")
+    f.whyBtn.text:SetText("Move Above It")
+  end
+  return true
 end
 
 local function drawStatus()
@@ -2027,6 +2082,7 @@ local function drawStatus()
   f.pauseBtn.text:SetText(IS.char.paused and "Paused" or "Running")
   f.pauseBtn.color = IS.char.paused and C.red or C.green
   textColor(f.pauseBtn.text, f.pauseBtn.color)
+  drawWhy()
 end
 
 ----------------------------------------------------------------------

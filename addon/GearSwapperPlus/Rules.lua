@@ -44,6 +44,18 @@ function R.move(id, delta)
   return true
 end
 
+-- Move a rule to just above another one.
+function R.moveAbove(id, otherId)
+  local list = IS.char.rules
+  local rule, i = R.get(id)
+  local _, j = R.get(otherId)
+  if not i or not j or i < j then return false end
+  table.remove(list, i)
+  table.insert(list, j, rule)
+  changed()
+  return true
+end
+
 function R.rename(rule, name)
   name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
   if name == "" then return end

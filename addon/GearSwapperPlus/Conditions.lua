@@ -116,16 +116,18 @@ function C.context()
   ctx.subzone = (GetSubZoneText and GetSubZoneText()) or ""
   ctx.zoneText = (GetZoneText and GetZoneText()) or ""
   ctx.minimap = (GetMinimapZoneText and GetMinimapZoneText()) or ""
-  -- if the game hides where you are from addons, the last known place stands
-  local hidden = false
+  -- what the game hides from addons keeps its last known value; what it still
+  -- shows counts, and a hidden subzone is dropped once the place around it changed
+  local hidden = {}
   for _, k in ipairs(PLACE) do
-    if issecretvalue and issecretvalue(ctx[k]) then hidden = true end
+    if issecretvalue and issecretvalue(ctx[k]) then hidden[k] = true ctx[k] = lastPlace[k] end
   end
-  if hidden then
-    for _, k in ipairs(PLACE) do ctx[k] = lastPlace[k] end
-  else
-    for _, k in ipairs(PLACE) do lastPlace[k] = ctx[k] end
+  if ctx.zone ~= lastPlace.zone or ctx.instanceID ~= lastPlace.instanceID then
+    for _, k in ipairs({ "subzone", "zoneText", "minimap" }) do
+      if hidden[k] then ctx[k] = "" end
+    end
   end
+  for _, k in ipairs(PLACE) do lastPlace[k] = ctx[k] end
   ctx.mounted = (IsMounted and IsMounted()) and true or false
   ctx.taxi = (UnitOnTaxi and UnitOnTaxi("player")) and true or false
   ctx.resting = (IsResting and IsResting()) and true or false
@@ -304,10 +306,19 @@ add({
 -- Zone or subzone name, as the game shows it (case doesn't matter).
 add({
   id = "zone", label = "Zone", kind = "text",
-  here = function() local ctx = C.context() return ctx.subzone ~= "" and ctx.subzone or ctx.zone end,
+  -- the whole zone or just this part of it: the player picks
+  hereOptions = function()
+    local ctx = C.context()
+    local out = { { value = ctx.zone, text = ctx.zone .. " (whole zone)" } }
+    if ctx.subzone ~= "" and ctx.subzone ~= ctx.zone then
+      out[2] = { value = ctx.subzone, text = ctx.subzone .. " (only this part)" }
+    end
+    return out
+  end,
+  here = function() return C.context().zone end,
   text = function(v) return v end,
   test = function(v, ctx)
-    local s = lower(v)
+    local s = lower(v):gsub("^%s+", ""):gsub("%s+$", "")
     if s == "" then return false end
     return s == lower(ctx.zone) or s == lower(ctx.subzone)
   end,
@@ -489,7 +500,27 @@ function C.test(cond, ctx)
   return r
 end
 
--- A rule with no conditions never applies.
+-- Conditions naming a place you can only be in one of: a dungeon or raid, or a
+-- whole outdoor zone. (A subzone isn't one: it can be true with its zone.)
+function C.isArea(c)
+  local def = C.byId[c.type]
+  if not def or c.negate or C.isBlank(def, c.value) then return false end
+  return c.type == "instance" or (c.type == "zone" and IS.Biomes.isZone(c.value))
+end
+
+-- Is this condition an "or" to an earlier one? Only in Match All rules, where
+-- two such places could never be true together.
+function C.isOr(rule, index)
+  local list = rule.conditions or {}
+  if rule.match == "any" or not list[index] or not C.isArea(list[index]) then return false end
+  for i = 1, index - 1 do
+    if C.isArea(list[i]) then return true end
+  end
+  return false
+end
+
+-- A rule with no conditions never applies. Match All: every condition, except
+-- that being in any one of the places listed is enough.
 function C.matches(rule, ctx)
   local list = rule.conditions or {}
   if #list == 0 then return false end
@@ -499,10 +530,16 @@ function C.matches(rule, ctx)
     end
     return false
   end
+  local places, there = false, false
   for _, c in ipairs(list) do
-    if not C.test(c, ctx) then return false end
+    local hit = C.test(c, ctx)
+    if C.isArea(c) then
+      places, there = true, there or hit
+    elseif not hit then
+      return false
+    end
   end
-  return true
+  return there or not places
 end
 
 -- "Mounted", "Not Mounted", "Instance Type: Raid", "Instance: Not Molten Core".

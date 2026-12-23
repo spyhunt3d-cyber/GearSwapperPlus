@@ -2,6 +2,13 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.14.1", date = "December 2026", items = {
+    "|cffffffffSeveral places in one rule:|r a rule listing two zones, or a zone and a dungeon, never applied under Match All, because you can't be in both at once. Now being in any one of them is enough, and the list shows \"or\" in front of them. Everything else in the rule still has to match.",
+    "|cffffffffSee why gear isn't on:|r select a rule that applies here, and the bottom of the window tells you if a higher rule keeps its slots, or if you changed them by hand. One click fixes it: Move Above It, or Use Rule's Gear.",
+    "|cffffffffSwaps after a loading screen:|r entering a dungeon could use up all three tries and leave your old gear on. It now starts over after loading, and keeps retrying for a few minutes.",
+    "|cffffffffHere button:|r for a Zone condition it now asks whether you mean the whole zone or only the part you're standing in. It used to pick the smaller part.",
+    "Extra spaces around a typed zone name don't matter any more, and long names show from the start.",
+  } },
   { version = "0.14.0", date = "December 2026", items = {
     "|cffffffffFlyout side:|r choose where a trinket button's flyout opens. Right-click a button > Flyout Side: Left, Right, Above, Below or Automatic. Automatic now opens beside the button when your two trinkets are stacked, so it no longer covers the other one.",
     "|cffffffffBrighter ready glow:|r a thick, bright frame around the trinket. The old one barely showed in game.",
