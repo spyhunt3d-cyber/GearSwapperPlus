@@ -1118,7 +1118,7 @@ test("biomes: game data by area (from Biomes Forever)", function()
   check("hidden place keeps the last one", at(0, "Westfall") == "forest,haunted")
   issecretvalue = nil
   IS.Biomes.check()
-  check("check prints", table.concat(G.printed, "\n"):find("Biome data 1.60.1.71542", 1, true) or table.concat(G.printed, "\n"):find("biome data 1.60.1.71542", 1, true))
+  check("check prints", table.concat(G.printed, "\n"):find("biome data " .. IS.BiomeData.BUILD, 1, true))
   GetMinimapZoneText = nil
 end)
 

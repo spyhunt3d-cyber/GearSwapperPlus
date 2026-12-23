@@ -9,5 +9,8 @@ Thumbs.db
 # CurseForge page text (kept locally)
 docs/CURSEFORGE.md
 
+# game tables downloaded by tools/gen_biomes.py
+tools/cache/
+
 # release builds
 dist/

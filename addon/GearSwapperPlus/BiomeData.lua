@@ -2,6 +2,7 @@
 -- From Biomes Forever 1.0.0 by tovox (MIT, see THIRD-PARTY-NOTICES.md), made from
 -- WoW Forever's own game data, build 1.60.1.71542. Each area's list already includes
 -- the biomes of the areas around it. Biomes.lua does the lookup.
+-- Made by tools/gen_biomes.py: run it after a patch instead of editing this file.
 local _, IS = ...
 IS = IS or {}
 
@@ -298,7 +299,7 @@ D.MAPS = {
         parts = {
           [16587] = { "forest", "mountain", "snowy" }, -- Southern Peaks
           [16590] = { "forest", "haunted", "mountain" }, -- Verdant Labyrinth
-          [16805] = { "cave", "forest", "haunted", "mountain", "marsh" }, -- The Undergrove
+          [16805] = { "cave", "forest", "haunted", "marsh", "mountain" }, -- The Undergrove
         },
       },
     },
