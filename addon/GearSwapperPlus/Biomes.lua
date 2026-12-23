@@ -233,16 +233,23 @@ function B.areaNameOf(id)
   return IS.BiomeData.NAMES[id]
 end
 
--- Is this the name of a whole outdoor zone (not a subzone or a dungeon)?
-function B.isZone(name)
-  local function clean(s) return tostring(s or ""):lower():gsub("^%s+", ""):gsub("%s+$", "") .. "" end
-  name = clean(name)
-  if name == "" then return false end
+local function clean(s) return (tostring(s or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")) end
+
+-- Does what the player typed name this zone? The full name, or whole words of
+-- it: "Plaguelands" is both Western and Eastern Plaguelands.
+function B.namesZone(typed, zone)
+  typed, zone = clean(typed), clean(zone)
+  if typed == "" or zone == "" then return false end
+  if typed == zone then return true end
+  return #typed >= 4 and (" " .. zone .. " "):find(" " .. typed .. " ", 1, true) ~= nil
+end
+
+-- Does it name a whole outdoor zone (not a subzone or a dungeon)?
+function B.isZone(typed)
   for _, map in ipairs({ 0, 1 }) do
     local m = IS.BiomeData.MAPS[map]
     for id in pairs(m and m.zones or {}) do
-      local n = B.areaNameOf(id)
-      if n and clean(n) == name then return true end
+      if B.namesZone(typed, B.areaNameOf(id)) then return true end
     end
   end
   return false

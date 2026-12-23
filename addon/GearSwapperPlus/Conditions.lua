@@ -320,7 +320,7 @@ add({
   test = function(v, ctx)
     local s = lower(v):gsub("^%s+", ""):gsub("%s+$", "")
     if s == "" then return false end
-    return s == lower(ctx.zone) or s == lower(ctx.subzone)
+    return s == lower(ctx.subzone) or IS.Biomes.namesZone(s, ctx.zone)
   end,
 })
 
@@ -520,7 +520,8 @@ function C.isOr(rule, index)
 end
 
 -- A rule with no conditions never applies. Match All: every condition, except
--- that being in any one of the places listed is enough.
+-- that being in any one of the places listed is enough. One that isn't filled in
+-- yet doesn't count, so adding a condition doesn't switch off a working rule.
 function C.matches(rule, ctx)
   local list = rule.conditions or {}
   if #list == 0 then return false end
@@ -530,16 +531,21 @@ function C.matches(rule, ctx)
     end
     return false
   end
-  local places, there = false, false
+  local places, there, any = false, false, false
   for _, c in ipairs(list) do
-    local hit = C.test(c, ctx)
-    if C.isArea(c) then
+    local def = C.byId[c.type]
+    local blank = def ~= nil and C.isBlank(def, c.value)
+    local hit = not blank and C.test(c, ctx)
+    any = any or not blank
+    if blank then
+      -- still being set up
+    elseif C.isArea(c) then
       places, there = true, there or hit
     elseif not hit then
       return false
     end
   end
-  return there or not places
+  return any and (there or not places)
 end
 
 -- "Mounted", "Not Mounted", "Instance Type: Raid", "Instance: Not Molten Core".

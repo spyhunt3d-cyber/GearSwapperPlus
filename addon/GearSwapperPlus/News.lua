@@ -2,6 +2,10 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.14.2", date = "December 2026", items = {
+    "|cffffffffAdding a condition no longer takes your gear off:|r a condition you haven't filled in yet is ignored, so a working rule keeps working while you add to it.",
+    "|cffffffffShorter zone names work:|r \"Plaguelands\" covers both Western and Eastern Plaguelands, and \"Stormwind\" finds Stormwind City.",
+  } },
   { version = "0.14.1", date = "December 2026", items = {
     "|cffffffffSeveral places in one rule:|r a rule listing two zones, or a zone and a dungeon, never applied under Match All, because you can't be in both at once. Now being in any one of them is enough, and the list shows \"or\" in front of them. Everything else in the rule still has to match.",
     "|cffffffffSee why gear isn't on:|r select a rule that applies here, and the bottom of the window tells you if a higher rule keeps its slots, or if you changed them by hand. One click fixes it: Move Above It, or Use Rule's Gear.",

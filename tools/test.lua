@@ -1363,5 +1363,46 @@ test("engine: refused swaps are retried", function()
   EquipCursorItem = real
 end)
 
+test("rules: Sera's steps in Scholomance, then outside", function()
+  G.inv[13], G.inv[14] = link(100), link(101)
+  G.bags[0][1] = link(102)
+  G.instance = { "Scholomance", "party", 1, "", 5, 0, false, 289 }
+  G.zone = "Scholomance"
+  load()
+  local R, C = IS.Rules, IS.Conditions
+  local p = R.new("Plaguelands")
+  R.addCondition(p, "instance")
+  settle(3)
+  check("nothing filled in: doesn't apply", wears(14) == 101)
+  R.setCondition(p, 1, { { id = 289, name = "Scholomance" }, { id = 329, name = "Stratholme" } })
+  R.setSlot(p, 14, link(102))
+  local pvp = R.new("PVP")
+  R.addCondition(pvp, "group") R.setCondition(pvp, 1, "solo")
+  R.setSlot(pvp, 13, link(100)) R.setSlot(pvp, 14, link(101))
+  settle(5)
+  check("dungeon only", wears(14) == 102)
+  R.addCondition(p, "zone")
+  settle(5)
+  check("empty zone box: stays on", wears(14) == 102, wears(14))
+  for _, typed in ipairs({ "Western Plaguelands", "plaguelands", " Western Plaguelands  " }) do
+    R.setCondition(p, 2, typed)
+    settle(5)
+    check("stays on with " .. typed, wears(14) == 102 and C.isOr(p, 2), wears(14))
+  end
+  G.instance = { "Eastern Kingdoms", "none", 0, "", 0, 0, false, 0 }
+  for zone, id in pairs({ ["Western Plaguelands"] = 102, ["Eastern Plaguelands"] = 101, ["Tirisfal Glades"] = 101 }) do
+    G.zone, G.subzone = zone, "Somewhere"
+    IS.Engine.schedule(0) settle(5)
+    check("outside: " .. zone, wears(14) == id, wears(14))
+  end
+  R.setCondition(p, 2, "Plaguelands")
+  G.zone = "Eastern Plaguelands"
+  IS.Engine.schedule(0) settle(5)
+  check("short name covers both", wears(14) == 102, wears(14))
+  check("whole words only", not IS.Biomes.namesZone("lands", "Eastern Plaguelands") and not IS.Biomes.namesZone("", "Durotar"))
+  R.addCondition(pvp, "zone") R.toggleNegate(pvp, 2)
+  check("an empty Not is ignored too", C.matches(pvp, C.context()))
+end)
+
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

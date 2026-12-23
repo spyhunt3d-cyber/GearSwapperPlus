@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.2 (December 2026)
+
+- **Adding a condition no longer takes your gear off:** a condition you haven't filled in yet is ignored, so a working rule keeps working while you add to it.
+- **Shorter zone names work:** "Plaguelands" covers both Western and Eastern Plaguelands, and "Stormwind" finds Stormwind City.
+
 ## 0.14.1 (December 2026)
 
 - **Several places in one rule:** a rule listing two zones, or a zone and a dungeon, never applied under Match All, because you can't be in both at once. Now being in any one of them is enough, and the list shows "or" in front of them. Everything else in the rule still has to match.
