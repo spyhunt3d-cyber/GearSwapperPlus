@@ -53,10 +53,10 @@ function S.name(id)
 end
 
 -- Swap order: main hand before off hand (a two-hander frees the off hand),
--- weapons first because they are the only slots allowed in combat.
+-- weapons first.
 S.ORDER = { 16, 17, 18, 1, 2, 3, 15, 5, 4, 19, 9, 10, 6, 7, 8, 11, 12, 13, 14 }
 
--- The game allows weapon swaps in combat; armor waits until combat ends.
+-- Weapon slots.
 S.WEAPON = { [16] = true, [17] = true, [18] = true }
 
 -- Slots that can hold the same item, so a swap may come from the other one.

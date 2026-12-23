@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.6 (December 2026)
+
+- **Weapon rules in combat:** WoW Forever doesn't let an addon swap your weapon during a fight, only your own key press or macro can. GearSwapper+ still tried, which could cause a "blocked action" error. Weapon swaps now wait until combat ends, like armor. Swapping a weapon yourself in combat works as always.
+
 ## 0.14.5 (December 2026)
 
 - **No mounted gear in battlegrounds:** a new switch in the Options menu. With it on, your Mounted rules stay off inside battlegrounds, so a carrot or riding boots never replace your PvP gear. Everywhere else they work as before. It's off until you turn it on, and saved per character.

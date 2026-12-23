@@ -312,7 +312,7 @@ function P.refresh()
       local textW = ROW_W - 8 - 36 - 10 - 6 - k * 28 - 96 - 6 - 28 - 8 - 6
       r.why:SetWidth(textW)
       r.what:SetWidth(textW)
-      local wait = combat and a.armor
+      local wait = combat and a.gear
       r.swap.text:SetText(wait and "After Combat" or "Swap")
       r.swap.base = wait and C.wait or C.btn
       setColor(r.swap.bg, r.swap.base)

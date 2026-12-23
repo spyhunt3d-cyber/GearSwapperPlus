@@ -124,7 +124,7 @@ local function place(dest)
   local cur = G.cursor
   if dest.inv then
     assert(fits(cur.link, dest.inv), "doesn't fit: " .. cur.link .. " -> " .. dest.inv)
-    assert(not (G.combat and dest.inv ~= 16 and dest.inv ~= 17 and dest.inv ~= 18), "armor swap in combat")
+    assert(not G.combat, "swap in combat")
   end
   local old = getAt(dest)
   if old and cur.src.inv and not fits(old, cur.src.inv) then error("swap doesn't fit") end
@@ -309,7 +309,7 @@ test("two-hander in, one-hander and shield back", function()
   check("shield back", wears(17) == 301, wears(17))
 end)
 
-test("armor waits for combat, weapons don't", function()
+test("armor and weapons wait for combat", function()
   G.inv[8], G.inv[16] = link(400), link(300)
   G.bags[0][1] = link(302)
   G.bags[0][2] = link(400, 464)   -- same boots with spurs
@@ -320,11 +320,12 @@ test("armor waits for combat, weapons don't", function()
   IS.Rules.setSlot(r, 16, link(302))
   G.combat, G.mounted = true, true
   IS.Engine.tick() settle()
-  check("weapon swapped in combat", wears(16) == 302)
+  check("weapon waits", wears(16) == 300, wears(16))
   check("boots wait", G.inv[8] == link(400), G.inv[8])
-  check("held count", IS.Engine.held == 1, IS.Engine.held)
+  check("held count", IS.Engine.held == 2, IS.Engine.held)
   G.combat = false
   fire("PLAYER_REGEN_ENABLED") settle()
+  check("weapon on after combat", wears(16) == 302, wears(16))
   check("spur boots on after combat", G.inv[8] == link(400, 464), G.inv[8])
 end)
 
@@ -621,7 +622,7 @@ test("ask first: waits for the click, skip holds until the rule stops", function
   IS.Engine.tick() settle(1)
   local a = IS.Engine.asking[r.id]
   check("no swap yet", wears(13) == 100)
-  check("asking", a and #a.items == 1 and a.items[1].inv == 13 and a.armor)
+  check("asking", a and #a.items == 1 and a.items[1].inv == 13 and a.gear)
   IS.Engine.approve(r.id) settle(1)
   check("swapped after click", wears(13) == 101, wears(13))
   check("no longer asking", IS.Engine.asking[r.id] == nil)

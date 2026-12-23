@@ -8,8 +8,9 @@
 -- by hand in a slot a rule controls and the addon leaves that slot alone until
 -- the rules for it change.
 --
--- Armor can't be changed in combat, so armor swaps wait for combat to end.
--- Weapons (main hand, off hand, ranged) swap at once.
+-- An addon can't change gear in combat, so every swap waits for combat to end.
+-- Weapons too: the game only lets the player's own key press or macro swap those
+-- (tested in game, Dec 2026: ADDON_ACTION_BLOCKED).
 local _, IS = ...
 IS = IS or {}
 
@@ -333,7 +334,7 @@ function E.apply(want)
       local a = askEntry(w.rule)   -- Ask First: wait for the click
       if a then
         a.items[#a.items + 1] = { inv = inv, item = w.item }
-        if not S.WEAPON[inv] then a.armor = true end
+        a.gear = true
       end
     elseif w and not w.done and (moved[inv] or (w.loc and w.loc.inv and moved[w.loc.inv])) then
       held = held + 1
@@ -346,7 +347,7 @@ function E.apply(want)
         E.retryLater(t)
       elseif t and t.key == key and t.n >= MAX_TRIES + RETRIES then
         warnOnce("stuck:" .. inv .. ":" .. key, "couldn't put " .. I.name(w.item) .. " in " .. S.name(inv) .. ". Trying again when something changes.")
-      elseif combat and not S.WEAPON[inv] then
+      elseif combat then
         heldCombat = heldCombat + 1
       elseif inv == 17 and mhPending and twoHandNow then
         held = held + 1           -- swap the two-hander out first
@@ -374,7 +375,7 @@ function E.apply(want)
     end
   end
   if heldCombat > 0 then
-    warnOnce("combat:" .. tostring(E.fp), heldCombat .. (heldCombat == 1 and " armor swap waits" or " armor swaps wait") .. " until combat ends.")
+    warnOnce("combat:" .. tostring(E.fp), heldCombat .. (heldCombat == 1 and " swap waits" or " swaps wait") .. " until combat ends.")
   end
   return did, heldCombat, held
 end
@@ -517,7 +518,7 @@ function E.printStatus()
   for _, r in ipairs(E.active) do names[#names + 1] = r.name end
   IS:Print("active rules: " .. (#names > 0 and table.concat(names, ", ") or "none"))
   if IS.char.paused then IS:Print("paused (/gsw resume).") end
-  if E.held > 0 then IS:Print(E.held .. (E.held == 1 and " armor swap is" or " armor swaps are") .. " waiting for combat to end.") end
+  if E.held > 0 then IS:Print(E.held .. (E.held == 1 and " swap is" or " swaps are") .. " waiting for combat to end.") end
   for inv, ref in pairs(E.missing) do
     IS:Print("missing: " .. I.name(ref) .. " for " .. S.name(inv))
   end
