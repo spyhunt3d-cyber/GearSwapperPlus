@@ -286,7 +286,7 @@ local ENTRANCES = {
   { 16554, "Blackmaw Hold", 2974, 16 },
   { 16667, "The Shaper's Terrace", 3001, 490 },
   { 17191, "Manor Mistmantle", 3109, 10 },
-  { 16870, "Archimonde's Fall", 3049 },            -- outdoor zone not known
+  { 16870, "Archimonde's Fall", 3049, 616 },
   { 16871, "The Barrow Deeps", 3052, 616 },
   { 16597, "Hyjal Summit", 2981, 616 },
   -- an outdoor spot with a zone name of its own, not a dungeon's door

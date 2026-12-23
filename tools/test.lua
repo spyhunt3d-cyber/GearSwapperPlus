@@ -1495,6 +1495,7 @@ test("entrances: Caer Darrow is Scholomance and Western Plaguelands", function()
   end
   local parent, id = E({ instanceType = "none", zone = "Gates of Ahn'Qiraj", subzone = "" })
   check("gates are in Silithus, no dungeon", parent == "Silithus" and id == nil)
+  check("Archimonde's Fall is in Mount Hyjal", (E({ instanceType = "none", zone = "Archimonde's Fall", subzone = "" })) == "Mount Hyjal")
   check("inside isn't a door", E({ instanceType = "party", zone = "Scholomance", subzone = "" }) == nil)
   -- names and ids agree with the addon's own lists
   local names = {}
