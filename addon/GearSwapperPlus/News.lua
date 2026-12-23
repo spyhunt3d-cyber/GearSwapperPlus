@@ -2,6 +2,10 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.14.4", date = "December 2026", items = {
+    "|cffffffffALL or ANY, in plain sight:|r the Match All / Match Any choice is now two buttons right above a rule's conditions: \"ALL of these are true\" and \"ANY of these is true\". Each line also starts with \"and\" or \"or\", so the rule reads like a sentence.",
+    "|cffffffffSee which line is stopping a rule:|r every condition has a dot. Green is true right now, red is what keeps the rule off.",
+  } },
   { version = "0.14.3", date = "December 2026", items = {
     "|cffffffffPick zones from a list:|r the Zone condition is now a dropdown like the dungeon list. Tick as many zones as you like, no typing. Where you are now is at the top, with the zone and the part of it you're standing in. \"Type a Name...\" at the bottom is for a place that isn't listed. Zones you typed before still work.",
   } },

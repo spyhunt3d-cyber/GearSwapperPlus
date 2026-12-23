@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.4 (December 2026)
+
+- **ALL or ANY, in plain sight:** the Match All / Match Any choice is now two buttons right above a rule's conditions: "ALL of these are true" and "ANY of these is true". Each line also starts with "and" or "or", so the rule reads like a sentence.
+- **See which line is stopping a rule:** every condition has a dot. Green is true right now, red is what keeps the rule off.
+
 ## 0.14.3 (December 2026)
 
 - **Pick zones from a list:** the Zone condition is now a dropdown like the dungeon list. Tick as many zones as you like, no typing. Where you are now is at the top, with the zone and the part of it you're standing in. "Type a Name..." at the bottom is for a place that isn't listed. Zones you typed before still work.

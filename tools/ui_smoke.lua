@@ -335,6 +335,27 @@ do -- why a rule's gear isn't on
   IS.Rules.delete(r.id)
   IS.UI:Refresh()
 end
+do -- all or any
+  local f = IS.UI.frame
+  local r = IS.Rules.new("Both")
+  IS.UI.sel = r.id
+  IS.Rules.addCondition(r, "mounted")
+  IS.Rules.addCondition(r, "resting")
+  local words = {}
+  f.condRows[2].word.SetText = function(_, t) words[#words + 1] = t end
+  IS.UI:Refresh()
+  assert(words[#words] == "and" and f.allBtn.picked and not f.anyBtn.picked, "all")
+  f.anyBtn._scripts.OnClick(f.anyBtn)
+  IS.UI:Refresh()
+  assert(r.match == "any" and words[#words] == "or" and f.anyBtn.picked, "any")
+  f.anyBtn._scripts.OnEnter(f.anyBtn)
+  f.anyBtn._scripts.OnLeave(f.anyBtn)
+  f.allBtn._scripts.OnClick(f.allBtn)
+  assert(r.match == "all", "back to all")
+  f.condRows[2].word.SetText = nil
+  IS.Rules.delete(r.id)
+  IS.UI:Refresh()
+end
 do -- the zone list
   local C, f = IS.Conditions, IS.UI.frame
   local r = IS.Rules.new("Zones")

@@ -589,7 +589,7 @@ end
 -- Right, top: name, enabled, match
 ----------------------------------------------------------------------
 local CX = 10 + LEFT_W + 16          -- conditions column x
-local CW = 272                        -- conditions column width
+local CW = 310                        -- conditions column width
 local SX = CX + CW + 16               -- slots column x
 local SW = W - SX - 12                -- slots column width
 local TOP = -TITLE_H - 10
@@ -633,16 +633,6 @@ local function buildHeader(f)
   end)
   f.enabledBtn:SetPoint("LEFT", f.nameBox, "RIGHT", 8, 0)
 
-  f.matchBtn = button(f, 150, 24, "", function(self)
-    local r = selRule()
-    if not r then return end
-    UI.openMenu(self, {
-      { value = "all", text = "Match All Conditions", checked = r.match ~= "any" },
-      { value = "any", text = "Match Any Condition", checked = r.match == "any" },
-    }, function(v) Rl.setMatch(r, v) end)
-  end)
-  f.matchBtn:SetPoint("LEFT", f.enabledBtn, "RIGHT", 8, 0)
-
   -- a rule can wear an outfit; its own slots go on top
   f.outfitBtn = button(f, 170, 24, "", function(self)
     local r = selRule()
@@ -655,7 +645,7 @@ local function buildHeader(f)
     if #Rl.outfits() == 0 then opts[#opts + 1] = { text = "No outfits yet: New > New Outfit.", disabled = true } end
     UI.openMenu(self, opts, function(v) Rl.setRuleOutfit(r, v ~= 0 and v or nil) end)
   end)
-  f.outfitBtn:SetPoint("LEFT", f.matchBtn, "RIGHT", 8, 0)
+  f.outfitBtn:SetPoint("LEFT", f.enabledBtn, "RIGHT", 8, 0)
 
   -- for a spec's set: which spec it belongs to, beside the name box
   f.baseTitle = label(f, 11, C.gold)
@@ -698,6 +688,8 @@ end
 local function drawConditions(rule)
   local f = UI.frame
   local list = rule and rule.conditions or {}
+  local ctx = rule and (IS.Engine.ctx or Cond.context())
+  local applies = rule and Cond.matches(rule, ctx)
   for i = 1, COND_ROWS do
     local row = f.condRows[i]
     local c = list[i]
@@ -709,7 +701,11 @@ local function drawConditions(rule)
       row.notBtn.text:SetText(flag and (c.negate and "No" or "Yes") or (c.negate and "Not" or "Is"))
       row.notBtn.color = c.negate and C.red or C.muted
       textColor(row.notBtn.text, row.notBtn.color)
-      row.label:SetText((Cond.isOr(rule, i) and "|cff9499a6or|r " or "") .. (def and def.label or c.type))
+      row.label:SetText(def and def.label or c.type)
+      row.label:SetWidth(flag and 160 or 92)        -- a yes/no line has no value to make room for
+      row.word:SetText(i == 1 and "" or (rule.match == "any" or Cond.isOr(rule, i)) and "or" or "and")
+      local blank = def and Cond.isBlank(def, c.value)
+      setColor(row.dot, blank and C.line or Cond.test(c, ctx) and C.green or applies and C.line or C.red)
       row.valueBtn:Hide()
       row.edit:Hide()
       row.here:Hide()
@@ -734,7 +730,7 @@ local function drawConditions(rule)
   f.addCondBtn:SetShown(rule ~= nil)
   if rule then
     f.addCondBtn:ClearAllPoints()
-    f.addCondBtn:SetPoint("TOPLEFT", CX, TOP - 58 - math.min(#list, COND_ROWS) * 26)
+    f.addCondBtn:SetPoint("TOPLEFT", CX, TOP - 84 - math.min(#list, COND_ROWS) * 26)
     f.addCondBtn:SetActive(#list < COND_ROWS)
     f.noCond:SetShown(#list == 0)
   else
@@ -791,6 +787,7 @@ function UI.trackingMenu(anchor)
   UI.openMenu(anchor, opts, function(v) Rl.setTracking(r, v ~= 0 and v or nil) end)
 end
 
+local LABEL_W = 92
 local function buildConditions(f)
   -- what else the rule does while true: tracking, and whether it asks first
   f.alsoLabel = label(f, 10, C.accent)
@@ -824,15 +821,46 @@ local function buildConditions(f)
 
   f.whenLabel = label(f, 10, C.accent)
   f.whenLabel:SetPoint("TOPLEFT", CX, TOP - 40)
-  f.whenLabel:SetText("CONDITIONS")
+  f.whenLabel:SetText("GEAR GOES ON WHEN")
+  f.whenHint = label(f, 10, C.muted, "RIGHT")
+  f.whenHint:SetPoint("TOPRIGHT", f, "TOPLEFT", CX + CW, TOP - 40)
+  f.whenHint:SetText("|cff66d973Green|r = true right now")
+  -- all or any: two buttons right above the conditions, the picked one lit
+  local function matchButton(mode, text, title, line1, line2)
+    local b = button(f, (CW - 4) / 2, 22, text, function()
+      local r = selRule()
+      if r then Rl.setMatch(r, mode) end
+    end)
+    b:SetScript("OnEnter", function(self)
+      setColor(self.bg, C.btnHi)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(title)
+      GameTooltip:AddLine(line1, 1, 1, 1)
+      GameTooltip:AddLine(line2, 0.6, 0.62, 0.66)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) setColor(self.bg, self.picked and C.btnHi or C.btn) GameTooltip:Hide() end)
+    return b
+  end
+  f.allBtn = matchButton("all", "ALL of these are true", "Match All",
+    "Every line has to be true at the same time.", "Different zones and dungeons: being in one of them is enough.")
+  f.allBtn:SetPoint("TOPLEFT", CX, TOP - 55)
+  f.anyBtn = matchButton("any", "ANY of these is true", "Match Any",
+    "One true line is enough.", "Example: in Scholomance, or mounted.")
+  f.anyBtn:SetPoint("LEFT", f.allBtn, "RIGHT", 4, 0)
   f.condRows = {}
   for i = 1, COND_ROWS do
     local row = CreateFrame("Frame", nil, f)
     row:SetSize(CW, 24)
-    row:SetPoint("TOPLEFT", CX, TOP - 56 - (i - 1) * 26)
+    row:SetPoint("TOPLEFT", CX, TOP - 82 - (i - 1) * 26)
+    row.dot = row:CreateTexture(nil, "ARTWORK")     -- is this line true right now?
+    row.dot:SetSize(7, 7)
+    row.dot:SetPoint("LEFT", 0, 0)
+    row.word = label(row, 11, C.gold)               -- and / or
+    row.word:SetPoint("LEFT", 12, 0)
     row.label = label(row, 11, C.text)
-    row.label:SetPoint("LEFT", 0, 0)
-    row.label:SetWidth(96)
+    row.label:SetPoint("LEFT", 38, 0)
+    row.label:SetWidth(LABEL_W)
     row.notBtn = button(row, 36, 22, "Is", function(self)
       local r = selRule()
       if r then Rl.toggleNegate(r, self:GetParent().index) end
@@ -845,7 +873,7 @@ local function buildConditions(f)
     row.del:SetPoint("RIGHT", 0, 0)
     row.del:HookScript("OnEnter", function(self) textColor(self.text, C.red) end)
     row.del:HookScript("OnLeave", function(self) textColor(self.text, C.text) end)
-    row.valueBtn = button(row, CW - 96 - 4 - 36 - 4 - 22 - 4, 22, "", function(self)
+    row.valueBtn = button(row, CW - 38 - LABEL_W - 4 - 36 - 4 - 22 - 4, 22, "", function(self)
       UI.valueMenu(self, row.index)
     end)
     row.valueBtn:HookScript("OnEnter", function(self)
@@ -910,7 +938,7 @@ local function buildConditions(f)
   f.addCondBtn.color = C.accent
   textColor(f.addCondBtn.text, C.accent)
   f.noCond = label(f, 10, C.muted)
-  f.noCond:SetPoint("TOPLEFT", CX, TOP - 58 - 30)
+  f.noCond:SetPoint("TOPLEFT", CX, TOP - 84 - 30)
   f.noCond:SetText("A rule with no conditions never applies.")
 
   -- Normal gear explanation (shown instead of the conditions)
@@ -2204,7 +2232,9 @@ function UI:Refresh()
   f.outfitHelp:SetShown(outfit and true or false)
   f.wearBtn:SetShown(outfit and true or false)
   f.enabledBtn:SetShown(rule ~= nil)
-  f.matchBtn:SetShown(rule ~= nil)
+  f.allBtn:SetShown(rule ~= nil)
+  f.anyBtn:SetShown(rule ~= nil)
+  f.whenHint:SetShown(rule ~= nil)
   f.outfitBtn:SetShown(rule ~= nil)
   f.whenLabel:SetShown(rule ~= nil)
   f.alsoLabel:SetShown(rule ~= nil)
@@ -2228,7 +2258,13 @@ function UI:Refresh()
     f.enabledBtn.text:SetText(on and "Enabled" or "Disabled")
     f.enabledBtn.color = on and C.green or C.red
     textColor(f.enabledBtn.text, f.enabledBtn.color)
-    f.matchBtn.text:SetText(rule.match == "any" and "Match Any" or "Match All")
+    for b, on in pairs({ [f.allBtn] = rule.match ~= "any", [f.anyBtn] = rule.match == "any" }) do
+      b.picked = on
+      b.color = on and C.accent or C.muted
+      textColor(b.text, b.color)
+      recolor(b.edges, on and C.accent or C.line)
+      setColor(b.bg, on and C.btnHi or C.btn)
+    end
     local o = rule.outfit and Rl.getOutfit(rule.outfit)
     f.outfitBtn.text:SetText(o and ("Outfit: " .. o.name) or "Outfit: None")
     textColor(f.outfitBtn.text, o and C.text or C.muted)
