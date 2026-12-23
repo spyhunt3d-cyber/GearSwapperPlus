@@ -6,16 +6,17 @@ A World of Warcraft (WoW Forever) addon that swaps gear in any slot based on whe
 
 ## What it does
 - **Rules**: each rule has conditions (WHEN) and items for any slots (WEAR). When a rule's conditions are true, its items go on. When they stop being true, your normal gear comes back.
-- **Conditions**: instance type (dungeon, raid, battleground, arena, open world), a specific dungeon or raid (including WoW Forever's new ones), **biome**, zone or subzone, mounted, flight path, resting, swimming, fishing pole equipped, PvP flagged, group type, form/stance, target creature type, enemy type nearby, **mob types of the dungeon or raid you're in**, gathering node, target name. Combine with "all" or "any", and flip any condition with NOT.
+- **Conditions**: instance type (dungeon, raid, battleground, arena, open world), a specific dungeon or raid (including WoW Forever's new ones, in every game language), **biome**, zone or subzone, time of day, talent spec or main talent tree, mounted, flight path, resting, swimming, fishing pole equipped, PvP flagged, group type, form/stance, target creature type, enemy type nearby, **mob types of the dungeon or raid you're in**, gathering node, target name. Combine with ALL or ANY, and flip any condition with NOT. A dot on each condition shows whether it's true right now.
 - **Priority**: rules higher in the list win a slot when two apply. A "Mounted" rule that only sets trinket 2 and boots works next to a "Raid" rule that sets everything else.
-- **Normal gear** follows you: change gear yourself in a slot no rule controls and that becomes your normal item.
+- **Talent sets**: each talent spec has its own normal gear, and switching spec puts it on. It follows you: change gear yourself in a slot no rule controls and that becomes your normal item for that spec.
 - **Combat**: the game doesn't let addons change gear in combat, so swaps wait until combat ends. That includes weapons.
 - **Enchants count**: boots with Mithril Spurs and the same boots without are different items.
-
+- **Item notes**: the item list on each slot says what an item is good for: a biome, a zone, or a creature type such as undead.
 - **Tracking**: a rule can switch the minimap tracking (Track Undead, Track Beasts, Find Herbs...) while it applies.
 - **Ask First**: tick it on a rule and its swaps wait for a click on a floating button (movable, resizable) instead of happening on their own.
 - **Trinket buttons**: Alt-Click a trinket slot for an on-screen button with a menu of your other trinkets, a key of your choice and a glow when it's ready.
-- **Weapon button**: one button and key that swaps between two weapons, also in combat. It lights up at the mana, health, energy or rage you choose, and after spells you pick such as Innervate. `/gsw weapon` sets it up.
+- **Weapon button**: one button and key that swaps between two weapons, also in combat. It lights up at the mana, health, energy or rage you choose, and after spells you pick such as Innervate. The big icon is the weapon in your hand, the small one is what a click swaps to. `/gsw weapon` sets it up.
+- **Battlegrounds**: turn on "No mounted gear in battlegrounds" in the Options menu and your Mounted rules stay off there.
 - **Biome strip**: the biomes you're standing in, on screen (from Biomes Forever by tovox).
 
 ## Biomes
@@ -40,7 +41,7 @@ The Time of Day condition follows the game's own day/night cycle (`C_DateAndTime
 Copy `addon/GearSwapperPlus` into `World of Warcraft\_forever_\Interface\AddOns\` and restart the game.
 
 ## Commands
-`/gsw` opens the window (or click the minimap button; right-click pauses). `/gsw status`, `/gsw pause`, `/gsw resume`, `/gsw normal`, `/gsw where`, `/gsw quiet`, `/gsw minimap`, `/gsw trinkets`, `/biome`, `/gsw help`.
+`/gsw` opens the window (or click the minimap button; right-click pauses). `/gsw status`, `/gsw pause`, `/gsw resume`, `/gsw normal`, `/gsw where`, `/gsw quiet`, `/gsw minimap`, `/gsw weapon`, `/gsw trinkets`, `/gsw options`, `/gsw news`, `/biome`, `/gsw help`.
 
 ## Credits
 - **spyhunt3d-cyber**: author
