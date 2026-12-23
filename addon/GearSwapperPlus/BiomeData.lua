@@ -1,6 +1,6 @@
 -- BiomeData.lua: which biomes each area of the game is on, by area id.
 -- From Biomes Forever 1.0.0 by tovox (MIT, see THIRD-PARTY-NOTICES.md), made from
--- WoW Forever's own game data, build 1.60.1.71542. Each area's list already includes
+-- WoW Forever's own game data, build 1.60.1.71619. Each area's list already includes
 -- the biomes of the areas around it. Biomes.lua does the lookup.
 -- Made by tools/gen_biomes.py: run it after a patch instead of editing this file.
 local _, IS = ...
@@ -9,7 +9,7 @@ IS = IS or {}
 local D = {}
 IS.BiomeData = D
 
-D.BUILD = "1.60.1.71542"
+D.BUILD = "1.60.1.71619"
 
 -- [map id] = { default = area id, zones = { [area id] = { biomes, parts, rooms } } }
 D.MAPS = {

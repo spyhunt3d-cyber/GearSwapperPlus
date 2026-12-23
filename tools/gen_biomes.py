@@ -3,7 +3,7 @@
 From Biomes Forever by tovox (MIT, see THIRD-PARTY-NOTICES.md), changed to write GearSwapper+'s file format and
 biome names (cavern = cave, swamp = marsh, wasteland = waste).
 
-Usage: python -I tools/gen_biomes.py [--build 1.60.1.71542] [--offline]
+Usage: python -I tools/gen_biomes.py [--build 1.60.1.71619] [--offline]
 
 After a patch, run it with the new build number (the client's version and build, as the in-game biome check
 prints them). It downloads four tables into tools/cache/<build>/ (git-ignored; --offline reuses them) and
@@ -31,7 +31,7 @@ import sys
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_BUILD = "1.60.1.71542"
+DEFAULT_BUILD = "1.60.1.71619"
 TABLES = ["AreaGroupMember", "AreaTable", "Map", "WMOAreaTable"]
 URL = "https://wago.tools/db2/%s/csv?build=%s"
 
@@ -239,11 +239,11 @@ def write_lua(build, areas, maps, path):
 
 def main():
     parser = argparse.ArgumentParser(description="Rebuild BiomeData.lua from wago.tools game data.")
-    parser.add_argument("--build", default=DEFAULT_BUILD, help="client version and build, e.g. 1.60.1.71542")
+    parser.add_argument("--build", default=DEFAULT_BUILD, help="client version and build, e.g. 1.60.1.71619")
     parser.add_argument("--offline", action="store_true", help="use only the cached tables")
     args = parser.parse_args()
     if not re.match(r"^\d+\.\d+\.\d+\.\d+$", args.build):
-        fail("--build looks like 1.60.1.71542")
+        fail("--build looks like 1.60.1.71619")
 
     areas, maps = build_data(fetch(args.build, args.offline))
     path = os.path.join(ROOT, "addon", "GearSwapperPlus", "BiomeData.lua")
