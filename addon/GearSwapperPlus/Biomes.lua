@@ -275,16 +275,32 @@ local ENTRANCES = {
   { 2159, "Onyxia's Lair", 249, 15 },
   { 3429, "Ruins of Ahn'Qiraj", 509, 1377 },
   { 3428, "Ahn'Qiraj", 531, 1377 },
+  -- new in WoW Forever (outdoor zones from Blizzard's dungeon preview, 20 Oct 2026)
+  { 16919, "The Hall of Thanes", 3065, 1 },
+  { 16611, "Ruins of Lordaeron", 2999, 85 },
+  { 16732, "Excavation Site", 2998, 11 },
+  { 16544, "City of Dalaran", 2959, 36 },
+  { 16550, "The Drowned City", 2970, 33 },
+  { 16842, "Krol'dok Stronghold", 3039, 16591 },
+  { 16620, "Alcaz Prison", 2994, 15 },
+  { 16554, "Blackmaw Hold", 2974, 16 },
+  { 16667, "The Shaper's Terrace", 3001, 490 },
+  { 17191, "Manor Mistmantle", 3109, 10 },
+  { 16870, "Archimonde's Fall", 3049 },            -- outdoor zone not known
+  { 16871, "The Barrow Deeps", 3052, 616 },
+  { 16597, "Hyjal Summit", 2981, 616 },
+  -- an outdoor spot with a zone name of its own, not a dungeon's door
+  { 3478, "Gates of Ahn'Qiraj", nil, 1377 },
 }
 
 -- Outside a dungeon: the outdoor zone's name, the dungeon's map id and name.
 function B.entrance(ctx)
   if ctx.instanceType ~= "none" then return nil end
   for _, e in ipairs(ENTRANCES) do
-    local parent = B.areaNameOf(e[4])
+    local parent = e[4] and B.areaNameOf(e[4])
     if ctx.zone == e[2] or (ctx.zone ~= "" and ctx.zone == B.areaNameOf(e[1]))
         or (e[5] and ctx.subzone == e[5] and ctx.zone == parent) then
-      return parent, e[3], e[2]
+      return parent, e[3], e[3] and e[2]
     end
   end
 end
@@ -294,7 +310,7 @@ end
 local NOT_ZONES = { [1477] = true, [1583] = true, [1584] = true, [2159] = true }
 function B.zoneList()
   local out = {}
-  for _, g in ipairs({ { 0, "Eastern Kingdoms" }, { 1, "Kalimdor" } }) do
+  for _, g in ipairs({ { 0, "Eastern Kingdoms" }, { 1, "Kalimdor" }, { 2991, "Elsewhere" } }) do
     local list, seen = {}, {}
     for id in pairs(IS.BiomeData.MAPS[g[1]].zones) do
       local name = not NOT_ZONES[id] and B.areaNameOf(id)
@@ -310,7 +326,7 @@ end
 
 -- Does it name a whole outdoor zone (not a subzone or a dungeon)?
 function B.isZone(typed)
-  for _, map in ipairs({ 0, 1 }) do
+  for _, map in ipairs({ 0, 1, 2991 }) do
     local m = IS.BiomeData.MAPS[map]
     for id in pairs(m and m.zones or {}) do
       if B.namesZone(typed, B.areaNameOf(id)) then return true end

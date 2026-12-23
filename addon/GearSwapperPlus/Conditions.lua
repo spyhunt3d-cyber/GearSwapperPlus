@@ -289,7 +289,7 @@ add({
     if type(v) ~= "table" then return false end
     if ctx.instanceType == "none" then       -- at its door counts (Biomes.entrance)
       if not ctx.entranceID then return false end
-      if v.id then return v.id == ctx.entranceID end
+      if v.id == ctx.entranceID then return true end
       return v.name ~= nil and IS.Biomes.norm(v.name) == IS.Biomes.norm(ctx.entranceName)
     end
     if v.id and ctx.instanceID and ctx.instanceID == v.id then return true end

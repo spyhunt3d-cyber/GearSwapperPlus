@@ -1414,7 +1414,7 @@ test("zone list: tick, no typing", function()
   check("starts empty", C.valueText(def, r.conditions[1].value) == "Select...")
   local seen, n = {}, 0
   for _, o in ipairs(def.options(r.conditions[1].value)) do if o.value then seen[o.value] = true n = n + 1 end end
-  check("zones are listed", seen["Western Plaguelands"] and seen["Eastern Plaguelands"] and seen["The Barrens"] and seen["Durotar"], n)
+  check("zones are listed", seen["Western Plaguelands"] and seen["Eastern Plaguelands"] and seen["The Barrens"] and seen["Durotar"] and seen["Zephras Isle"], n)
   check("dungeons aren't", not seen["Blackrock Depths"] and not seen["Onyxia's Lair"])
   R.setCondition(r, 1, C.toggle(def, r.conditions[1].value, "Western Plaguelands"))
   R.setCondition(r, 1, C.toggle(def, r.conditions[1].value, "Eastern Plaguelands"))
@@ -1473,6 +1473,29 @@ test("entrances: Caer Darrow is Scholomance and Western Plaguelands", function()
   check("never comes off on the way", on)
   check("comes off when leaving", not at("Tirisfal Glades", ""))
   G.instance = { "Kalimdor", "none", 0, "", 0, 0, false, 1 }
+  -- every dungeon and raid in the menu counts at its own door, inside and out
+  local E = IS.Biomes.entrance
+  local def = C.byId.instance
+  local doors = {}
+  for id, m in pairs(IS.BiomeData.MAPS) do
+    if id > 1 and m.default then
+      local zone = IS.BiomeData.NAMES[m.default]
+      local parent, eid, ename = E({ instanceType = "none", zone = zone, subzone = "" })
+      if ename then doors[#doors + 1] = { instanceType = "none", zone = zone, entranceID = eid, entranceName = ename, parentZone = parent } end
+    end
+  end
+  for _, g in ipairs(IS.Instances) do
+    if g.group ~= "Battlegrounds" then
+      for _, e in ipairs(g.list) do
+        local hit = false
+        for _, ctx in ipairs(doors) do if def.test({ id = e.id, name = e.name }, ctx) then hit = true end end
+        check("door of " .. e.name, hit)
+      end
+    end
+  end
+  local parent, id = E({ instanceType = "none", zone = "Gates of Ahn'Qiraj", subzone = "" })
+  check("gates are in Silithus, no dungeon", parent == "Silithus" and id == nil)
+  check("inside isn't a door", E({ instanceType = "party", zone = "Scholomance", subzone = "" }) == nil)
   -- names and ids agree with the addon's own lists
   local names = {}
   for _, g in ipairs(IS.Instances) do for _, e in ipairs(g.list) do if e.id then names[e.id] = e.name end end end

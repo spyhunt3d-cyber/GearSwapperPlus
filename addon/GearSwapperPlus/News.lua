@@ -3,7 +3,7 @@ local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
   { version = "0.14.4", date = "December 2026", items = {
-    "|cffffffffDungeon entrances:|r outside some dungeons the game already uses the dungeon's name, so neither the zone nor the dungeon matched and gear came off at the door. Such a spot now counts as both: Caer Darrow is Scholomance and Western Plaguelands. Its biome is known too.",
+    "|cffffffffDungeon entrances:|r outside some dungeons the game already uses the dungeon's name, so neither the zone nor the dungeon matched and gear came off at the door. Such a spot now counts as both: Caer Darrow is Scholomance and Western Plaguelands. Its biome is known too. This covers every dungeon and raid in the list, the new WoW Forever ones included.",
     "|cffffffffALL or ANY, in plain sight:|r the Match All / Match Any choice is now two buttons right above a rule's conditions: \"ALL of these are true\" and \"ANY of these is true\". Each line also starts with \"and\" or \"or\", so the rule reads like a sentence.",
     "|cffffffffSee which line is stopping a rule:|r every condition has a dot. Green is true right now, red is what keeps the rule off.",
   } },
