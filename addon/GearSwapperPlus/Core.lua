@@ -102,6 +102,7 @@ IS.SLASH_HELP = {
   "/gsw biomeapi - List any biome function the game client has, and your buffs.",
   "/gsw night [start end] - Day or night now. Hours (server time) are only used if the game can't tell.",
   "/gsw trinkets - Show or hide the trinket buttons (or Alt-Click a trinket slot).",
+  "/gsw weapon - Set up the weapon button: one key for a mana regen and a healing weapon.",
   "/gsw minimap - Hide or show the minimap button.",
 }
 
@@ -222,6 +223,8 @@ function IS:Slash(msg)
       cs, ce, h, m, self.Conditions.isNight() and "night" or "day"))
   elseif cmd == "trinkets" or cmd == "trinket" then
     if self.TrinketUI then self.TrinketUI.setAll(not self.Trinkets.anyOn()) end
+  elseif cmd == "weapon" or cmd == "weapons" then
+    if self.WeaponUI then self.WeaponUI.toggleSetup() end
   elseif cmd == "minimap" then
     if self.Minimap then self.Minimap.toggle() end
   elseif cmd == "quiet" then

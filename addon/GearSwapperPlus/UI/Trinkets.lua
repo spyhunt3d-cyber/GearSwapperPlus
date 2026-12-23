@@ -97,6 +97,9 @@ local function dress(b)
   b.time:SetPoint("CENTER", 0, 0)
 end
 
+-- shared with the weapon button
+B.kit = { C = C, setColor = setColor, border = border, recolor = recolor, text = text, allowed = allowed, dress = dress }
+
 local function showCooldown(b, start, dur)
   local left = math.max(0, start + dur - ((GetTime and GetTime()) or 0))
   if left <= 0 then start, dur = 0, 0 end
@@ -278,14 +281,18 @@ local function takeKey(key)
   if key == "ESCAPE" then bind:Hide() return end
   local k = T.bindingOf(key)
   if not k or not allowed() then return end
-  local replaced = T.setKey(bind.inv, k)
+  local other = bind.target
+  local replaced
+  if other then replaced = other.set(k) else replaced = T.setKey(bind.inv, k) end
   B.applyKeys()
-  IS:Print(S.name(bind.inv) .. " key: " .. k .. "." .. (replaced and (" It replaces \"" .. replaced .. "\" while the button is shown.") or ""))
+  if IS.WeaponUI then IS.WeaponUI.apply() end
+  IS:Print((other and "Weapon button" or S.name(bind.inv)) .. " key: " .. k .. "." .. (replaced and (" It replaces \"" .. replaced .. "\" while the button is shown.") or ""))
   bind:Hide()
   B.refresh()
 end
 
-function B.askKey(inv)
+-- target: { name, set } for a key that isn't a trinket's
+function B.askKey(inv, target)
   if not allowed() then return end
   if not bind then
     bind = CreateFrame("Button", "GearSwapperPlusTrinketBind", UIParent)
@@ -307,8 +314,8 @@ function B.askKey(inv)
     bind:SetScript("OnClick", function(_, btn) takeKey(btn) end)
     bind:SetScript("OnMouseWheel", function(_, d) takeKey(d > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end)
   end
-  bind.inv = inv
-  bind.title:SetText("Press a key for " .. S.name(inv))
+  bind.inv, bind.target = inv, target
+  bind.title:SetText("Press a key for " .. (target and target.name or S.name(inv)))
   bind:EnableKeyboard(true)
   if bind.SetPropagateKeyboardInput then bind:SetPropagateKeyboardInput(false) end
   bind:Show()

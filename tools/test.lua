@@ -176,7 +176,7 @@ local IS
 local function load()
   IS = {}
   GearSwapperPlusCharDB, GearSwapperPlusDB = nil, nil
-  for _, file in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "BiomeData", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "Trinkets" }) do
+  for _, file in ipairs({ "Core", "Slots", "Items", "Instances", "Specs", "BiomeData", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "Trinkets", "Weapons" }) do
     local chunk = assert(loadfile(ADDON_DIR .. file .. ".lua"))
     chunk("GearSwapperPlus", IS)
   end
@@ -1529,6 +1529,144 @@ test("entrances: Caer Darrow is Scholomance and Western Plaguelands", function()
     local parent, id = IS.Biomes.entrance({ instanceType = "none", zone = z[1], subzone = "" })
     check("entrance " .. z[1], parent and id == z[2] and names[id] ~= nil, tostring(names[z[2]]))
   end
+end)
+
+test("weapon button", function()
+  local realInstant, realClass = GetItemInfoInstant, UnitClass
+  local SUB = { [300] = "One-Handed Maces", [301] = "Shields", [302] = "Staves" }
+  GetItemInfoInstant = function(x)
+    local id, t, _, loc, icon = realInstant(x)
+    return id, t, SUB[id] or "Misc", loc, icon
+  end
+  local cls = "DRUID"
+  UnitClass = function() return cls, cls end
+  C_Spell = { GetSpellName = function(id) return ({ [29166] = "Innervate", [12051] = "Evocation", [5] = "Rejuvenation" })[id] end }
+  UnitName = function() return "Sera" end
+  local function named(id, n) return "|cffa335ee|Hitem:" .. id .. ":0|h[" .. n .. "]|h|r" end
+  G.inv[16], G.inv[17] = named(300, "Healing Mace"), named(301, "Shield of Light")
+  G.bags[0][1] = named(302, "Spirit Staff")
+  load()
+  local W, I, o = IS.Weapons, IS.Items, nil
+  o = W.opts()
+  check("druid starts with Innervate", o.spells[1] == "Innervate" and o.low == 20 and o.high == 50)
+  check("not set up", not W.ready() and W.macro("regen") == nil and W.glow() == 0)
+  W.setItem("heal", "mh", I.ref(G.inv[16]))
+  W.setItem("heal", "oh", I.ref(G.inv[17]))
+  check("same weapon twice refused", W.setItem("regen", "mh", I.ref(G.inv[16])) == false and not o.regen.mh)
+  W.setItem("regen", "mh", I.ref(G.bags[0][1]))
+  W.setItem("regen", "oh", I.ref(G.inv[17]))
+  check("no off hand with a staff", o.regen.oh == nil)
+  check("regen macro", W.macro("regen") == "/equipslot 16 Spirit Staff", W.macro("regen"))
+  check("heal macro", W.macro("heal") == "/equipslot 16 Healing Mace\n/equipslot 17 Shield of Light", W.macro("heal"))
+  check("detect", W.detect() == "[worn:Staves] regen; [worn:One-Handed Maces] heal; none", W.detect())
+  check("worn and target", W.worn() == "heal" and W.target() == "regen" and W.carried("regen"))
+  check("choices", #W.choices(16) == 2 and #W.choices(17) == 1)
+
+  -- the protected click, run with a stand-in for the game's restricted environment
+  local attr = { detect = W.detect(), side = "heal" }
+  local owner = { GetAttribute = function(_, k) return attr[k] end, SetAttribute = function(_, k, v) attr[k] = v end }
+  local wornType = "One-Handed Maces"
+  local function parse(text)
+    for part in (text .. ";"):gmatch("%s*(.-)%s*;") do
+      local t, v = part:match("^%[worn:(.-)%] (.+)$")
+      if not t then return part elseif t == wornType then return v end
+    end
+  end
+  local function click(btn)
+    local f = assert((loadstring or load)("local button, owner, SecureCmdOptionParse = ... " .. W.SNIPPET))
+    return f(btn or "LeftButton", owner, parse)
+  end
+  check("mace on: to regen", click() == "regen")
+  check("swap failed, mace still on: regen again", click() == "regen")
+  wornType = "Staves"
+  check("staff on: to heal", click() == "heal")
+  check("right-click does nothing", click("RightButton") == nil)
+  SUB[302] = "One-Handed Maces"
+  check("two maces: no telling by type", W.detect() == "none")
+  attr.detect, attr.side = "none", "heal"
+  check("then it alternates", click() == "regen" and click() == "heal" and click() == "regen")
+  SUB[302] = "Staves"
+
+  -- mana: hidden from us, compared by the game
+  local mana, scale, hiddenRead = 0.15, 1, 0
+  Enum = Enum or {} Enum.LuaCurveType = { Step = 1 }
+  C_CurveUtil = { CreateCurve = function()
+    local c = { pts = {} }
+    function c:SetType() end
+    function c:AddPoint(x, y) self.pts[#self.pts + 1] = { x, y } end
+    return c
+  end }
+  UnitPowerPercent = function(_, power, _, c)
+    assert(power == 0)
+    local x, v = mana * scale, c.pts[1][2]
+    for _, p in ipairs(c.pts) do if p[1] <= x then v = p[2] end end
+    return v
+  end
+  for _, sc in ipairs({ 1, 100 }) do
+    scale = sc
+    local tag = " (scale " .. sc .. ")"
+    G.inv[16] = named(300, "Healing Mace")
+    mana = 0.15 check("15%: regen lights up" .. tag, W.glow(true) == 1)
+    mana = 0 check("0%" .. tag, W.glow(true) == 1)
+    mana = 0.20 check("20%: not yet" .. tag, W.glow(true) == 0)
+    mana = 1 check("full: quiet" .. tag, W.glow(true) == 0)
+    G.inv[16] = named(302, "Spirit Staff")
+    mana = 0.36 check("36% with regen on: quiet" .. tag, W.glow(true) == 0)
+    mana = 0.50 check("50%: swap back" .. tag, W.glow(true) == 1)
+    mana = 1 check("full: swap back" .. tag, W.glow(true) == 1)
+  end
+  G.inv[16] = named(300, "Healing Mace")
+  mana = 0.1
+  check("weapon in the bank: quiet", W.glow(false) == 0)
+  UnitChannelInfo = function() return "Evocation" end
+  check("channelling: quiet", W.glow(true) == 0)
+  UnitChannelInfo = nil
+  o.combatOnly = true
+  check("only in combat", W.glow(true) == 0)
+  G.combat = true check("in combat", W.glow(true) == 1) G.combat = false
+  o.combatOnly = nil
+
+  -- spells
+  mana = 0.8
+  W.onSent("Rhea") W.onCast(29166)
+  check("Innervate on someone else: quiet", W.glow(true) == 0)
+  W.onSent("Sera") W.onCast(29166)
+  check("Innervate on me lights it at any mana", W.glow(true) == 1)
+  G.inv[16] = named(302, "Spirit Staff")
+  check("no swap back while it runs", W.glow(true) == 0)
+  G.t = G.t + 21
+  check("after it: swap back", W.glow(true) == 1)
+  G.inv[16] = named(300, "Healing Mace")
+  W.onSent("Rhea") W.onCast(5)
+  check("unlisted spell: nothing", W.glow(true) == 0 and W.recent[1] == "Rejuvenation")
+  check("add a spell", W.addSpell(" rejuvenation ") and not W.addSpell("Rejuvenation"))
+  W.onCast(5)
+  check("listed spell on anyone lights it", W.glow(true) == 1)
+  W.removeSpell("Rejuvenation")
+  check("removed", #o.spells == 1)
+  G.t = G.t + 21
+  issecretvalue = function(v) return v == 99 end
+  check("hidden spell id skipped", pcall(W.onCast, 99))
+  issecretvalue = nil
+
+  -- mage
+  cls = "MAGE"
+  mana = 0.35
+  check("Evocation ready: sooner", W.evocationReady() and W.glow(true) == 1)
+  W.onCast(12051)
+  check("Evocation used: back to 20%", not W.evocationReady() and W.glow(true) == 0)
+  G.t = G.t + 481
+  check("ready again", W.evocationReady())
+  cls = "DRUID"
+  check("not for druids", W.glow(true) == 0)
+
+  -- one key, one job
+  local T = IS.Trinkets
+  T.setKey(13, "F") W.setKey("F")
+  check("weapon key takes it from the trinket", T.opts()[13].key == nil and o.key == "F")
+  T.setKey(14, "F")
+  check("and the other way round", o.key == nil and T.opts()[14].key == "F")
+  GetItemInfoInstant, UnitClass, C_Spell, C_CurveUtil, UnitPowerPercent = realInstant, realClass, nil, nil, nil
 end)
 
 print_(string.format("%d passed, %d failed", passed, failed))

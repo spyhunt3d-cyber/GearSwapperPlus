@@ -2,6 +2,12 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.15.0", date = "December 2026", items = {
+    "|cffffffffWeapon button:|r one button and one key that swaps between a mana regen weapon and a healing weapon, in combat too. Set it up with |cffffd133/gsw weapon|r, or Alt-Click your main hand slot. Off hands are optional.",
+    "|cffffffffIt lights up when it's time:|r below 20% mana for the regen weapon, and above 50% to swap back. Change both numbers to what you like.",
+    "|cffffffffInnervate and other spells:|r it also lights up after you cast Innervate on yourself, or any spell you add. Mages get it sooner while Evocation is ready, so you can swap first and then cast.",
+    "|cffffffffWhy you still press it:|r the game doesn't let addons swap weapons in combat on their own.",
+  } },
   { version = "0.14.6", date = "December 2026", items = {
     "|cffffffffWeapon rules in combat:|r WoW Forever doesn't let an addon swap your weapon during a fight, only your own key press or macro can. GearSwapper+ still tried, which could cause a \"blocked action\" error. Weapon swaps now wait until combat ends, like armor. Swapping a weapon yourself in combat works as always.",
   } },

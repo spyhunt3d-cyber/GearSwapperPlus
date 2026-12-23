@@ -34,7 +34,7 @@ GetSubZoneText = function() return "" end
 C_Timer = { After = function() end, NewTicker = function() end }
 
 local IS = {}
-for _, f in ipairs({ "Core", "News", "Slots", "Items", "Instances", "Specs", "BiomeData", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "Trinkets", "UI/Window", "UI/Prompt", "UI/Trinkets", "UI/BiomeStrip", "UI/Minimap", "UI/Options", "UI/News" }) do
+for _, f in ipairs({ "Core", "News", "Slots", "Items", "Instances", "Specs", "BiomeData", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "Trinkets", "Weapons", "UI/Window", "UI/Prompt", "UI/Trinkets", "UI/WeaponButton", "UI/BiomeStrip", "UI/Minimap", "UI/Options", "UI/News" }) do
   assert(loadfile(ADDON_DIR .. f .. ".lua"))("GearSwapperPlus", IS)
 end
 IS:InitDB()
@@ -466,5 +466,67 @@ do -- trinket buttons
   assert(D.text({ biomes = { cave = true, city = true } }):find("Cavern", 1, true), "strip text")
   IS.UI.openMenu = real
   print("trinkets and strip ok")
+end
+do -- weapon button
+  local U, W, I = IS.WeaponUI, IS.Weapons, IS.Items
+  local combat, bound, attrs = false, {}, {}
+  InCombatLockdown = function() return combat end
+  ClearOverrideBindings = function() bound = {} end
+  SetOverrideBindingClick = function(_, _, key, name) bound[key] = name end
+  local realCreate = CreateFrame
+  CreateFrame = function(kind, name, ...)
+    local f = realCreate(kind, name, ...)
+    if name and name:find("^GearSwapperPlusWeapon") then
+      local a = {}
+      attrs[name] = a
+      f.SetAttribute = function(_, k, v) assert(not combat, "attribute set in combat") a[k] = v end
+      f.GetAttribute = function(_, k) return a[k] end
+      f.WrapScript = function(_, _, script, body) assert(script == "OnClick" and body == W.SNIPPET) a.wraps = (a.wraps or 0) + 1 end
+    end
+    return f
+  end
+  local real, menu, opts = IS.UI.openMenu, nil, nil
+  IS.UI.openMenu = function(_, list, pick) menu, opts = pick, list end
+  local mace, staff = "|cffa335ee|Hitem:500:0|h[Mace]|h|r", "|cffa335ee|Hitem:501:0|h[Staff]|h|r"
+  local realInv = GetInventoryItemLink
+  GetInventoryItemLink = function(u, s) if s == 16 then return mace end end
+  IS:Slash("weapon")
+  local f = U.frame
+  assert(W.opts().heal.mh.id == 500, "held weapon is the healing one")
+  U.setShown(true)
+  assert(U.button and not attrs.GearSwapperPlusWeapon["macrotext-regen"], "not set up yet")
+  W.setItem("regen", "mh", I.ref(staff))
+  U.apply()
+  for _, n in ipairs({ "GearSwapperPlusWeapon", "GearSwapperPlusWeaponKey" }) do
+    assert(attrs[n]["macrotext-regen"] == "/equipslot 16 Staff" and attrs[n]["macrotext-heal"] == "/equipslot 16 Mace" and attrs[n]["type-heal"] == "macro", n)
+  end
+  assert(attrs.GearSwapperPlusWeaponHeader.side == "heal" and attrs.GearSwapperPlusWeaponHeader.wraps == 2, "header")
+  W.setKey("F")
+  U.apply()
+  assert(bound.F == "GearSwapperPlusWeaponKey", "key")
+  for _, c in ipairs({ f.low, f.high, f.spells, f.key, f.combat, f.pick[1], f.pick[2], f.pick[3], f.pick[4] }) do
+    c._scripts.OnEnter(c) c._scripts.OnLeave(c) c._scripts.OnClick(c, "LeftButton")
+  end
+  f.low._scripts.OnClick(f.low) menu(30)
+  assert(W.opts().low == 30, "percent")
+  f.spells._scripts.OnClick(f.spells) menu("type")
+  f.spellEdit.GetText = function() return "Tranquility" end
+  f.spellEdit._scripts.OnEnterPressed(f.spellEdit)
+  assert(W.spellIndex("tranquility"), "typed spell")
+  menu({ off = "Tranquility" })
+  assert(not W.spellIndex("tranquility"), "spell removed")
+  local b = U.button
+  b._scripts.OnEnter(b) b._scripts.OnLeave(b)
+  b._scripts.PostClick(b, "RightButton") menu(1.3)
+  assert(W.opts().scale == 1.3, "size")
+  U.driver._scripts.OnUpdate(U.driver, 0.2)
+  combat = true
+  U.setShown(false) U.apply() U.refresh()
+  assert(W.opts().on and U.pending, "nothing changes in combat")
+  combat = false
+  U.setShown(false)
+  assert(next(bound) == nil, "key freed")
+  IS.UI.openMenu, GetInventoryItemLink, CreateFrame = real, realInv, realCreate
+  print("weapon button ok")
 end
 print("ui smoke ok")

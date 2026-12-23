@@ -219,6 +219,7 @@ function T.setKey(inv, key)
   if key then
     local other = o[S.PAIR[inv]]
     if other.key == key then other.key = nil end
+    if IS.char.weapons and IS.char.weapons.key == key then IS.char.weapons.key = nil end
     local action = GetBindingAction and GetBindingAction(key)
     if action and action ~= "" then replaced = (GetBindingName and GetBindingName(action)) or action end
   end

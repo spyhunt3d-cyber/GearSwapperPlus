@@ -15,6 +15,7 @@ A World of Warcraft (WoW Forever) addon that swaps gear in any slot based on whe
 - **Tracking**: a rule can switch the minimap tracking (Track Undead, Track Beasts, Find Herbs...) while it applies.
 - **Ask First**: tick it on a rule and its swaps wait for a click on a floating button (movable, resizable) instead of happening on their own.
 - **Trinket buttons**: Alt-Click a trinket slot for an on-screen button with a menu of your other trinkets, a key of your choice and a glow when it's ready.
+- **Weapon button**: one button and key that swaps between a mana regen weapon and a healing weapon, also in combat. It lights up when your mana is low, when it's back up, and after spells you pick such as Innervate. `/gsw weapon` sets it up.
 - **Biome strip**: the biomes you're standing in, on screen (from Biomes Forever by tovox).
 
 ## Biomes

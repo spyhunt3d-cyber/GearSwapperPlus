@@ -1079,9 +1079,11 @@ function UI.optionsMenu(anchor)
   for _, def in ipairs(O.SETTINGS) do
     opts[#opts + 1] = { value = def.key, text = def.label, checked = def.get() and true or false }
   end
+  opts[#opts + 1] = { value = "#weapon", text = "Weapon Button Setup..." }
   opts[#opts + 1] = { value = "#game", text = "More in Game Options..." }
   UI.openMenu(anchor, opts, function(v)
     if v == "#game" then O.openGame() return end
+    if v == "#weapon" then IS.WeaponUI.open() return end
     for _, def in ipairs(O.SETTINGS) do
       if def.key == v then def.set(not def.get()) end
     end
@@ -1458,6 +1460,7 @@ local function makeSlot(f, inv, x, y, rightSide)
       IS.TrinketUI.toggle(self.inv)
       return
     end
+    if mouse == "LeftButton" and self.inv == 16 and IsAltKeyDown and IsAltKeyDown() then IS.WeaponUI.toggleSetup() return end
     if mouse == "RightButton" then
       Rl.setSlot(t, self.inv, nil)
     elseif IsShiftKeyDown() then

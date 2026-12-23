@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0 (December 2026)
+
+- **Weapon button:** one button and one key that swaps between a mana regen weapon and a healing weapon, in combat too. Set it up with `/gsw weapon`, or Alt-Click your main hand slot. Off hands are optional.
+- **It lights up when it's time:** below 20% mana for the regen weapon, and above 50% to swap back. Change both numbers to what you like.
+- **Innervate and other spells:** it also lights up after you cast Innervate on yourself, or any spell you add. Mages get it sooner while Evocation is ready, so you can swap first and then cast.
+- **Why you still press it:** the game doesn't let addons swap weapons in combat on their own.
+
 ## 0.14.6 (December 2026)
 
 - **Weapon rules in combat:** WoW Forever doesn't let an addon swap your weapon during a fight, only your own key press or macro can. GearSwapper+ still tried, which could cause a "blocked action" error. Weapon swaps now wait until combat ends, like armor. Swapping a weapon yourself in combat works as always.

@@ -1,0 +1,520 @@
+-- UI/WeaponButton.lua: one on-screen button that swaps between your regen and
+-- healing weapon, and its setup window (/gsw weapon). The big icon is the weapon
+-- it swaps to, the small one what you wear. When it lights up: see Weapons.lua.
+--
+-- The button is secure, so anything about it only changes out of combat.
+local _, IS = ...
+IS = IS or {}
+
+local U = {}
+IS.WeaponUI = U
+
+local W, I, S, B = IS.Weapons, IS.Items, IS.Slots, IS.TrinketUI
+local K = B.kit
+local C, setColor, border, recolor, text, allowed = K.C, K.setColor, K.border, K.recolor, K.text, K.allowed
+
+local SIZE = 40
+local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
+local SIZES = { { "Small", 0.8 }, { "Normal", 1 }, { "Large", 1.3 }, { "Extra Large", 1.6 } }
+local BTN, BTN_HI = { 0.15, 0.16, 0.20, 1 }, { 0.22, 0.25, 0.31, 1 }
+
+local function inCombat() return InCombatLockdown and InCombatLockdown() end
+
+----------------------------------------------------------------------
+-- The button
+----------------------------------------------------------------------
+local function place(b)
+  local o = W.opts()
+  b:SetScale(o.scale)
+  b:ClearAllPoints()
+  if o.x and o.y then b:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", o.x / o.scale, o.y / o.scale)
+  else b:SetPoint("CENTER", UIParent, "CENTER", 0, -170 / o.scale) end
+end
+
+local function stopMove(b)
+  if not b.moving then return end
+  b.moving = nil
+  b:StopMovingOrSizing()
+  local s, left, top = tonumber(b:GetScale()) or 1, tonumber(b:GetLeft()), tonumber(b:GetTop())
+  if left and top then
+    local o = W.opts()
+    o.x, o.y = left * s, top * s
+  end
+end
+
+local function tooltip(b)
+  GameTooltip:SetOwner(b, "ANCHOR_NONE")
+  GameTooltip:SetPoint("TOPRIGHT", b, "TOPLEFT", -6, 0)
+  if not W.ready() then
+    GameTooltip:AddLine("Weapon Button")
+    GameTooltip:AddLine("Click to pick your two weapons.", 1, 1, 1)
+  else
+    local o, to = W.opts(), W.target()
+    GameTooltip:AddLine(to == "regen" and "Swap to Regen Weapon" or "Swap to Healing Weapon")
+    GameTooltip:AddLine(I.name(o[to].mh), 1, 1, 1)
+    if o[to].oh then GameTooltip:AddLine(I.name(o[to].oh), 1, 1, 1) end
+    if not b.carried then GameTooltip:AddLine("Not in your bags.", 0.95, 0.4, 0.4) end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Lights up below " .. o.low .. "% mana, and above " .. o.high .. "% to swap back.", 0.6, 0.62, 0.66)
+    GameTooltip:AddLine("Click: Swap." .. (o.locked and "" or " Drag: Move.") .. " Right-Click: Options.", 0.6, 0.62, 0.66)
+  end
+  GameTooltip:Show()
+end
+
+local function build()
+  -- the protected part both buttons share: which set comes next
+  local head = CreateFrame("Frame", "GearSwapperPlusWeaponHeader", UIParent, "SecureHandlerBaseTemplate")
+  U.header = head
+
+  local b = CreateFrame("Button", "GearSwapperPlusWeapon", UIParent, "SecureActionButtonTemplate")
+  b:SetSize(SIZE, SIZE)
+  b:SetFrameStrata("MEDIUM")
+  b:SetMovable(true)
+  b:SetClampedToScreen(true)
+  b:SetAttribute("useOnKeyDown", false)
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  b:RegisterForDrag("LeftButton")
+  K.dress(b)
+
+  -- the glow has its own frame: its alpha may be a number only the game can read
+  local g = CreateFrame("Frame", nil, b)
+  g:SetAllPoints()
+  g:SetFrameLevel((tonumber(b.cd:GetFrameLevel()) or 1) + 1)
+  g:EnableMouse(false)
+  g:SetAlpha(0)
+  g.tex = g:CreateTexture(nil, "BACKGROUND")
+  g.tex:SetTexture("Interface\\AddOns\\GearSwapperPlus\\Art\\glow")
+  g.tex:SetVertexColor(C.glow[1], C.glow[2], C.glow[3])
+  g.tex:SetPoint("CENTER")
+  g.tex:SetSize(SIZE * 2, SIZE * 2)
+  border(g, C.gold)
+  b.glow = g
+
+  b.key = text(b.over, 11, C.white)
+  b.key:SetPoint("TOPRIGHT", -2, -3)
+  b.worn = b.over:CreateTexture(nil, "OVERLAY")
+  b.worn:SetSize(16, 16)
+  b.worn:SetPoint("BOTTOMRIGHT", -2, 2)
+  b.worn:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  b.wornEdge = b.over:CreateTexture(nil, "ARTWORK")
+  b.wornEdge:SetPoint("TOPLEFT", b.worn, "TOPLEFT", -1, 1)
+  b.wornEdge:SetPoint("BOTTOMRIGHT", b.worn, "BOTTOMRIGHT", 1, -1)
+  setColor(b.wornEdge, C.accent)
+
+  b:SetScript("PostClick", function(self, mouse)
+    if mouse == "RightButton" then GameTooltip:Hide() U.menu(self)
+    elseif not W.ready() then U.open() end
+  end)
+  b:SetScript("OnEnter", function(self) if not self.moving then recolor(self.edges, C.accent) tooltip(self) end end)
+  b:SetScript("OnLeave", function(self) recolor(self.edges, C.line) GameTooltip:Hide() end)
+  b:SetScript("OnDragStart", function(self)
+    if W.opts().locked or inCombat() then return end
+    GameTooltip:Hide()
+    self.moving = true
+    self:StartMoving()
+  end)
+  b:SetScript("OnDragStop", stopMove)
+
+  -- the button the key clicks. Once per press, on the way down.
+  local k = CreateFrame("Button", "GearSwapperPlusWeaponKey", UIParent, "SecureActionButtonTemplate")
+  k:SetAttribute("useOnKeyDown", true)
+  k:RegisterForClicks("AnyDown")
+  b.keyButton = k
+
+  head:WrapScript(b, "OnClick", W.SNIPPET)
+  head:WrapScript(k, "OnClick", W.SNIPPET)
+  U.button = b
+  place(b)
+end
+
+-- Tell the protected part what's worn. Only possible out of combat.
+local function syncSide()
+  if U.header and not inCombat() then U.header:SetAttribute("side", W.worn() == "regen" and "regen" or "heal") end
+end
+
+-- Match the settings. In combat it waits.
+function U.apply()
+  if not IS.char then return end
+  if inCombat() then U.pending = true return end
+  U.pending = false
+  local o = W.opts()
+  if o.on and not U.button then build() end
+  if not U.button then return end
+  for _, which in ipairs({ "regen", "heal" }) do
+    local m = W.ready() and W.macro(which) or nil
+    for _, x in ipairs({ U.button, U.button.keyButton }) do
+      x:SetAttribute("type-" .. which, m and "macro" or nil)
+      x:SetAttribute("macrotext-" .. which, m)
+    end
+  end
+  U.header:SetAttribute("detect", W.detect())
+  syncSide()
+  U.button:SetShown(o.on and true or false)
+  U.driver:SetShown(o.on and true or false)
+  ClearOverrideBindings(U.header)
+  if o.on and o.key then SetOverrideBindingClick(U.header, true, o.key, "GearSwapperPlusWeaponKey", "LeftButton") end
+  U.refresh()
+end
+
+function U.setShown(on)
+  if not allowed() then return end
+  W.opts().on = on and true or false
+  U.apply()
+  if on and not W.ready() then U.open() end
+end
+
+-- Icons, key text and whether the weapon is with you: after gear, bag or setting changes.
+function U.refresh()
+  local b = U.button
+  if b and W.opts().on then
+    local o, to = W.opts(), W.target()
+    b.carried = W.carried(to)
+    b.icon:SetTexture(o[to].mh and I.icon(I.refItem(o[to].mh)) or QUESTION)
+    b.icon:SetDesaturated(W.ready() and not b.carried)
+    local link = I.invLink(16)
+    b.worn:SetShown(link ~= nil)
+    b.wornEdge:SetShown(link ~= nil)
+    if link then b.worn:SetTexture(I.icon(link) or QUESTION) end
+    b.key:SetText(IS.Trinkets.shortKey(o.key))
+    U.glow()
+  end
+  if U.frame and U.frame:IsShown() then U.draw() end
+end
+
+function U.glow()
+  local b = U.button
+  if b then b.glow:SetAlpha(W.glow(b.carried)) end
+end
+
+U.driver = CreateFrame("Frame")
+U.driver:Hide()
+local since, clock = 0, 0
+U.driver:SetScript("OnUpdate", function(_, dt)
+  dt = tonumber(dt) or 0
+  clock, since = clock + dt, since + dt
+  if U.button then U.button.glow.tex:SetAlpha(0.85 + 0.15 * math.sin(clock * 4)) end
+  if since < 0.1 then return end
+  since = 0
+  U.glow()
+end)
+
+----------------------------------------------------------------------
+-- Right-click menu
+----------------------------------------------------------------------
+function U.menu(b)
+  local o = W.opts()
+  local opts = {
+    { title = true, text = "Weapon Button" },
+    { value = "setup", text = "Set Up..." },
+    { value = "locked", text = "Lock Position", checked = o.locked, box = true },
+    { value = "off", text = "Hide This Button" },
+    { title = true, text = "Size" },
+  }
+  for _, s in ipairs(SIZES) do opts[#opts + 1] = { value = s[2], text = s[1], checked = math.abs(o.scale - s[2]) < 0.01 } end
+  IS.UI.openMenu(b, opts, function(v)
+    if v == "setup" then U.open()
+    elseif v == "locked" then o.locked = not o.locked U.menu(b)
+    elseif v == "off" then
+      if not allowed() then return end
+      U.setShown(false)
+      IS:Print("weapon button hidden. /gsw weapon brings it back.")
+    elseif type(v) == "number" and allowed() then
+      o.scale = v
+      place(b)
+      U.menu(b)
+    end
+  end)
+end
+
+----------------------------------------------------------------------
+-- Setup window
+----------------------------------------------------------------------
+local ROW, WIDTH = 42, 560
+
+local function control(parent, w, onClick)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(w, 26)
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetAllPoints()
+  setColor(b.bg, BTN)
+  b.edges = border(b, C.line)
+  b.text = text(b, 12, C.white)
+  b.text:SetPoint("LEFT", 8, 0)
+  b.text:SetPoint("RIGHT", -8, 0)
+  b.text:SetJustifyH("LEFT")
+  if b.text.SetWordWrap then b.text:SetWordWrap(false) end
+  b:SetScript("OnEnter", function(self)
+    setColor(self.bg, BTN_HI)
+    if self.link then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetHyperlink(self.link)
+      GameTooltip:Show()
+    end
+  end)
+  b:SetScript("OnLeave", function(self) setColor(self.bg, BTN) GameTooltip:Hide() end)
+  b:SetScript("OnClick", onClick)
+  return b
+end
+
+local function tick(parent, onClick)
+  local b = control(parent, 26, onClick)
+  b.mark = b:CreateTexture(nil, "ARTWORK")
+  b.mark:SetPoint("TOPLEFT", 6, -6)
+  b.mark:SetPoint("BOTTOMRIGHT", -6, 6)
+  setColor(b.mark, { 0.40, 0.85, 0.45, 1 })
+  return b
+end
+
+-- the button for one weapon: icon, coloured name, click for a list
+local function picker(parent, w, which, hand)
+  local b
+  b = control(parent, w, function(self)
+    if not allowed() then return end
+    local opts = { { title = true, text = hand == "mh" and "Main Hand" or "Off Hand" } }
+    if hand == "oh" then opts[2] = { value = "none", text = "Nothing", checked = W.opts()[which].oh == nil } end
+    local cur = W.opts()[which][hand]
+    for _, e in ipairs(W.choices(hand == "mh" and 16 or 17)) do
+      local r, g, bl = I.color(I.ref(e.link))
+      local name = I.plainName(I.ref(e.link)) or ("Item " .. e.id)
+      if r then name = string.format("|cff%02x%02x%02x%s|r", r * 255 + 0.5, g * 255 + 0.5, bl * 255 + 0.5, name) end
+      opts[#opts + 1] = { value = I.ref(e.link), text = name, link = e.link, checked = cur ~= nil and cur.id == e.id }
+    end
+    if #opts == 1 then opts[2] = { text = "No weapons in your bags", disabled = true } end
+    IS.UI.openMenu(self, opts, function(v)
+      if not W.setItem(which, hand, v ~= "none" and v or nil) then
+        IS:Print("that's already your other weapon. Pick a different one.")
+        return
+      end
+      U.apply()
+      U.draw()
+    end)
+  end)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetSize(20, 20)
+  b.icon:SetPoint("LEFT", 3, 0)
+  b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  b.text:SetPoint("LEFT", 29, 0)
+  function b:Draw()
+    local ref, set = W.opts()[which][hand], W.opts()[which]
+    local two = hand == "oh" and W.isTwoHand(set.mh)
+    self:SetShown(not two)
+    self.link = ref and ref.link
+    self.icon:SetTexture(ref and I.icon(I.refItem(ref)) or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+    self.text:SetText(ref and (I.plainName(ref) or "?") or (hand == "mh" and "Pick a weapon..." or "Off hand (optional)"))
+    local r, g, bl = I.color(ref)
+    if not ref then r, g, bl = C.muted[1], C.muted[2], C.muted[3] end
+    self.text:SetTextColor(r or 1, g or 1, bl or 1)
+  end
+  return b
+end
+
+local function percent(parent, key, first, last)
+  return control(parent, 90, function(self)
+    local o, opts = W.opts(), {}
+    for v = first(o), last(o), 5 do opts[#opts + 1] = { value = v, text = v .. "%", checked = o[key] == v } end
+    IS.UI.openMenu(self, opts, function(v) o[key] = v U.refresh() end)
+  end)
+end
+
+function U.spellMenu(anchor)
+  local f, opts = U.frame, { { title = true, text = "Your Spells (click to remove)" } }
+  local list = W.opts().spells
+  for _, s in ipairs(list) do opts[#opts + 1] = { value = { off = s }, text = s, checked = true } end
+  if #list == 0 then opts[#opts + 1] = { text = "None yet", disabled = true } end
+  local head
+  for _, s in ipairs(W.recent) do
+    if not W.spellIndex(s) then
+      if not head then head = true opts[#opts + 1] = { title = true, text = "You Just Cast (click to add)" } end
+      opts[#opts + 1] = { value = { on = s }, text = s }
+    end
+  end
+  opts[#opts + 1] = { title = true, text = "Another One" }
+  opts[#opts + 1] = { value = "type", text = "Type a Name..." }
+  IS.UI.openMenu(anchor, opts, function(v)
+    if v == "type" then
+      f.spellEdit:SetText("")
+      f.spellEdit:Show()
+      f.spellEdit:SetFocus()
+      return
+    end
+    if v.off then W.removeSpell(v.off) else W.addSpell(v.on) end
+    U.draw()
+    U.spellMenu(anchor)
+  end)
+end
+
+local function askKey()
+  B.askKey(nil, {
+    name = "the Weapon Button",
+    set = W.setKey,
+  })
+end
+
+local function buildSetup()
+  local f = CreateFrame("Frame", "GearSwapperPlusWeaponSetup", UIParent)
+  f:SetFrameStrata("DIALOG")
+  f:SetPoint("CENTER", 0, 40)
+  f:SetClampedToScreen(true)
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  local bg = f:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints()
+  setColor(bg, C.bg)
+  border(f, C.accent)
+  local title = text(f, 15, C.accent)
+  title:SetPoint("TOPLEFT", 14, -12)
+  title:SetText("Weapon Button")
+  local x = control(f, 26, function() f:Hide() end)
+  x:SetPoint("TOPRIGHT", -7, -7)
+  x.text:SetText("x")
+  x.text:SetJustifyH("CENTER")
+
+  local y = 40
+  local function row(name, desc)
+    local r = CreateFrame("Frame", nil, f)
+    r:SetPoint("TOPLEFT", 1, -y)
+    r:SetPoint("TOPRIGHT", -1, -y)
+    r:SetHeight(ROW)
+    local ln = r:CreateTexture(nil, "ARTWORK")
+    setColor(ln, C.line)
+    ln:SetPoint("TOPLEFT")
+    ln:SetPoint("TOPRIGHT")
+    ln:SetHeight(1)
+    local n = text(r, 13, C.white)
+    n:SetPoint("TOPLEFT", 13, -8)
+    n:SetJustifyH("LEFT")
+    n:SetText(name)
+    local d = text(r, 11, C.muted)
+    d:SetPoint("TOPLEFT", 13, -24)
+    d:SetJustifyH("LEFT")
+    d:SetText(desc)
+    y = y + ROW
+    return r
+  end
+  local function right(r, w) w:SetPoint("RIGHT", r, "RIGHT", -13, 0) return w end
+
+  local r = row("Show the weapon button", "Drag it anywhere. Works in and out of combat.")
+  f.on = right(r, tick(r, function() U.setShown(not W.opts().on) U.draw() end))
+  f.pick = {}
+  for _, s in ipairs({ { "regen", "Regen weapon", "Spirit or mana per 5 sec" }, { "heal", "Healing weapon", "The one you normally wear" } }) do
+    r = row(s[2], s[3])
+    local oh = right(r, picker(r, 150, s[1], "oh"))
+    local mh = picker(r, 190, s[1], "mh")
+    mh:SetPoint("RIGHT", r, "RIGHT", -13 - 150 - 6, 0)
+    f.pick[#f.pick + 1] = mh
+    f.pick[#f.pick + 1] = oh
+  end
+  r = row("Light up for the regen weapon", "When your mana drops below")
+  f.low = right(r, percent(r, "low", function() return 5 end, function(o) return o.high - 5 end))
+  r = row("Light up for the healing weapon", "When your mana is back above")
+  f.high = right(r, percent(r, "high", function(o) return o.low + 5 end, function() return 95 end))
+  f.evo = false
+  if W.isMage() then
+    r = row("Sooner while Evocation is ready", "Swap first, then cast it. Light up below")
+    f.evo = right(r, percent(r, "evo", function(o) return o.low end, function(o) return o.high - 5 end))
+  end
+  r = row("Also light up after these spells", "For 20 seconds after you cast one yourself")
+  f.spells = right(r, control(r, 230, function(self) U.spellMenu(self) end))
+  local e = CreateFrame("EditBox", nil, r)
+  e:SetSize(230, 26)
+  e:SetPoint("RIGHT", r, "RIGHT", -13, 0)
+  e:SetFrameLevel((tonumber(f.spells:GetFrameLevel()) or 1) + 5)
+  e:SetAutoFocus(false)
+  e:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "")
+  e:SetTextInsets(8, 8, 0, 0)
+  e:SetMaxLetters(60)
+  local eb = e:CreateTexture(nil, "BACKGROUND")
+  eb:SetAllPoints()
+  setColor(eb, C.bg)
+  border(e, C.accent)
+  e:SetScript("OnEnterPressed", function(self) W.addSpell(self:GetText()) self:Hide() U.draw() end)
+  e:SetScript("OnEscapePressed", function(self) self:Hide() end)
+  e:SetScript("OnEditFocusLost", function(self) self:Hide() end)
+  e:Hide()
+  f.spellEdit = e
+  r = row("Glow only in combat", "Off: it also lights up between fights")
+  f.combat = right(r, tick(r, function() local o = W.opts() o.combatOnly = not o.combatOnly U.refresh() end))
+  r = row("Key", "One key swaps back and forth. Right-click removes it.")
+  f.key = right(r, control(r, 120, nil))
+  f.key.text:SetJustifyH("CENTER")
+  f.key:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  f.key:SetScript("OnClick", function(_, mouse)
+    if not allowed() then return end
+    if mouse == "RightButton" then W.setKey(nil) U.apply() U.draw() else askKey() end
+  end)
+  local note = text(f, 11, C.muted)
+  note:SetPoint("TOPLEFT", 14, -(y + 9))
+  note:SetPoint("RIGHT", -14, 0)
+  note:SetJustifyH("LEFT")
+  note:SetText("The game only lets you swap weapons in combat yourself, so the button lights up and you press it.\nEach swap in combat costs a global cooldown.")
+  f:SetSize(WIDTH, y + 46)
+  if UISpecialFrames then table.insert(UISpecialFrames, "GearSwapperPlusWeaponSetup") end
+  f:Hide()
+  U.frame = f
+end
+
+function U.draw()
+  local f, o = U.frame, W.opts()
+  if not f then return end
+  f.on.mark:SetShown(o.on and true or false)
+  f.combat.mark:SetShown(o.combatOnly and true or false)
+  for _, p in ipairs(f.pick) do p:Draw() end
+  f.low.text:SetText(o.low .. "%")
+  f.high.text:SetText(o.high .. "%")
+  if f.evo then f.evo.text:SetText(math.min(o.evo, o.high - 5) .. "%") end
+  f.spells.text:SetText(#o.spells > 0 and table.concat(o.spells, ", ") or "Add a spell...")
+  f.key.text:SetText(o.key or "Set a key...")
+end
+
+function U.open()
+  if not U.frame then buildSetup() end
+  local o = W.opts()
+  -- first time: what you hold now is the healing weapon
+  if not o.heal.mh and not o.regen.mh and I.invLink(16) then
+    W.setItem("heal", "mh", I.ref(I.invLink(16)))
+    if I.invLink(17) then W.setItem("heal", "oh", I.ref(I.invLink(17))) end
+  end
+  U.draw()
+  U.frame:Show()
+  if U.frame.Raise then U.frame:Raise() end
+end
+
+function U.toggleSetup()
+  if U.frame and U.frame:IsShown() then U.frame:Hide() else U.open() end
+end
+
+----------------------------------------------------------------------
+-- Events
+----------------------------------------------------------------------
+local ev = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED" }) do
+  pcall(ev.RegisterEvent, ev, e)
+end
+for _, e in ipairs({ "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED" }) do
+  if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, e, "player") end
+end
+ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
+  if not IS.char then
+    if event ~= "PLAYER_LOGIN" then return end
+    IS:InitDB()
+  end
+  if event == "UNIT_SPELLCAST_SENT" then W.onSent(a2)
+  elseif event == "UNIT_SPELLCAST_SUCCEEDED" then W.onCast(a3)
+  elseif event == "PLAYER_LOGIN" then
+    local slot = CharacterMainHandSlot
+    if slot and slot.HookScript then
+      slot:HookScript("OnClick", function(_, mouse) if mouse == "LeftButton" and IsAltKeyDown() then U.toggleSetup() end end)
+    end
+    U.apply()
+  elseif event == "PLAYER_REGEN_DISABLED" then
+    if U.button then stopMove(U.button) end
+    syncSide()
+  else
+    if event == "PLAYER_REGEN_ENABLED" and U.pending then U.apply() end
+    syncSide()
+    U.refresh()
+  end
+end)
