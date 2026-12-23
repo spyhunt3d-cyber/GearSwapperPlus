@@ -7,6 +7,7 @@ The whole addon was checked against the game's own data (build 1.60.1.71619).
 - **Excavation Site:** rules for this dungeon now work inside it. The game calls it "Excavation Site: Wetlands", so they never matched. Rules you already have start working without changes.
 - **New WoW Forever dungeons:** rules now go by the game's own number instead of the English name, so they work in every language.
 - **The Stockade:** rules for creature types know its humanoids right away.
+- **Weapon button icons:** the big icon is now the weapon in your hand and the small one is what a click swaps to. The small one goes grey if that weapon isn't in your bags.
 - **Item notes:** 92 more items show which creature type they're good against, most of them through a set bonus. Some zone notes were missing a place, such as Stratholme for the Horseman's set.
 - Biomes were compared with the latest game build and nothing had changed.
 

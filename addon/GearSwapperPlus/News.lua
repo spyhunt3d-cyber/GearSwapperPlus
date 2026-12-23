@@ -6,6 +6,7 @@ IS.NEWS = {
     "|cffffffffExcavation Site:|r rules for this dungeon now work inside it. The game calls it \"Excavation Site: Wetlands\", so they never matched. Rules you already have start working without changes.",
     "|cffffffffNew WoW Forever dungeons:|r rules now go by the game's own number instead of the English name, so they work in every language.",
     "|cffffffffThe Stockade:|r rules for creature types know its humanoids right away.",
+    "|cffffffffWeapon button icons:|r the big icon is now the weapon in your hand and the small one is what a click swaps to. The small one goes grey if that weapon isn't in your bags.",
     "|cffffffffItem notes:|r 92 more items show which creature type they're good against, most of them through a set bonus. Some zone notes were missing a place, such as Stratholme for the Horseman's set.",
     "Biomes were compared with the latest game build and nothing had changed.",
   } },

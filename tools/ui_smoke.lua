@@ -501,6 +501,24 @@ do -- weapon button
     assert(attrs[n]["macrotext-regen"] == "/equipslot 16 Staff" and attrs[n]["macrotext-heal"] == "/equipslot 16 Mace" and attrs[n]["type-heal"] == "macro", n)
   end
   assert(attrs.GearSwapperPlusWeaponHeader.side == "heal" and attrs.GearSwapperPlusWeaponHeader.wraps == 2, "header")
+  do -- the big icon is the weapon you hold, the small one what a click swaps to
+    local b, icon, held, tex = U.button, I.icon, mace, {}
+    I.icon = function(x) return tostring(x):find("501", 1, true) and "staff" or tostring(x):find("500", 1, true) and "mace" or "other" end
+    for _, k in ipairs({ "icon", "next" }) do b[k].SetTexture = function(_, v) tex[k] = v end end
+    GetInventoryItemLink = function(u, s) if s == 16 then return held end end
+    U.refresh()
+    assert(tex.icon == "mace" and tex.next == "staff", "holding the mace")
+    held = staff
+    U.refresh()
+    assert(tex.icon == "staff" and tex.next == "mace", "holding the staff")
+    held = "|cffffffff|Hitem:777:0|h[Fishing Pole]|h|r"
+    U.refresh()
+    assert(tex.icon == "other" and tex.next == "staff", "holding something else")
+    I.icon = icon
+    GetInventoryItemLink = function(u, s) if s == 16 then return mace end end
+    b.icon.SetTexture, b.next.SetTexture = nil, nil
+    U.refresh()
+  end
   W.setKey("F")
   U.apply()
   assert(bound.F == "GearSwapperPlusWeaponKey", "key")

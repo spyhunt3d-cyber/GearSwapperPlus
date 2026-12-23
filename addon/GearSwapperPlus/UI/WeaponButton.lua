@@ -1,6 +1,6 @@
 -- UI/WeaponButton.lua: one on-screen button that swaps between your situational
 -- and normal weapon, and its setup window (/gsw weapon). The big icon is the weapon
--- it swaps to, the small one what you wear. When it lights up: see Weapons.lua.
+-- you wear, the small one what it swaps to. When it lights up: see Weapons.lua.
 --
 -- The button is secure, so anything about it only changes out of combat.
 local _, IS = ...
@@ -92,14 +92,14 @@ local function build()
 
   b.key = text(b.over, 11, C.white)
   b.key:SetPoint("TOPRIGHT", -2, -3)
-  b.worn = b.over:CreateTexture(nil, "OVERLAY")
-  b.worn:SetSize(16, 16)
-  b.worn:SetPoint("BOTTOMRIGHT", -2, 2)
-  b.worn:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  b.wornEdge = b.over:CreateTexture(nil, "ARTWORK")
-  b.wornEdge:SetPoint("TOPLEFT", b.worn, "TOPLEFT", -1, 1)
-  b.wornEdge:SetPoint("BOTTOMRIGHT", b.worn, "BOTTOMRIGHT", 1, -1)
-  setColor(b.wornEdge, C.accent)
+  b.next = b.over:CreateTexture(nil, "OVERLAY")
+  b.next:SetSize(16, 16)
+  b.next:SetPoint("BOTTOMRIGHT", -2, 2)
+  b.next:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  b.nextEdge = b.over:CreateTexture(nil, "ARTWORK")
+  b.nextEdge:SetPoint("TOPLEFT", b.next, "TOPLEFT", -1, 1)
+  b.nextEdge:SetPoint("BOTTOMRIGHT", b.next, "BOTTOMRIGHT", 1, -1)
+  setColor(b.nextEdge, C.accent)
 
   b:SetScript("PostClick", function(self, mouse)
     if mouse == "RightButton" then GameTooltip:Hide() U.menu(self)
@@ -169,12 +169,16 @@ function U.refresh()
   if b and W.opts().on then
     local o, to = W.opts(), W.target()
     b.carried = W.carried(to)
-    b.icon:SetTexture(o[to].mh and I.icon(I.refItem(o[to].mh)) or QUESTION)
-    b.icon:SetDesaturated(W.ready() and not b.carried)
-    local link = I.invLink(16)
-    b.worn:SetShown(link ~= nil)
-    b.wornEdge:SetShown(link ~= nil)
-    if link then b.worn:SetTexture(I.icon(link) or QUESTION) end
+    local ready, link = W.ready(), I.invLink(16)
+    local slot = S.byId[16]
+    -- a question mark until both weapons are picked
+    b.icon:SetTexture(ready and (link and I.icon(link) or not link and slot and slot.emptyTexture) or QUESTION)
+    b.next:SetShown(ready)
+    b.nextEdge:SetShown(ready)
+    if ready then
+      b.next:SetTexture(I.icon(I.refItem(o[to].mh)) or QUESTION)
+      b.next:SetDesaturated(not b.carried)   -- grey: not in your bags
+    end
     b.key:SetText(IS.Trinkets.shortKey(o.key))
     U.glow()
   end
