@@ -23,7 +23,7 @@ end
 ----------------------------------------------------------------------
 function C.values(def, v)
   if not (def and def.multi) then return { v } end
-  if v == nil then return {} end
+  if v == nil or v == "" then return {} end
   if type(v) == "table" and v.id == nil and v.name == nil then return v end
   return { v }
 end
@@ -303,20 +303,46 @@ add({
   test = function(v, ctx) return ctx.biomes ~= nil and ctx.biomes[v] == true end,
 })
 
--- Zone or subzone name, as the game shows it (case doesn't matter).
+-- Zones and subzones, ticked in a list. The values are names as the game shows
+-- them (case doesn't matter). A subzone can be ticked while you're there, or typed.
+C.TYPE_NAME = "\1type"      -- the menu's "Type a Name..." entry
 add({
-  id = "zone", label = "Zone", kind = "text",
-  -- the whole zone or just this part of it: the player picks
-  hereOptions = function()
+  id = "zone", label = "Zone", kind = "choice", multi = true, typed = true,
+  options = function(value)
+    local out, listed = {}, {}
     local ctx = C.context()
-    local out = { { value = ctx.zone, text = ctx.zone .. " (whole zone)" } }
-    if ctx.subzone ~= "" and ctx.subzone ~= ctx.zone then
-      out[2] = { value = ctx.subzone, text = ctx.subzone .. " (only this part)" }
+    local here = {}
+    if ctx.instanceType == "none" and ctx.zone ~= "" then
+      here[1] = { value = ctx.zone, text = ctx.zone .. " (whole zone)" }
     end
+    if ctx.subzone ~= "" and ctx.subzone ~= ctx.zone then
+      here[#here + 1] = { value = ctx.subzone, text = ctx.subzone .. " (only this part)" }
+    end
+    if #here > 0 then out[1] = { title = true, text = "Where You Are Now" } end
+    for _, o in ipairs(here) do out[#out + 1] = o listed[lower(o.value)] = true end
+    local zones = {}
+    for _, g in ipairs(IS.Biomes.zoneList()) do
+      zones[#zones + 1] = { title = true, text = g.group }
+      for _, name in ipairs(g.list) do
+        zones[#zones + 1] = { value = name, text = name }
+        listed[lower(name)] = true
+      end
+    end
+    -- picked names that aren't in the lists: subzones, or typed
+    local first = true
+    for _, v in ipairs(C.values(C.byId.zone, value)) do
+      if not listed[lower(v)] then
+        if first then out[#out + 1] = { title = true, text = "Also Picked" } first = false end
+        out[#out + 1] = { value = v, text = v }
+      end
+    end
+    for _, o in ipairs(zones) do out[#out + 1] = o end
+    out[#out + 1] = { title = true, text = "Somewhere Else" }
+    out[#out + 1] = { value = C.TYPE_NAME, text = "Type a Name...", plain = true }
     return out
   end,
-  here = function() return C.context().zone end,
   text = function(v) return v end,
+  same = function(a, b) return lower(a) == lower(b) end,
   test = function(v, ctx)
     local s = lower(v):gsub("^%s+", ""):gsub("%s+$", "")
     if s == "" then return false end
@@ -505,7 +531,13 @@ end
 function C.isArea(c)
   local def = C.byId[c.type]
   if not def or c.negate or C.isBlank(def, c.value) then return false end
-  return c.type == "instance" or (c.type == "zone" and IS.Biomes.isZone(c.value))
+  if c.type == "instance" then return true end
+  if c.type == "zone" then
+    for _, v in ipairs(C.values(def, c.value)) do
+      if IS.Biomes.isZone(v) then return true end
+    end
+  end
+  return false
 end
 
 -- Is this condition an "or" to an earlier one? Only in Match All rules, where

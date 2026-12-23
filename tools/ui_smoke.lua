@@ -335,6 +335,29 @@ do -- why a rule's gear isn't on
   IS.Rules.delete(r.id)
   IS.UI:Refresh()
 end
+do -- the zone list
+  local C, f = IS.Conditions, IS.UI.frame
+  local r = IS.Rules.new("Zones")
+  IS.UI.sel = r.id
+  IS.Rules.addCondition(r, "zone")
+  IS.UI:Refresh()
+  local real, pick = IS.UI.openMenu, nil
+  IS.UI.openMenu = function(_, _, p) pick = p end
+  IS.UI.valueMenu(f, 1)
+  pick("Westfall")
+  pick("Duskwood")
+  assert(#r.conditions[1].value == 2, "two ticked")
+  pick(C.TYPE_NAME)
+  local e = f.condRows[1].edit
+  assert(IS.UI.typing == r.conditions[1], "typing")
+  e.GetText = function() return " Raven Hill " end
+  e._scripts.OnEditFocusLost(e)
+  assert(IS.UI.typing == nil and r.conditions[1].value[3] == "Raven Hill", "typed name added")
+  e.GetText = nil
+  IS.UI.openMenu = real
+  IS.Rules.delete(r.id)
+  IS.UI:Refresh()
+end
 do -- trinket buttons
   local B, T = IS.TrinketUI, IS.Trinkets
   local bound = {}

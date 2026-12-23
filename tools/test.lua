@@ -1330,8 +1330,8 @@ test("rules: which places are an or", function()
   check("Not here", not C.matches(r, C.context()))
   G.mounted = false
   G.subzone = "The Bulwark"
-  local o = C.byId.zone.hereOptions()
-  check("here offers zone first", C.byId.zone.here() == "Western Plaguelands" and o[1].value == "Western Plaguelands" and o[2].value == "The Bulwark")
+  local o = C.byId.zone.options()
+  check("menu starts with where you are", o[1].title and o[2].value == "Western Plaguelands" and o[3].value == "The Bulwark")
 end)
 
 test("engine: refused swaps are retried", function()
@@ -1402,6 +1402,39 @@ test("rules: Sera's steps in Scholomance, then outside", function()
   check("whole words only", not IS.Biomes.namesZone("lands", "Eastern Plaguelands") and not IS.Biomes.namesZone("", "Durotar"))
   R.addCondition(pvp, "zone") R.toggleNegate(pvp, 2)
   check("an empty Not is ignored too", C.matches(pvp, C.context()))
+end)
+
+test("zone list: tick, no typing", function()
+  G.zone, G.subzone = "Durotar", ""
+  load()
+  local R, C = IS.Rules, IS.Conditions
+  local def = C.byId.zone
+  local r = R.new("x")
+  R.addCondition(r, "zone")
+  check("starts empty", C.valueText(def, r.conditions[1].value) == "Select...")
+  local seen, n = {}, 0
+  for _, o in ipairs(def.options(r.conditions[1].value)) do if o.value then seen[o.value] = true n = n + 1 end end
+  check("zones are listed", seen["Western Plaguelands"] and seen["Eastern Plaguelands"] and seen["The Barrens"] and seen["Durotar"], n)
+  check("dungeons aren't", not seen["Blackrock Depths"] and not seen["Onyxia's Lair"])
+  R.setCondition(r, 1, C.toggle(def, r.conditions[1].value, "Western Plaguelands"))
+  R.setCondition(r, 1, C.toggle(def, r.conditions[1].value, "Eastern Plaguelands"))
+  check("not here", not C.matches(r, C.context()))
+  for _, z in ipairs({ "Western Plaguelands", "Eastern Plaguelands" }) do
+    G.zone = z
+    check(z, C.matches(r, C.context()))
+  end
+  check("button text", C.valueText(def, r.conditions[1].value) == "Western Plaguelands +1")
+  R.addCondition(r, "instance")
+  R.setCondition(r, 2, { { id = 289, name = "Scholomance" } })
+  check("or a dungeon", C.isOr(r, 2) and C.matches(r, C.context()))
+  -- a name typed in an older version stays, is ticked, and can be unticked
+  R.setCondition(r, 1, "tirisfal glades")
+  check("old value ticked", C.has(def, r.conditions[1].value, "Tirisfal Glades"))
+  check("and unticks", #C.toggle(def, r.conditions[1].value, "Tirisfal Glades") == 0)
+  R.setCondition(r, 1, "Crypt Corner")
+  local found
+  for _, o in ipairs(def.options("Crypt Corner")) do if o.value == "Crypt Corner" then found = true end end
+  check("other names stay in the menu", found)
 end)
 
 print_(string.format("%d passed, %d failed", passed, failed))

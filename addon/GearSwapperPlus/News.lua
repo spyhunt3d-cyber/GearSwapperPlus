@@ -2,6 +2,9 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.14.3", date = "December 2026", items = {
+    "|cffffffffPick zones from a list:|r the Zone condition is now a dropdown like the dungeon list. Tick as many zones as you like, no typing. Where you are now is at the top, with the zone and the part of it you're standing in. \"Type a Name...\" at the bottom is for a place that isn't listed. Zones you typed before still work.",
+  } },
   { version = "0.14.2", date = "December 2026", items = {
     "|cffffffffAdding a condition no longer takes your gear off:|r a condition you haven't filled in yet is ignored, so a working rule keeps working while you add to it.",
     "|cffffffffShorter zone names work:|r \"Plaguelands\" covers both Western and Eastern Plaguelands, and \"Stormwind\" finds Stormwind City.",

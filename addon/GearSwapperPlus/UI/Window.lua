@@ -121,7 +121,7 @@ local function editBox(parent, w, h, onCommit)
   e:SetScript("OnEditFocusGained", function(self) recolor(self.edges, C.accent) end)
   e:SetScript("OnEditFocusLost", function(self)
     recolor(self.edges, C.line)
-    if self.cancel then self.cancel = false UI:Refresh() return end
+    if self.cancel then self.cancel = false UI.typing = nil UI:Refresh() return end
     onCommit(self:GetText())
   end)
   return e
@@ -713,7 +713,9 @@ local function drawConditions(rule)
       row.valueBtn:Hide()
       row.edit:Hide()
       row.here:Hide()
-      if def and def.kind == "choice" then
+      if def and def.typed and UI.typing == c then
+        row.edit:Show()       -- "Type a Name..." was picked
+      elseif def and def.kind == "choice" then
         row.valueBtn:Show()
         row.valueBtn.text:SetText(Cond.valueText(def, c.value) or "Select...")
         textColor(row.valueBtn.text, Cond.isBlank(def, c.value) and C.muted or C.text)
@@ -749,15 +751,21 @@ function UI.valueMenu(anchor, index, offset)
   if not def then return end
   local opts = {}
   if def.multi then opts[1] = { title = true, text = "Tick Any Number" } end
-  for _, o in ipairs(def.options()) do
+  for _, o in ipairs(def.options(c.value)) do
     local on
     if def.multi then on = Cond.has(def, c.value, o.value)
     else on = def.same and def.same(o.value, c.value) or (o.value == c.value) end
-    opts[#opts + 1] = { value = o.value, text = o.text, title = o.title, box = def.multi,
+    opts[#opts + 1] = { value = o.value, text = o.text, title = o.title, box = def.multi and not o.plain,
                         checked = (not o.title) and on and true or false }
   end
   UI.openMenu(anchor, opts, function(v, _, off)
-    if def.multi then
+    if v == Cond.TYPE_NAME then
+      UI.typing = c
+      UI:Refresh()
+      local e = UI.frame.condRows[index].edit
+      e:SetText("")
+      e:SetFocus()
+    elseif def.multi then
       Rl.setCondition(r, index, Cond.toggle(def, c.value, v))
       UI.valueMenu(anchor, index, off)
     else
@@ -855,7 +863,19 @@ local function buildConditions(f)
     row.valueBtn:SetPoint("LEFT", row.notBtn, "RIGHT", 4, 0)
     row.edit = editBox(row, row.valueBtn:GetWidth() - 44, 22, function(text)
       local r = selRule()
-      if r then Rl.setCondition(r, row.index, text) end
+      local c = r and r.conditions[row.index]
+      if not c then return end
+      if UI.typing then        -- a name added to a list
+        local typing, def = UI.typing, Cond.byId[c.type]
+        UI.typing = nil
+        text = text:gsub("^%s+", ""):gsub("%s+$", "")
+        if typing == c and text ~= "" and not Cond.has(def, c.value, text) then
+          Rl.setCondition(r, row.index, Cond.toggle(def, c.value, text))
+        end
+        UI:Refresh()
+        return
+      end
+      Rl.setCondition(r, row.index, text)
     end)
     row.edit:SetPoint("LEFT", row.notBtn, "RIGHT", 4, 0)
     row.edit:SetScript("OnEnter", function(self)
@@ -865,23 +885,18 @@ local function buildConditions(f)
       GameTooltip:Show()
     end)
     row.edit:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    row.here = button(row, 40, 22, "Here", function(self)
+    row.here = button(row, 40, 22, "Here", function()
       local r = selRule()
       local c = r and r.conditions[row.index]
       local def = c and Cond.byId[c.type]
-      local opts = def and def.hereOptions and def.hereOptions() or {}
-      if #opts > 1 then
-        UI.openMenu(self, opts, function(v) Rl.setCondition(r, row.index, v) end)
-      elseif def and def.here then
-        Rl.setCondition(r, row.index, def.here() or "")
-      end
+      if def and def.here then Rl.setCondition(r, row.index, def.here() or "") end
     end)
     row.here:SetPoint("LEFT", row.edit, "RIGHT", 4, 0)
     row.here:SetScript("OnEnter", function(self)
       setColor(self.bg, C.btnHi)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:AddLine("Here")
-      GameTooltip:AddLine("Fill in your current zone or target.", 1, 1, 1)
+      GameTooltip:AddLine("Fill in your current target.", 1, 1, 1)
       GameTooltip:Show()
     end)
     row.here:SetScript("OnLeave", function(self) setColor(self.bg, C.btn) GameTooltip:Hide() end)

@@ -244,6 +244,25 @@ function B.namesZone(typed, zone)
   return #typed >= 4 and (" " .. zone .. " "):find(" " .. typed .. " ", 1, true) ~= nil
 end
 
+-- The outdoor zones by continent, for the Zone condition's list, in the
+-- client's language. Left out: dungeons and raids the map data counts as zones.
+local NOT_ZONES = { [1477] = true, [1583] = true, [1584] = true, [2159] = true }
+function B.zoneList()
+  local out = {}
+  for _, g in ipairs({ { 0, "Eastern Kingdoms" }, { 1, "Kalimdor" } }) do
+    local list, seen = {}, {}
+    for id in pairs(IS.BiomeData.MAPS[g[1]].zones) do
+      local name = not NOT_ZONES[id] and B.areaNameOf(id)
+      if name and not seen[name] then seen[name] = true list[#list + 1] = name end
+    end
+    -- "The Barrens" sorts under B
+    local function key(n) return (n:lower():gsub("^the ", "")) end
+    table.sort(list, function(a, b) return key(a) < key(b) end)
+    out[#out + 1] = { group = g[2], list = list }
+  end
+  return out
+end
+
 -- Does it name a whole outdoor zone (not a subzone or a dungeon)?
 function B.isZone(typed)
   for _, map in ipairs({ 0, 1 }) do
