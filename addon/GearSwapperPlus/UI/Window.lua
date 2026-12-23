@@ -582,7 +582,7 @@ local function buildList(f)
   hint:SetPoint("TOPLEFT", f.newBtn, "BOTTOMLEFT", 0, -8)
   hint:SetWidth(LEFT_W)
   if hint.SetWordWrap then hint:SetWordWrap(true) end
-  hint:SetText("Higher rules win a slot. Green dot: active here.")
+  hint:SetText("|cffffd133Top rule wins.|r Put small rules\n(one trinket) above full sets.\nGreen dot: active here.")
 end
 
 ----------------------------------------------------------------------
