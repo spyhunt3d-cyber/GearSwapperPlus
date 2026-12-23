@@ -244,6 +244,51 @@ function B.namesZone(typed, zone)
   return #typed >= 4 and (" " .. zone .. " "):find(" " .. typed .. " ", 1, true) ~= nil
 end
 
+-- Outside some dungeons the game already gives the dungeon's name as the zone
+-- (Caer Darrow is "Scholomance"), while you aren't in the dungeon yet. Such a
+-- spot counts as the dungeon and as the outdoor zone around it.
+-- { zone area id, English name, instance map id, outdoor zone's area id, subzone }
+local ENTRANCES = {
+  { 2057, "Scholomance", 289, 28, "Caer Darrow" },
+  { 2017, "Stratholme", 329, 139 },
+  { 3456, "Naxxramas", 533, 139 },
+  { 796, "Scarlet Monastery", 189, 85 },
+  { 209, "Shadowfang Keep", 33, 130 },
+  { 721, "Gnomeregan", 90, 1 },
+  { 1337, "Uldaman", 70, 3 },
+  { 1477, "The Temple of Atal'Hakkar", 109, 8 },
+  { 1581, "The Deadmines", 36, 40 },
+  { 717, "The Stockade", 34, 1519 },
+  { 1977, "Zul'Gurub", 309, 33 },
+  { 1583, "Blackrock Spire", 229, 25 },
+  { 1584, "Blackrock Depths", 230, 25 },
+  { 2717, "Molten Core", 409, 25 },
+  { 2677, "Blackwing Lair", 469, 25 },
+  { 2437, "Ragefire Chasm", 389, 1637 },
+  { 718, "Wailing Caverns", 43, 17 },
+  { 491, "Razorfen Kraul", 47, 17 },
+  { 722, "Razorfen Downs", 129, 17 },
+  { 719, "Blackfathom Deeps", 48, 331 },
+  { 2100, "Maraudon", 349, 405 },
+  { 2557, "Dire Maul", 429, 357 },
+  { 1176, "Zul'Farrak", 209, 440 },
+  { 2159, "Onyxia's Lair", 249, 15 },
+  { 3429, "Ruins of Ahn'Qiraj", 509, 1377 },
+  { 3428, "Ahn'Qiraj", 531, 1377 },
+}
+
+-- Outside a dungeon: the outdoor zone's name, the dungeon's map id and name.
+function B.entrance(ctx)
+  if ctx.instanceType ~= "none" then return nil end
+  for _, e in ipairs(ENTRANCES) do
+    local parent = B.areaNameOf(e[4])
+    if ctx.zone == e[2] or (ctx.zone ~= "" and ctx.zone == B.areaNameOf(e[1]))
+        or (e[5] and ctx.subzone == e[5] and ctx.zone == parent) then
+      return parent, e[3], e[2]
+    end
+  end
+end
+
 -- The outdoor zones by continent, for the Zone condition's list, in the
 -- client's language. Left out: dungeons and raids the map data counts as zones.
 local NOT_ZONES = { [1477] = true, [1583] = true, [1584] = true, [2159] = true }
@@ -298,7 +343,8 @@ function B.lookup(ctx)
   local map = IS.BiomeData and ctx.instanceID and IS.BiomeData.MAPS[ctx.instanceID]
   if not map then return nil end
   local r = { list = {} }
-  r.zoneID, r.zoneVia = findByName(map.zones, ctx.zone) or findByName(map.zones, ctx.zoneText), "by name"
+  r.zoneID, r.zoneVia = findByName(map.zones, ctx.zone) or findByName(map.zones, ctx.zoneText)
+    or findByName(map.zones, ctx.parentZone), "by name"
   if not r.zoneID then r.zoneID, r.zoneVia = map.default, "map default" end
   local zone = r.zoneID and map.zones[r.zoneID]
   if not zone then return nil end
@@ -469,7 +515,7 @@ function B.record(ctx, key, zoneWide, list)
   if not list then r[key] = nil return end
   local inInstance = ctx.instanceType ~= "none" and ctx.instanceName
   local tctx = ctx
-  if zoneWide and not inInstance then tctx = { instanceType = "none", instanceID = ctx.instanceID, zone = ctx.zone, subzone = "" } end
+  if zoneWide and not inInstance then tctx = { instanceType = "none", instanceID = ctx.instanceID, zone = ctx.zone, parentZone = ctx.parentZone, subzone = "" } end
   local builtin = ids((B.builtin(tctx)))
   if table.concat(builtin, ",") == table.concat(list, ",") then r[key] = nil return end -- same as the table
   local mapId

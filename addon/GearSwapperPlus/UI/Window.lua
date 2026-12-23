@@ -1036,7 +1036,7 @@ function UI.biomeMenu(anchor)
   local where = zoneWide and ctx.zone or B.areaName(ctx)
   -- what applies to the chosen scope (a zone-wide view shows the zone's own biomes)
   local cur = ctx.biomes or {}
-  if zoneWide then cur = B.current({ instanceType = "none", instanceID = ctx.instanceID, zone = ctx.zone, subzone = "" }) end
+  if zoneWide then cur = B.current({ instanceType = "none", instanceID = ctx.instanceID, zone = ctx.zone, parentZone = ctx.parentZone, subzone = "" }) end
   local opts = { { title = true, text = "Biomes in " .. tostring(where) } }
   for _, b in ipairs(B.LIST) do
     opts[#opts + 1] = { value = b.id, text = b.name, checked = cur[b.id] and true or false }
@@ -1060,7 +1060,7 @@ function UI.biomeMenu(anchor)
     elseif v == "#zone" then UI.biomeZoneWide = true
     elseif v == "#reset" then B.edit(ctx, "reset", nil, zoneWide)
     else
-      if zoneWide then ctx = { instanceType = "none", instanceID = ctx.instanceID, zone = ctx.zone, subzone = "" } end
+      if zoneWide then ctx = { instanceType = "none", instanceID = ctx.instanceID, zone = ctx.zone, parentZone = ctx.parentZone, subzone = "" } end
       B.edit(ctx, cur[v] and "remove" or "add", v, zoneWide)
       UI.biomeChanged = true
     end
@@ -1239,6 +1239,7 @@ local function drawHere()
   local ctx = IS.Engine.ctx or Cond.context()
   local where = ctx.instanceType ~= "none" and ctx.instanceName or ctx.zone
   if ctx.subzone and ctx.subzone ~= "" and ctx.instanceType == "none" then where = where .. " / " .. ctx.subzone end
+  if ctx.parentZone and ctx.parentZone ~= ctx.zone then where = where .. " (" .. ctx.parentZone .. ")" end
   local biomes = {}
   for _, b in ipairs(IS.Biomes.LIST) do
     if ctx.biomes and ctx.biomes[b.id] then biomes[#biomes + 1] = b.name end

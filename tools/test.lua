@@ -1437,5 +1437,50 @@ test("zone list: tick, no typing", function()
   check("other names stay in the menu", found)
 end)
 
+test("entrances: Caer Darrow is Scholomance and Western Plaguelands", function()
+  G.inv[13], G.inv[14] = link(100), link(101)
+  G.bags[0][1] = link(102)
+  load()
+  local R, C = IS.Rules, IS.Conditions
+  local function at(zone, sub, itype, id)
+    G.instance = { zone, itype or "none", 0, "", 0, 0, false, id or 0 }
+    G.zone, G.subzone = zone, sub or ""
+    IS.Engine.schedule(0) settle(6)
+    return wears(14) == 102
+  end
+  local p = R.new("p")
+  R.setSlot(p, 14, link(102))
+  R.addCondition(p, "zone") R.setCondition(p, 1, { "Western Plaguelands" })
+  check("zone line: the door", at("Scholomance", "Caer Darrow"))
+  check("biome is the zone's", IS.Biomes.fingerprint(C.context()) == "forest,waste,haunted", IS.Biomes.fingerprint(C.context()))
+  check("zone line alone: not inside", not at("Scholomance", "", "party", 289))
+  R.removeCondition(p, 1)
+  R.addCondition(p, "instance") R.setCondition(p, 1, { { id = 289, name = "Scholomance" } })
+  check("dungeon line: the door", at("Scholomance", "Caer Darrow"))
+  check("either name of it", at("Western Plaguelands", "Caer Darrow"))
+  check("dungeon line: inside", at("Scholomance", "", "party", 289))
+  check("not elsewhere in the zone", not at("Western Plaguelands", "Andorhal"))
+  check("not another dungeon's door", not at("Stratholme", ""))
+  -- her whole trip: on all the way
+  R.addCondition(p, "zone") R.setCondition(p, 2, { "Western Plaguelands", "Eastern Plaguelands" })
+  R.setCondition(p, 1, { { id = 289, name = "Scholomance" }, { id = 329, name = "Stratholme" } })
+  local on = true
+  for _, w in ipairs({ { "Western Plaguelands", "The Bulwark" }, { "Western Plaguelands", "Caer Darrow" }, { "Scholomance", "Caer Darrow" },
+                       { "Scholomance", "", "party", 289 }, { "Scholomance", "Caer Darrow" }, { "Eastern Plaguelands", "" },
+                       { "Stratholme", "" }, { "Stratholme", "", "party", 329 } }) do
+    on = at(w[1], w[2], w[3], w[4]) and on
+  end
+  check("never comes off on the way", on)
+  check("comes off when leaving", not at("Tirisfal Glades", ""))
+  G.instance = { "Kalimdor", "none", 0, "", 0, 0, false, 1 }
+  -- names and ids agree with the addon's own lists
+  local names = {}
+  for _, g in ipairs(IS.Instances) do for _, e in ipairs(g.list) do if e.id then names[e.id] = e.name end end end
+  for _, z in ipairs({ { "Stratholme", 329 }, { "Dire Maul", 429 }, { "Zul'Farrak", 209 }, { "Maraudon", 349 }, { "Uldaman", 70 }, { "The Deadmines", 36 } }) do
+    local parent, id = IS.Biomes.entrance({ instanceType = "none", zone = z[1], subzone = "" })
+    check("entrance " .. z[1], parent and id == z[2] and names[id] ~= nil, tostring(names[z[2]]))
+  end
+end)
+
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

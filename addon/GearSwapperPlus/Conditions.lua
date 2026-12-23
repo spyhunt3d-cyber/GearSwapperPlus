@@ -128,6 +128,7 @@ function C.context()
     end
   end
   for _, k in ipairs(PLACE) do lastPlace[k] = ctx[k] end
+  ctx.parentZone, ctx.entranceID, ctx.entranceName = IS.Biomes.entrance(ctx)
   ctx.mounted = (IsMounted and IsMounted()) and true or false
   ctx.taxi = (UnitOnTaxi and UnitOnTaxi("player")) and true or false
   ctx.resting = (IsResting and IsResting()) and true or false
@@ -285,7 +286,12 @@ add({
   end,
   -- New WoW Forever instances have no known id yet: they match by name.
   test = function(v, ctx)
-    if type(v) ~= "table" or ctx.instanceType == "none" then return false end
+    if type(v) ~= "table" then return false end
+    if ctx.instanceType == "none" then       -- at its door counts (Biomes.entrance)
+      if not ctx.entranceID then return false end
+      if v.id then return v.id == ctx.entranceID end
+      return v.name ~= nil and IS.Biomes.norm(v.name) == IS.Biomes.norm(ctx.entranceName)
+    end
     if v.id and ctx.instanceID and ctx.instanceID == v.id then return true end
     return v.name ~= nil and IS.Biomes.norm(v.name) == IS.Biomes.norm(ctx.instanceName)
   end,
@@ -312,8 +318,9 @@ add({
     local out, listed = {}, {}
     local ctx = C.context()
     local here = {}
-    if ctx.instanceType == "none" and ctx.zone ~= "" then
-      here[1] = { value = ctx.zone, text = ctx.zone .. " (whole zone)" }
+    local zone = ctx.parentZone or ctx.zone
+    if ctx.instanceType == "none" and zone ~= "" then
+      here[1] = { value = zone, text = zone .. " (whole zone)" }
     end
     if ctx.subzone ~= "" and ctx.subzone ~= ctx.zone then
       here[#here + 1] = { value = ctx.subzone, text = ctx.subzone .. " (only this part)" }
@@ -346,7 +353,7 @@ add({
   test = function(v, ctx)
     local s = lower(v):gsub("^%s+", ""):gsub("%s+$", "")
     if s == "" then return false end
-    return s == lower(ctx.subzone) or IS.Biomes.namesZone(s, ctx.zone)
+    return s == lower(ctx.subzone) or IS.Biomes.namesZone(s, ctx.zone) or IS.Biomes.namesZone(s, ctx.parentZone)
   end,
 })
 

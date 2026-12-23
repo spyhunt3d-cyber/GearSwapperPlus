@@ -2,6 +2,7 @@
 
 ## 0.14.4 (December 2026)
 
+- **Dungeon entrances:** outside some dungeons the game already uses the dungeon's name, so neither the zone nor the dungeon matched and gear came off at the door. Such a spot now counts as both: Caer Darrow is Scholomance and Western Plaguelands. Its biome is known too.
 - **ALL or ANY, in plain sight:** the Match All / Match Any choice is now two buttons right above a rule's conditions: "ALL of these are true" and "ANY of these is true". Each line also starts with "and" or "or", so the rule reads like a sentence.
 - **See which line is stopping a rule:** every condition has a dot. Green is true right now, red is what keeps the rule off.
 
