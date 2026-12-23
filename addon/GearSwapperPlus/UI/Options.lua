@@ -17,6 +17,14 @@ end
 
 -- Settings shown both here and in the window's Options menu.
 O.SETTINGS = {
+  { key = "mountbg", label = "No mounted gear in battlegrounds",
+    note = "Rules with the Mounted condition stay off there, so you keep your PvP gear on while riding. Saved per character.",
+    get = function() return IS.char ~= nil and IS.char.noMountBG == true end,
+    set = function(on)
+      if not IS.char then return end
+      IS.char.noMountBG = on or nil
+      if IS.Engine and IS.Engine.schedule then IS.Engine.schedule(0) end
+    end },
   { key = "swaps", label = "Show a message for each swap",
     note = "Only you see it. Warnings, such as a missing item, always show. Same as /gsw quiet. Saved per character.",
     get = function() return not (IS.char and IS.char.quiet) end,

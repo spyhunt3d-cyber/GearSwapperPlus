@@ -237,6 +237,30 @@ test("mounted: carrot in, back out", function()
   check("carrot in bags", inBags(11122))
 end)
 
+test("no mounted gear in battlegrounds", function()
+  G.inv[13], G.inv[14] = link(100), link(101)
+  G.bags[0][1] = link(11122)
+  load()
+  local r = IS.Rules.new("Mounted")
+  IS.Rules.addCondition(r, "mounted")
+  IS.Rules.setSlot(r, 14, link(11122))
+  settle()
+  G.mounted = true
+  G.instance = { "Warsong Gulch", "pvp", 0, "", 10, 0, false, 489 }
+  IS.Engine.tick() settle()
+  check("option off: carrot in the battleground", wears(14) == 11122, wears(14))
+  IS.char.noMountBG = true
+  IS.Engine.tick() settle()
+  check("option on: trinket back while still riding", wears(14) == 101, wears(14))
+  local ctx = IS.Conditions.context()
+  check("shown as ignored", ctx.mounted == false and ctx.mountIgnored == true)
+  G.instance = { "Elwynn Forest", "none", 0, "", 0, 0, false, 0 }
+  IS.Engine.tick() settle()
+  check("open world: carrot on as before", wears(14) == 11122, wears(14))
+  G.mounted = false
+  IS.Engine.tick() settle()
+end)
+
 test("a manual change outside rules becomes normal gear", function()
   G.inv[13], G.inv[14] = link(100), link(101)
   G.bags[0][1] = link(102)

@@ -1246,6 +1246,7 @@ local function drawHere()
   end
   local flags = {}
   if ctx.mounted then flags[#flags + 1] = "Mounted" end
+  if ctx.mountIgnored then flags[#flags + 1] = "Mounted (ignored in battlegrounds)" end
   if ctx.taxi then flags[#flags + 1] = "On a Flight Path" end
   if ctx.resting then flags[#flags + 1] = "Resting" end
   if ctx.swimming then flags[#flags + 1] = "Swimming" end

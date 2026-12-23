@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.5 (December 2026)
+
+- **No mounted gear in battlegrounds:** a new switch in the Options menu. With it on, your Mounted rules stay off inside battlegrounds, so a carrot or riding boots never replace your PvP gear. Everywhere else they work as before. It's off until you turn it on, and saved per character.
+
 ## 0.14.4 (December 2026)
 
 - **Dungeon entrances:** outside some dungeons the game already uses the dungeon's name, so neither the zone nor the dungeon matched and gear came off at the door. Such a spot now counts as both: Caer Darrow is Scholomance and Western Plaguelands. Its biome is known too. This covers every dungeon and raid in the list, the new WoW Forever ones included.
