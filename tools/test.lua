@@ -1,6 +1,7 @@
 ﻿-- tools/test.lua: offline tests with a simulated character (inventory, bags,
 -- cursor, combat, mount, zone). Run from tools/:  lua test.lua
 -- Expect the last line: "N passed, 0 failed".
+SlashCmdList = {}   -- always there in the game, before any addon loads
 local ADDON_DIR = os.getenv("IS_ADDON") or "../addon/GearSwapperPlus/"
 unpack = unpack or table.unpack
 
@@ -1744,6 +1745,27 @@ test("weapon button", function()
   check("and the other way round", o.key == nil and T.opts()[14].key == "F")
   GetItemInfoInstant, UnitClass, C_Spell, C_CurveUtil, UnitPowerPercent = realInstant, realClass, nil, nil, nil
 end)
+
+-- Assigning one of the game's own globals taints it for everything that reads it later.
+-- The addon may only set its own names: its table, saved variables and SLASH_ words.
+do
+  local bad = {}
+  local toc = assert(io.open("../addon/GearSwapperPlus/GearSwapperPlus.toc"))
+  for line in toc:lines() do
+    local file = line:match("^%s*([^#%s].-%.lua)%s*$")
+    if file and not file:find("Libs") then
+      file = file:gsub("\\", "/")
+      local pipe = io.popen('texluac -l -p "../addon/GearSwapperPlus/' .. file .. '"')
+      for l in pipe:lines() do
+        local g = l:match('SETTABUP.*_ENV "([^"]+)"')
+        if g and not g:find("^GearSwapperPlus") and not g:find("^SLASH_GEARSWAPPERPLUS") then bad[#bad + 1] = file .. ":" .. g end
+      end
+      pipe:close()
+    end
+  end
+  toc:close()
+  check("no game globals are overwritten", #bad == 0, table.concat(bad, ", "))
+end
 
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

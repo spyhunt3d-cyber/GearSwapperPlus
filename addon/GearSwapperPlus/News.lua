@@ -2,6 +2,9 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.15.3", date = "December 2026", items = {
+    "|cffffffffBlocked emotes and target markers:|r GearSwapper+ could make the game block emotes such as /love, and raid markers set by a macro or another addon (RestedXP, for example), with an error naming GearSwapper+. Fixed. Thanks to Sera for the report.",
+  } },
   { version = "0.15.2", date = "December 2026", items = {
     "|cffffffffExcavation Site:|r rules for this dungeon now work inside it. The game calls it \"Excavation Site: Wetlands\", so they never matched. Rules you already have start working without changes.",
     "|cffffffffNew WoW Forever dungeons:|r rules now go by the game's own number instead of the English name, so they work in every language.",

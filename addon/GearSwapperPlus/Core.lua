@@ -238,7 +238,8 @@ end
 SLASH_GEARSWAPPERPLUS1 = "/gsw"
 SLASH_GEARSWAPPERPLUS2 = "/gearswapper"
 SLASH_GEARSWAPPERPLUS3 = "/isw"          -- the old name's command still works
-SlashCmdList = SlashCmdList or {}
+-- Only ever add to SlashCmdList. Assigning the global itself taints it, and the game
+-- reads it before every emote and slash command, so those get blocked in our name.
 SlashCmdList["GEARSWAPPERPLUS"] = function(msg) IS:Slash(msg) end
 
 ----------------------------------------------------------------------

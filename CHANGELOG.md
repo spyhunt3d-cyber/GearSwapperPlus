@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.3 (December 2026)
+
+- **Blocked emotes and target markers:** GearSwapper+ could make the game block emotes such as /love, and raid markers set by a macro or another addon (RestedXP, for example), with an error naming GearSwapper+. Fixed. Thanks to Sera for the report.
+
 ## 0.15.2 (December 2026)
 
 The whole addon was checked against the game's own data (build 1.60.1.71619).

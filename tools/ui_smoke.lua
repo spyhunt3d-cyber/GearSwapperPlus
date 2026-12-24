@@ -1,5 +1,6 @@
 -- tools/ui_smoke.lua: builds the window against do-nothing frames and refreshes it
 -- in every mode, to catch nil errors. It draws nothing. Run from tools/: lua ui_smoke.lua
+SlashCmdList = {}   -- always there in the game, before any addon loads
 local ADDON_DIR = os.getenv("IS_ADDON") or "../addon/GearSwapperPlus/"
 unpack = unpack or table.unpack
 
