@@ -38,10 +38,16 @@ WoW Forever's biomes (Forest and Grassland, Marsh and Swamp, Wasteland, Desert, 
 The Time of Day condition follows the game's own day/night cycle (`C_DateAndTime.IsDayTime`). If the client can't report it, it falls back to the server clock: night 21:00 to 06:00 by default, changed with `/gsw night <start> <end>`, e.g. `/gsw night 20 5`.
 
 ## Install
-Copy `addon/GearSwapperPlus` into `World of Warcraft\_forever_\Interface\AddOns\` and restart the game.
+1. Download the `GearSwapperPlus-v…zip` file from the [latest release](https://github.com/spyhunt3d-cyber/GearSwapperPlus/releases/latest), or get it on CurseForge.
+2. Extract it into `World of Warcraft\_forever_\Interface\AddOns\`. You should end up with `AddOns\GearSwapperPlus\GearSwapperPlus.toc`.
+3. Restart the game fully, then type `/gsw`.
+
+## Troubleshooting
+- **Emotes or raid markers are blocked, with an error naming GearSwapper+**: versions before 0.15.3 could cause this, also with addons that mark targets, such as RestedXP. Update to 0.15.3 or newer.
+- **A rule isn't swapping**: select it in the window. The dots show which condition isn't true, and the bottom of the window says why the gear isn't going on.
 
 ## Commands
-`/gsw` opens the window (or click the minimap button; right-click pauses). `/gsw status`, `/gsw pause`, `/gsw resume`, `/gsw normal`, `/gsw where`, `/gsw quiet`, `/gsw minimap`, `/gsw weapon`, `/gsw trinkets`, `/gsw options`, `/gsw news`, `/biome`, `/gsw help`.
+`/gsw` (or `/gearswapper`) opens the window (or click the minimap button; right-click pauses). `/gsw status`, `/gsw pause`, `/gsw resume`, `/gsw normal`, `/gsw where`, `/gsw quiet`, `/gsw minimap`, `/gsw weapon`, `/gsw trinkets`, `/gsw options`, `/gsw news`, `/biome`, `/gsw help`.
 
 ## Credits
 - **spyhunt3d-cyber**: author
