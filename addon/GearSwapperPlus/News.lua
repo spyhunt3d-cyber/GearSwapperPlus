@@ -2,6 +2,14 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.15.4", date = "December 2026", items = {
+    "|cffffffff\"Can't find...\" for gear you're wearing:|r around a loading screen the game can briefly say you wear nothing, and GearSwapper+ reported every item as missing. It now waits until the game is ready, and an item has to stay gone for 5 seconds before you hear about it. Your saved sets are safe during loading screens too.",
+    "|cffffffffFlight paths:|r the game also calls you mounted on a flight, so your Mounted gear went on. Mounted now means riding. For gear in the air there's \"On a Flight Path\".",
+    "|cffffffffBiome strip, alignment (right-click it):|r once you've moved the strip, it stays centered when the text gets longer or shorter. Left and right are there too.",
+    "|cffffffffBiome strip, background opacity:|r from 100% down to just the text.",
+    "|cffffffffBiome strip, font and font size:|r the game's fonts, plus the ones your other addons share.",
+    "Thanks to Sera for the reports and ideas.",
+  } },
   { version = "0.15.3", date = "December 2026", items = {
     "|cffffffffBlocked emotes and target markers:|r GearSwapper+ could make the game block emotes such as /love, and raid markers set by a macro or another addon (RestedXP, for example), with an error naming GearSwapper+. Fixed. Thanks to Sera for the report.",
   } },

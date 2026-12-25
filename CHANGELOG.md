@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.4 (December 2026)
+
+- **"Can't find..." for gear you're wearing:** around a loading screen the game can briefly say you wear nothing, and GearSwapper+ reported every item as missing. It now waits until the game is ready, and an item has to stay gone for 5 seconds before you hear about it. Your saved sets are safe during loading screens too.
+- **Flight paths:** the game also calls you mounted on a flight, so your Mounted gear went on. Mounted now means riding. For gear in the air there's "On a Flight Path".
+- **Biome strip, alignment (right-click it):** once you've moved the strip, it stays centered when the text gets longer or shorter. Left and right are there too.
+- **Biome strip, background opacity:** from 100% down to just the text.
+- **Biome strip, font and font size:** the game's fonts, plus the ones your other addons share.
+- Thanks to Sera for the reports and ideas.
+
 ## 0.15.3 (December 2026)
 
 - **Blocked emotes and target markers:** GearSwapper+ could make the game block emotes such as /love, and raid markers set by a macro or another addon (RestedXP, for example), with an error naming GearSwapper+. Fixed. Thanks to Sera for the report.

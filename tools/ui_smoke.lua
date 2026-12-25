@@ -457,6 +457,14 @@ do -- trinket buttons
   D.refresh()
   D.tooltip(D.frame)
   D.menu()
+  for _, w in ipairs({ "align", "alpha", "font", "size" }) do
+    IS.db.ui.strip.point = { "TOP", "TOP", 0, 0 }
+    D.menu() menu(w)          -- the second menu
+    menu(2) menu("back")      -- its second choice, then back
+  end
+  local so = IS.db.ui.strip
+  assert(so.alpha == 0.9 and so.fontName == "Friz Quadrata" and so.size == 10 and not so.align, "strip look saved")
+  so.alpha, so.font, so.fontName, so.size, so.point = nil, nil, nil, nil, nil
   menu("hide")
   assert(not D.isShown(), "strip hidden")
   IS:Slash("biome strip")

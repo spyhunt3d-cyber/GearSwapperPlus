@@ -17,7 +17,7 @@ A World of Warcraft (WoW Forever) addon that swaps gear in any slot based on whe
 - **Trinket buttons**: Alt-Click a trinket slot for an on-screen button with a menu of your other trinkets, a key of your choice and a glow when it's ready.
 - **Weapon button**: one button and key that swaps between two weapons, also in combat. It lights up at the mana, health, energy or rage you choose, and after spells you pick such as Innervate. The big icon is the weapon in your hand, the small one is what a click swaps to. `/gsw weapon` sets it up.
 - **Battlegrounds**: turn on "No mounted gear in battlegrounds" in the Options menu and your Mounted rules stay off there.
-- **Biome strip**: the biomes you're standing in, on screen (from Biomes Forever by tovox).
+- **Biome strip**: the biomes you're standing in, on screen (from Biomes Forever by tovox). Drag it anywhere, and right-click it for alignment, background opacity, font and font size.
 
 ## Biomes
 WoW Forever's biomes (Forest and Grassland, Marsh and Swamp, Wasteland, Desert, Snowy, Mountainous, Haunted, Cavernous or Underground, Stronghold or City, Volcanic) come from the game's own area lists. If an area is wrong, fix it in game:
@@ -43,6 +43,7 @@ The Time of Day condition follows the game's own day/night cycle (`C_DateAndTime
 3. Restart the game fully, then type `/gsw`.
 
 ## Troubleshooting
+- **"Can't find..." for gear you're wearing, or Mounted gear during a flight**: both fixed in 0.15.4.
 - **Emotes or raid markers are blocked, with an error naming GearSwapper+**: versions before 0.15.3 could cause this, also with addons that mark targets, such as RestedXP. Update to 0.15.3 or newer.
 - **A rule isn't swapping**: select it in the window. The dots show which condition isn't true, and the bottom of the window says why the gear isn't going on.
 

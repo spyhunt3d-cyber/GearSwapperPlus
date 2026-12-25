@@ -71,7 +71,7 @@ UnitChannelInfo = function() return nil end
 IsMounted = function() return G.mounted end
 IsResting = function() return G.resting end
 IsSwimming = function() return false end
-UnitOnTaxi = function() return false end
+UnitOnTaxi = function() return G.taxi or false end
 UnitIsPVP = function() return false end
 IsInRaid = function() return false end
 IsInGroup = function() return false end
@@ -365,6 +365,60 @@ test("first rule wins a slot", function()
   check("A wins", wears(13) == 101, wears(13))
   IS.Rules.move(b.id, -1) settle()
   check("B wins after moving up", wears(13) == 102, wears(13))
+end)
+
+local function warnings()
+  local n = 0
+  for _, p in ipairs(G.printed) do if p:find("Can't find") then n = n + 1 end end
+  return n
+end
+
+test("a flight isn't riding: Mounted stays off, On a Flight Path is on", function()
+  G.inv[13] = link(100) G.bags[0][1] = link(101) G.bags[0][2] = link(102)
+  load()
+  local r = IS.Rules.new("Mounted") IS.Rules.addCondition(r, "mounted") IS.Rules.setSlot(r, 13, link(101))
+  G.mounted, G.taxi = true, true
+  IS.Engine.tick() settle()
+  check("normal gear in the air", wears(13) == 100, wears(13))
+  local f = IS.Rules.new("Flight") IS.Rules.addCondition(f, "taxi") IS.Rules.setSlot(f, 13, link(102))
+  settle()
+  check("the flight rule works", wears(13) == 102, wears(13))
+  G.taxi = false
+  IS.Engine.tick() settle()
+  check("riding on the ground still counts", wears(13) == 101, wears(13))
+  G.taxi, G.mounted = nil, false
+end)
+
+test("a loading screen that hides your gear isn't missing gear", function()
+  G.inv[13] = link(100) G.inv[14] = link(101)
+  load()
+  settle()
+  local base13 = IS:BaseSlots()[13].key
+  local inv, bags = G.inv, G.bags
+  fire("PLAYER_LEAVING_WORLD")
+  G.inv, G.bags = {}, { [0] = {}, [1] = {} }
+  for i = 13, 14 do fire("PLAYER_EQUIPMENT_CHANGED", i, false) end
+  IS.Engine.schedule(0) settle()
+  check("quiet behind the loading screen", warnings() == 0, warnings())
+  check("the saved set is untouched", IS:BaseSlots()[13] and IS:BaseSlots()[13].key == base13)
+  fire("PLAYER_ENTERING_WORLD")
+  IS.Engine.update()          -- a look right after it, still nothing to read
+  check("quiet just after it", warnings() == 0 and next(IS.Engine.missing) == nil, warnings())
+  G.inv, G.bags = inv, bags
+  settle()
+  check("nothing reported once it's back", warnings() == 0 and wears(13) == 100, warnings())
+end)
+
+test("one item unreadable for a moment isn't reported", function()
+  G.inv[13] = link(100) G.inv[14] = link(101)
+  load()
+  settle()
+  G.inv[13] = nil
+  IS.Engine.update()
+  check("not yet", warnings() == 0)
+  G.inv[13] = link(100)
+  settle()
+  check("back in time: never said", warnings() == 0, warnings())
 end)
 
 test("missing item warns once and doesn't break", function()

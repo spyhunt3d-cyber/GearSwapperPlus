@@ -129,12 +129,13 @@ function C.context()
   end
   for _, k in ipairs(PLACE) do lastPlace[k] = ctx[k] end
   ctx.parentZone, ctx.entranceID, ctx.entranceName = IS.Biomes.entrance(ctx)
-  ctx.riding = (IsMounted and IsMounted()) and true or false
+  -- the game also says "mounted" on a flight path: that has its own condition
+  ctx.taxi = (UnitOnTaxi and UnitOnTaxi("player")) and true or false
+  ctx.riding = (not ctx.taxi and IsMounted and IsMounted()) and true or false
   -- Options > No Mounted Gear in Battlegrounds: there, riding doesn't count as
   -- Mounted, so you're never caught in combat wearing a carrot
   ctx.mountIgnored = ctx.riding and ctx.instanceType == "pvp" and IS.char ~= nil and IS.char.noMountBG == true
   ctx.mounted = ctx.riding and not ctx.mountIgnored
-  ctx.taxi = (UnitOnTaxi and UnitOnTaxi("player")) and true or false
   ctx.resting = (IsResting and IsResting()) and true or false
   ctx.swimming = (IsSwimming and IsSwimming()) and true or false
   ctx.fishing = IS.Items ~= nil and IS.Items.isFishingPole(IS.Items.invLink(16))

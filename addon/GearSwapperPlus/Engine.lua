@@ -21,10 +21,13 @@ local S, I, Cond = IS.Slots, IS.Items, IS.Conditions
 
 local TOUCH_WINDOW = 3   -- seconds: equipment changes in a slot we just moved are ours
 local MAX_TRIES = 3      -- quick attempts per slot and item (a loading screen or lag can eat them all)
+local MISSING_FOR = 5    -- seconds an item has to stay gone before we say so
 local RETRIES = 5        -- then this many more, 10, 20, 40... seconds apart, until things change
 
 E.touched = {}   -- [inv] = time until which changes there are our own
 E.override = {}  -- [inv] = id of the rule the player overrode by hand
+E.away = false   -- behind a loading screen: the game can't tell what you wear or carry
+E.missAt = {}    -- [item key] = when it was first not found (E.apply)
 E.tries = {}     -- [inv] = { key = ..., n = ... }
 E.warned = {}    -- messages already shown this session
 E.missing = {}   -- [inv] = item ref we couldn't find
@@ -269,12 +272,19 @@ end
 -- Returns: moves sent, swaps held for combat, swaps held for other reasons.
 function E.apply(want)
   E.asking = {}
+  E.recheck = false
   local list = I.scan()
+  if #list == 0 then
+    -- not one item on you or in your bags: the game isn't ready to say (a loading
+    -- screen, or just after one). Look again instead of calling all of it lost.
+    for _, w in pairs(want) do if not w.item.empty then return 0, 0, 1 end end
+  end
   local used, byInv = {}, {}
   for _, e in ipairs(list) do
     if e.inv then byInv[e.inv] = e end
   end
   E.missing = {}
+  local missAt = {}
 
   -- Rule slots pick their items first, then normal gear takes what's left.
   for pass = 1, 2 do
@@ -304,14 +314,22 @@ function E.apply(want)
           w.skip = true   -- a rule is using it in another slot; leave this one
         else
           E.missing[inv] = w.item
-          local who = w.rule and w.rule.name or IS:Set().name
-          warnOnce("missing:" .. tostring(w.item.key),
-            "can't find " .. I.name(w.item) .. " (" .. who .. ", " .. S.name(inv) .. "). Is it in the bank?")
+          -- one look isn't proof: an item can be unreadable for a moment
+          local key = tostring(w.item.key)
+          missAt[key] = E.missAt[key] or now()
+          if now() - missAt[key] >= MISSING_FOR then
+            local who = w.rule and w.rule.name or IS:Set().name
+            warnOnce("missing:" .. key,
+              "can't find " .. I.name(w.item) .. " (" .. who .. ", " .. S.name(inv) .. "). Is it in the bank?")
+          else
+            E.recheck = true
+          end
         end
       end
     end
   end
 
+  E.missAt = missAt
   for inv, w in pairs(want) do
     if w.done then E.tries[inv] = nil end
   end
@@ -385,7 +403,7 @@ end
 ----------------------------------------------------------------------
 function E.update()
   E.pending = false
-  if not IS.char then return end
+  if not IS.char or E.away then return end
   local ctx = Cond.context()
   local fp = Cond.fingerprint(ctx)
   if fp ~= E.fp then
@@ -407,6 +425,8 @@ function E.update()
     E.schedule(0.5)        -- check the result, finish multi-step swaps
   elseif held > 0 then
     E.schedule(1)          -- locked items, casting, dead: try again shortly
+  elseif E.recheck then
+    E.schedule(MISSING_FOR + 0.1)
   end
 end
 
@@ -422,7 +442,7 @@ end
 
 -- Cheap check run often: only does work when the situation changed.
 function E.tick()
-  if not IS.char then return end
+  if not IS.char or E.away then return end
   if Cond.fingerprint(Cond.context()) ~= E.fp then E.schedule(0) end
 end
 
@@ -451,7 +471,7 @@ end
 
 -- The player (not us) changed a slot.
 function E.onEquipChanged(inv)
-  if not IS.char or not S.byId[inv] then return end
+  if not IS.char or not S.byId[inv] or E.away then return end
   if now() < E.readyAt or (E.touched[inv] or 0) > now() then
     E.schedule(0.3)
     return
@@ -531,7 +551,13 @@ function E.start()
   if E.started then return end
   E.started = true
   E.readyAt = now() + 3
+  local looks = 0
   local function first()
+    looks = looks + 1
+    if looks < 10 and #I.scan() == 0 and C_Timer and C_Timer.After then   -- nothing readable yet
+      C_Timer.After(2, first)
+      return
+    end
     if not IS:Set().init then E.captureBase() end
     E.update()
   end
@@ -544,7 +570,7 @@ end
 local f = CreateFrame("Frame")
 E.frame = f
 for _, ev in ipairs({
-  "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD",
+  "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD",
   "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_TARGET_CHANGED",
   "UPDATE_SHAPESHIFT_FORM", "PLAYER_UPDATE_RESTING", "PLAYER_ALIVE", "PLAYER_UNGHOST",
   "UNIT_AURA", "PLAYER_MOUNT_DISPLAY_CHANGED", "UNIT_SPELLCAST_STOP",
@@ -554,6 +580,12 @@ for _, ev in ipairs({
   pcall(f.RegisterEvent, f, ev)   -- some events don't exist on every client
 end
 f:SetScript("OnEvent", function(_, event, a1)
+  if event == "PLAYER_LEAVING_WORLD" then E.away = true return end
+  if event == "PLAYER_ENTERING_WORLD" then
+    E.away = false
+    -- gear "changes" reported while the world loads aren't the player's choice
+    E.readyAt = math.max(E.started and E.readyAt or 0, E.started and now() + 2 or math.huge)
+  end
   if not IS.char or not E.started then return end
   if event == "PLAYER_EQUIPMENT_CHANGED" then
     E.onEquipChanged(a1)
