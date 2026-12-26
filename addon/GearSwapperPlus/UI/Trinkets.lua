@@ -516,12 +516,13 @@ function B.setAll(on)
   B.apply()
 end
 
+local scratch = {}
 function B.refresh()
   if not IS.char then return end
   for _, inv in ipairs(T.SLOTS) do
     local b = B.buttons[inv]
     if b and T.isOn(inv) then
-      local st = T.state(inv)
+      local st = T.state(inv, scratch)
       local icon = st.link and I.icon(st.link) or (S.byId[inv].emptyTexture or EMPTY)
       if b.iconNow ~= icon then b.iconNow = icon b.icon:SetTexture(icon) end
       showCooldown(b, st.start, st.dur)

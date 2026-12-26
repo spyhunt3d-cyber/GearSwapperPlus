@@ -2,6 +2,10 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.15.5", date = "December 2026", items = {
+    "|cffffffffLighter while you play:|r GearSwapper+ checks your situation twice a second, and each check left a little data for the game to clean up, so its memory slowly climbed and dropped back. Now it only does the full check when something changes, plus a quick look every 5 seconds. Swaps are as fast as before. Thanks to Zedd for the report.",
+    "|cffffffffTrinket buttons|r leave less behind too.",
+  } },
   { version = "0.15.4", date = "December 2026", items = {
     "|cffffffff\"Can't find...\" for gear you're wearing:|r around a loading screen the game can briefly say you wear nothing, and GearSwapper+ reported every item as missing. It now waits until the game is ready, and an item has to stay gone for 5 seconds before you hear about it. Your saved sets are safe during loading screens too.",
     "|cffffffffFlight paths:|r the game also calls you mounted on a flight, so your Mounted gear went on. Mounted now means riding. For gear in the air there's \"On a Flight Path\".",

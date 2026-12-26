@@ -23,6 +23,7 @@ local BY_SKILL = {}
 for _, k in ipairs(G.KINDS) do BY_SKILL[k.skill:lower()] = k end
 
 G.lastSeen = {}                  -- kind id -> time last seen
+G.rev = 0                        -- goes up when a kind joins or leaves G.lastSeen
 G.node = nil                     -- { kind, name, skill, level, seen }
 
 local function now() return GetTime and GetTime() or 0 end
@@ -73,20 +74,31 @@ local function look(unit)
            name = safe(UnitName, unit) or kind.name, seen = now() }
 end
 
--- Scan now; returns the set of kinds near you (held G.HOLD seconds).
-function G.scan()
+-- Look now and bring G.lastSeen up to date; returns G.rev.
+function G.sweep()
   local t = now()
   local node = look("softinteract") or look("mouseover")
   if node then
     G.node = node
+    if not G.lastSeen[node.kind] then G.rev = G.rev + 1 end
     G.lastSeen[node.kind] = t
   elseif G.node and t - G.node.seen > G.HOLD then
     G.node = nil
   end
-  local set = {}
   for kind, seen in pairs(G.lastSeen) do
-    if t - seen <= G.HOLD then set[kind] = true else G.lastSeen[kind] = nil end
+    if t - seen > G.HOLD then
+      G.lastSeen[kind] = nil
+      G.rev = G.rev + 1
+    end
   end
+  return G.rev
+end
+
+-- Scan now; returns the set of kinds near you (held G.HOLD seconds).
+function G.scan()
+  G.sweep()
+  local set = {}
+  for kind in pairs(G.lastSeen) do set[kind] = true end
   return set
 end
 

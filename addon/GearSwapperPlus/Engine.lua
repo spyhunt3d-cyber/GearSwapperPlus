@@ -440,10 +440,23 @@ function E.schedule(delay)
   end
 end
 
--- Cheap check run often: only does work when the situation changed.
+-- Cheap check run often: only does work when the situation changed. Building the
+-- whole snapshot leaves tables behind for the game to clean up, so while the
+-- game's own values stay the same it's skipped, apart from a full look every
+-- FULL_LOOK seconds for anything those values don't show.
+-- E.calm: the E.fp the last full look agreed with.
+local FULL_LOOK = 5
 function E.tick()
   if not IS.char or E.away then return end
-  if Cond.fingerprint(Cond.context()) ~= E.fp then E.schedule(0) end
+  local changed = Cond.changed()
+  local t = now()
+  if not changed and E.fp and E.calm == E.fp and t < (E.fullAt or 0) then return end
+  if Cond.fingerprint(Cond.context()) == E.fp then
+    E.calm, E.fullAt = E.fp, t + FULL_LOOK
+  else
+    E.calm = nil
+    E.schedule(0)
+  end
 end
 
 -- Does a rule go by the fishing pole in your hand?

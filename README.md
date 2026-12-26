@@ -43,6 +43,7 @@ The Time of Day condition follows the game's own day/night cycle (`C_DateAndTime
 3. Restart the game fully, then type `/gsw`.
 
 ## Troubleshooting
+- **Memory slowly climbs, then drops back**: that's normal cleanup by the game, not a leak. Since 0.15.5 it climbs much more slowly.
 - **"Can't find..." for gear you're wearing, or Mounted gear during a flight**: both fixed in 0.15.4.
 - **Emotes or raid markers are blocked, with an error naming GearSwapper+**: versions before 0.15.3 could cause this, also with addons that mark targets, such as RestedXP. Update to 0.15.3 or newer.
 - **A rule isn't swapping**: select it in the window. The dots show which condition isn't true, and the bottom of the window says why the gear isn't going on.

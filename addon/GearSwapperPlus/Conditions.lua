@@ -201,25 +201,37 @@ end
 -- walking past a mob doesn't swap gear back and forth.
 C.NEARBY_HOLD = 8
 C.lastSeen = {}
+C.nearbyRev = 0        -- goes up when a type joins or leaves C.lastSeen
+local PLATES = {}
+for i = 1, 40 do PLATES[i] = "nameplate" .. i end
 
-function C.scanNearby(now)
-  now = now or (GetTime and GetTime()) or 0
+-- Look at the nameplates and bring C.lastSeen up to date (makes no tables).
+local function sweepNearby(now)
   for i = 1, 40 do
-    local unit = "nameplate" .. i
+    local unit = PLATES[i]
     if UnitExists and UnitExists(unit) and not (UnitIsDead and UnitIsDead(unit))
        and (not UnitCanAttack or UnitCanAttack("player", unit)) then
       local t = UnitCreatureType and UnitCreatureType(unit)
       if type(t) == "string" and not (issecretvalue and issecretvalue(t)) then
         t = t:lower()
+        if not C.lastSeen[t] then C.nearbyRev = C.nearbyRev + 1 end
         C.lastSeen[t] = now
         if IS.Mobs then IS.Mobs.observe(unit, t) end
       end
     end
   end
-  local out = {}
   for t, at in pairs(C.lastSeen) do
-    if now - at <= C.NEARBY_HOLD then out[t] = true else C.lastSeen[t] = nil end
+    if now - at > C.NEARBY_HOLD then
+      C.lastSeen[t] = nil
+      C.nearbyRev = C.nearbyRev + 1
+    end
   end
+end
+
+function C.scanNearby(now)
+  sweepNearby(now or (GetTime and GetTime()) or 0)
+  local out = {}
+  for t in pairs(C.lastSeen) do out[t] = true end
   return out
 end
 
@@ -238,6 +250,47 @@ function C.fingerprint(ctx)
     tostring(ctx.pvp), ctx.group, tostring(ctx.form), tostring(ctx.targetType), tostring(ctx.targetName),
     IS.Biomes and IS.Biomes.fingerprint(ctx) or "", IS.Mobs and IS.Mobs.fingerprint(ctx) or "", tostring(ctx.night), C.nearbyKey(ctx.nearby), IS.Gather and IS.Gather.key(ctx.gather) or "", tostring(ctx.spec), tostring(ctx.tree),
   }, "|")
+end
+
+-- Did anything the game reports change since the last call? The Engine asks this
+-- twice a second and on busy events, so it only compares values and makes no
+-- tables: context() and fingerprint() are for when the answer is yes.
+local raw, rawChanged = {}, false
+local function note(i, v)
+  if issecretvalue and issecretvalue(v) then v = "secret" end   -- can't be compared
+  if raw[i] ~= v then raw[i] = v rawChanged = true end
+end
+
+function C.changed()
+  rawChanged = false
+  local name, itype, iid, _
+  if GetInstanceInfo then name, itype, _, _, _, _, _, iid = GetInstanceInfo() end
+  note(1, name) note(2, itype) note(3, iid)
+  note(4, GetRealZoneText and GetRealZoneText())
+  note(5, GetSubZoneText and GetSubZoneText())
+  note(6, GetZoneText and GetZoneText())
+  note(7, GetMinimapZoneText and GetMinimapZoneText())
+  note(8, UnitOnTaxi and UnitOnTaxi("player"))
+  note(9, IsMounted and IsMounted())
+  note(10, IS.char and IS.char.noMountBG)
+  note(11, IsResting and IsResting())
+  note(12, IsSwimming and IsSwimming())
+  note(13, IS.Items and IS.Items.isFishingPole(IS.Items.invLink(16)))
+  note(14, UnitIsPVP and UnitIsPVP("player"))
+  note(15, IsInRaid and IsInRaid())
+  note(16, IsInGroup and IsInGroup())
+  note(17, C.currentForm())
+  local target = UnitExists and UnitExists("target") and not (UnitIsDead and UnitIsDead("target"))
+  note(18, target)
+  note(19, target and UnitCreatureType and UnitCreatureType("target"))
+  note(20, target and UnitName and (UnitName("target")))
+  note(21, IS.Specs and IS.Specs.active())
+  note(22, C.isNight())
+  sweepNearby((GetTime and GetTime()) or 0)
+  note(23, C.nearbyRev)
+  note(24, IS.Gather and IS.Gather.sweep())
+  note(25, IS.Mobs and IS.Mobs.rev)
+  return rawChanged
 end
 
 ----------------------------------------------------------------------

@@ -136,15 +136,22 @@ local function clean(id, ok, start, dur)
 end
 
 -- What a worn trinket's button shows: { id, link, start, dur, left, onUse, ready, hidden }
-function T.state(inv)
+-- into: a table to fill in instead of making a new one (the buttons ask 10 times a second).
+function T.state(inv, into)
   local link = I.invLink(inv)
   local id = link and I.parse(link)
-  if not id then return { left = 0, start = 0, dur = 0 } end
+  local st = into or {}
+  if not id then
+    st.id, st.link, st.hidden, st.onUse, st.ready = nil, nil, nil, nil, nil
+    st.left, st.start, st.dur = 0, 0, 0
+    return st
+  end
   local start, dur, hidden = clean(id, pcall(GetInventoryItemCooldown, "player", inv))
   local left = math.max(0, start + dur - now())
   local onUse = T.onUse(id)
-  return { id = id, link = link, start = start, dur = dur, left = left, hidden = hidden,
-           onUse = onUse, ready = onUse and left <= 0 }
+  st.id, st.link, st.start, st.dur, st.left, st.hidden = id, link, start, dur, left, hidden
+  st.onUse, st.ready = onUse, onUse and left <= 0
+  return st
 end
 
 -- The same for a trinket in your bags.

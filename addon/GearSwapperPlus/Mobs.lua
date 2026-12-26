@@ -143,6 +143,7 @@ end
 -- Learning from nameplates (Conditions.scanNearby calls M.observe)
 ----------------------------------------------------------------------
 M.seenGuid = {}
+M.rev = 0        -- goes up when a type has been seen often enough to count
 
 function M.observe(unit, ctype)
   if not GetInstanceInfo then return end
@@ -162,6 +163,7 @@ function M.observe(unit, ctype)
   e.name, e.id = name, iid
   e.types = e.types or {}
   e.types[disp] = (e.types[disp] or 0) + 1
+  if e.types[disp] == M.LEARN_MIN then M.rev = M.rev + 1 end
   learned[key] = e
 end
 

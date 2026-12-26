@@ -1821,5 +1821,64 @@ do
   check("no game globals are overwritten", #bad == 0, table.concat(bad, ", "))
 end
 
+test("standing still, the check does no work", function()
+  G.inv[13], G.inv[14] = link(100), link(101)
+  G.bags[0][1] = link(11122)
+  load()
+  local r = IS.Rules.new("Mounted")
+  IS.Rules.addCondition(r, "mounted")
+  IS.Rules.setSlot(r, 14, link(11122))
+  settle()
+  local C, E = IS.Conditions, IS.Engine
+  local real, looks = C.context, 0
+  C.context = function(...) looks = looks + 1 return real(...) end
+  E.tick()
+  looks = 0
+  for _ = 1, 8 do E.tick() end
+  check("no full look while nothing changes", looks == 0, looks)
+  G.t = G.t + 6
+  E.tick()
+  check("a full look now and then", looks == 1, looks)
+  G.mounted = true
+  E.tick()
+  check("a change is seen on the next check", looks == 2, looks)
+  settle()
+  check("carrot on", wears(14) == 11122, wears(14))
+  -- changes and changes back between two checks, with an update in the middle
+  E.tick() E.tick()
+  G.mounted = false
+  E.update()
+  G.mounted = true
+  E.tick() settle()
+  check("back to the state before: still right", wears(14) == 11122, wears(14))
+  C.context = real
+end)
+
+test("every simple condition is noticed by the quick check", function()
+  G.inv[13] = link(100)
+  load()
+  local C = IS.Conditions
+  C.changed()
+  check("steady", not C.changed())
+  local function flips(name, set, undo)
+    set() check(name .. " on", C.changed()) check(name .. " steady", not C.changed())
+    undo() check(name .. " off", C.changed())
+  end
+  flips("mounted", function() G.mounted = true end, function() G.mounted = false end)
+  flips("flight", function() G.taxi = true end, function() G.taxi = nil end)
+  flips("resting", function() G.resting = true end, function() G.resting = false end)
+  local z = G.subzone
+  flips("subzone", function() G.subzone = "Goldshire" end, function() G.subzone = z end)
+  local i = G.instance
+  flips("instance", function() G.instance = { "Molten Core", "raid", 9, "", 40, 0, false, 409 } end, function() G.instance = i end)
+  flips("fishing pole", function() G.inv[16] = link(6256) end, function() G.inv[16] = nil end)
+  -- values the game hides can't be compared: they must not raise an error
+  local secret = issecretvalue
+  issecretvalue = function(v) return v == "Elwynn Forest" end
+  local ok, err = pcall(C.changed)
+  issecretvalue = secret
+  check("hidden values are fine", ok, err)
+end)
+
 print_(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
