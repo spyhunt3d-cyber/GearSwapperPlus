@@ -97,13 +97,18 @@ function W.worn()
   if o.heal.mh and o.heal.mh.id == id then return "heal" end
 end
 
--- What the button swaps to.
-function W.target() return W.worn() == "regen" and "heal" or "regen" end
+-- Is this weapon with you, worn or in your bags?
+function W.has(ref) return ref ~= nil and I.find(I.scan(), ref, {}) ~= nil end
 
 -- Is the set's main hand with you?
-function W.carried(which)
-  local ref = W.opts()[which].mh
-  return ref ~= nil and I.find(I.scan(), ref, {}) ~= nil
+function W.carried(which) return W.has(W.opts()[which].mh) end
+
+-- What the button swaps to: the set you don't wear. Wearing neither, it's the
+-- situational one, unless the normal one is the only one with you.
+function W.target()
+  local worn = W.worn()
+  if worn then return W.other(worn) end
+  return not W.carried("regen") and W.carried("heal") and "heal" or "regen"
 end
 
 function W.macro(which)
@@ -287,14 +292,15 @@ function W.soonerPct()
 end
 
 -- How strongly the button glows: 0, 1 or a hidden number for SetAlpha.
-function W.glow(carried)
+-- to: what it swaps to, if you know it (this runs 10 times a second).
+function W.glow(carried, to)
   local o = W.opts()
   if not W.ready() or carried == false then return 0 end
   if o.combatOnly and not E.inCombat() then return 0 end
   if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return 0 end
   -- swapping could cut off a channel such as Evocation
   if UnitChannelInfo and UnitChannelInfo("player") then return 0 end
-  if W.worn() == "regen" then
+  if (to or W.target()) == "heal" then
     if W.triggered() then return 0 end      -- Innervate still running: keep the regen weapon
     return step(o.high)
   end

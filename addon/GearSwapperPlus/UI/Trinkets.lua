@@ -565,34 +565,65 @@ B.driver:SetScript("OnUpdate", function(_, dt)
   B.refresh()
 end)
 
--- Alt-Click on the character sheet's trinket slots.
-local hooked = {}
-local function hookSheet()
-  for inv, name in pairs({ [13] = "CharacterTrinket0Slot", [14] = "CharacterTrinket1Slot" }) do
-    local slot = _G[name]
-    if slot and slot.HookScript and not hooked[inv] then
-      hooked[inv] = true
-      slot:HookScript("OnClick", function(_, mouse)
-        if mouse == "LeftButton" and IsAltKeyDown() then B.toggle(inv) end
-      end)
-    end
+-- Alt-Click on the character sheet's trinket and main hand slots. The game passes
+-- a modified click on to every addon that listens (loot addons open a roll for the
+-- item), and that can't be stopped from a hook. So while Alt is down a frame of
+-- ours lies over those slots and takes the click before the game sees it. Nothing
+-- of the game's is changed, and without Alt the slots work as always.
+local covers = {}
+B.covers = covers
+local function alt() return IsAltKeyDown ~= nil and IsAltKeyDown() and true or false end
+
+local function cover(slot, inv, onClick, hint)
+  local c = CreateFrame("Button", nil, slot)
+  c:SetAllPoints(slot)
+  c:SetFrameLevel((tonumber(slot:GetFrameLevel()) or 1) + 20)
+  c:RegisterForClicks("LeftButtonUp")
+  -- (a protected call in combat; without it only Alt + right-click does nothing)
+  if c.SetPassThroughButtons and not (InCombatLockdown and InCombatLockdown()) then pcall(c.SetPassThroughButtons, c, "RightButton") end
+  c:SetScript("OnClick", onClick)
+  c:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if not (GameTooltip.SetInventoryItem and GameTooltip:SetInventoryItem("player", inv)) then GameTooltip:SetText(IS.Slots.name(inv)) end
+    GameTooltip:AddLine(hint, 0.6, 0.62, 0.66)
+    GameTooltip:Show()
+  end)
+  c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- Alt+Tab: the game never hears that Alt was let go
+  c:SetScript("OnUpdate", function(self) if not alt() then self:Hide() end end)
+  c:SetShown(alt())
+  covers[inv] = c
+end
+
+local SHEET = {
+  [13] = { "CharacterTrinket0Slot", function() B.toggle(13) end, "Alt-Click: Show or hide its on-screen button." },
+  [14] = { "CharacterTrinket1Slot", function() B.toggle(14) end, "Alt-Click: Show or hide its on-screen button." },
+  [16] = { "CharacterMainHandSlot", function() IS.WeaponUI.toggleSetup() end, "Alt-Click: Set up the weapon button." },
+}
+function B.onAlt() for _, c in pairs(covers) do c:SetShown(alt()) end end
+function B.hookSheet()
+  for inv, s in pairs(SHEET) do
+    local slot = _G[s[1]]
+    if slot and not covers[inv] then cover(slot, inv, s[2], s[3]) end
   end
 end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "ADDON_LOADED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-                     "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED" }) do
+                     "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "MODIFIER_STATE_CHANGED" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, event)
-  if event == "PLAYER_LOGIN" then
+  if event == "MODIFIER_STATE_CHANGED" then
+    B.onAlt()
+  elseif event == "PLAYER_LOGIN" then
     if not IS.char then IS:InitDB() end
-    hookSheet()
+    B.hookSheet()
     B.apply()
   elseif not IS.char then
     return
   elseif event == "ADDON_LOADED" then
-    hookSheet()
+    B.hookSheet()
   elseif event == "PLAYER_REGEN_DISABLED" then
     -- last moment protected frames can still be let go of
     for _, b in pairs(B.buttons) do stopMove(b) end

@@ -50,7 +50,7 @@ local function tooltip(b)
     GameTooltip:AddLine("Click to pick your two weapons.", 1, 1, 1)
   else
     local o, to = W.opts(), W.target()
-    GameTooltip:AddLine(to == "regen" and "Swap to Situational Weapon" or "Swap to Normal Weapon")
+    GameTooltip:AddLine(not b.carried and "Nothing to Swap To" or to == "regen" and "Swap to Situational Weapon" or "Swap to Normal Weapon")
     GameTooltip:AddLine(I.name(o[to].mh), 1, 1, 1)
     if o[to].oh then GameTooltip:AddLine(I.name(o[to].oh), 1, 1, 1) end
     if not b.carried then GameTooltip:AddLine("Not in your bags.", 0.95, 0.4, 0.4) end
@@ -129,7 +129,7 @@ end
 
 -- Tell the protected part what's worn. Only possible out of combat.
 local function syncSide()
-  if U.header and not inCombat() then U.header:SetAttribute("side", W.worn() == "regen" and "regen" or "heal") end
+  if U.header and not inCombat() then U.header:SetAttribute("side", W.other(W.target())) end
 end
 
 -- Match the settings. In combat it waits.
@@ -168,17 +168,15 @@ function U.refresh()
   local b = U.button
   if b and W.opts().on then
     local o, to = W.opts(), W.target()
-    b.carried = W.carried(to)
+    b.carried, b.to = W.carried(to), to
     local ready, link = W.ready(), I.invLink(16)
     local slot = S.byId[16]
     -- a question mark until both weapons are picked
     b.icon:SetTexture(ready and (link and I.icon(link) or not link and slot and slot.emptyTexture) or QUESTION)
-    b.next:SetShown(ready)
-    b.nextEdge:SetShown(ready)
-    if ready then
-      b.next:SetTexture(I.icon(I.refItem(o[to].mh)) or QUESTION)
-      b.next:SetDesaturated(not b.carried)   -- grey: not in your bags
-    end
+    -- the small icon only shows a weapon you can swap to now
+    b.next:SetShown(ready and b.carried)
+    b.nextEdge:SetShown(ready and b.carried)
+    if ready and b.carried then b.next:SetTexture(I.icon(I.refItem(o[to].mh)) or QUESTION) end
     b.key:SetText(IS.Trinkets.shortKey(o.key))
     U.glow()
   end
@@ -187,7 +185,7 @@ end
 
 function U.glow()
   local b = U.button
-  if b then b.glow:SetAlpha(W.glow(b.carried)) end
+  if b then b.glow:SetAlpha(W.glow(b.carried, b.to)) end
 end
 
 U.driver = CreateFrame("Frame")
@@ -303,10 +301,13 @@ local function picker(parent, w, which, hand)
     local two = hand == "oh" and W.isTwoHand(set.mh)
     self:SetShown(not two)
     self.link = ref and ref.link
+    local missing = ref ~= nil and not W.has(ref)
     self.icon:SetTexture(ref and I.icon(I.refItem(ref)) or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
-    self.text:SetText(ref and (I.plainName(ref) or "?") or (hand == "mh" and "Pick a weapon..." or "Off hand (optional)"))
+    self.icon:SetDesaturated(missing)
+    self.text:SetText(ref and ((missing and "Not with you: " or "") .. (I.plainName(ref) or "?")) or (hand == "mh" and "Pick a weapon..." or "Off hand (optional)"))
     local r, g, bl = I.color(ref)
-    if not ref then r, g, bl = C.muted[1], C.muted[2], C.muted[3] end
+    if missing then r, g, bl = 0.95, 0.40, 0.40
+    elseif not ref then r, g, bl = C.muted[1], C.muted[2], C.muted[3] end
     self.text:SetTextColor(r or 1, g or 1, bl or 1)
   end
   return b
@@ -558,10 +559,6 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
   if event == "UNIT_SPELLCAST_SENT" then W.onSent(a2)
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then W.onCast(a3)
   elseif event == "PLAYER_LOGIN" then
-    local slot = CharacterMainHandSlot
-    if slot and slot.HookScript then
-      slot:HookScript("OnClick", function(_, mouse) if mouse == "LeftButton" and IsAltKeyDown() then U.toggleSetup() end end)
-    end
     U.apply()
   elseif event == "PLAYER_REGEN_DISABLED" then
     if U.button then stopMove(U.button) end

@@ -514,6 +514,9 @@ do -- weapon button
     local b, icon, held, tex = U.button, I.icon, mace, {}
     I.icon = function(x) return tostring(x):find("501", 1, true) and "staff" or tostring(x):find("500", 1, true) and "mace" or "other" end
     for _, k in ipairs({ "icon", "next" }) do b[k].SetTexture = function(_, v) tex[k] = v end end
+    b.next.SetShown = function(_, v) tex.shown = v and true or false end
+    local bags, realBag = { mace, staff }, GetContainerItemLink
+    GetContainerItemLink = function(bag, s) if bag == 0 then return bags[s] end end
     GetInventoryItemLink = function(u, s) if s == 16 then return held end end
     U.refresh()
     assert(tex.icon == "mace" and tex.next == "staff", "holding the mace")
@@ -523,6 +526,21 @@ do -- weapon button
     held = "|cffffffff|Hitem:777:0|h[Fishing Pole]|h|r"
     U.refresh()
     assert(tex.icon == "other" and tex.next == "staff", "holding something else")
+    -- a weapon that's not with you isn't offered
+    bags = { mace }
+    U.refresh()
+    assert(tex.next == "mace" and tex.shown and attrs.GearSwapperPlusWeaponHeader, "only the mace is with you")
+    U.apply()
+    assert(attrs.GearSwapperPlusWeaponHeader.side == "regen", "so a click wears the mace")
+    held, bags = mace, {}
+    U.refresh()
+    assert(tex.shown == false, "no staff: no small icon")
+    b._scripts.OnEnter(b)
+    U.draw()
+    bags = { staff }
+    U.apply()
+    assert(tex.shown and tex.next == "staff" and attrs.GearSwapperPlusWeaponHeader.side == "heal", "staff is back")
+    GetContainerItemLink, b.next.SetShown = realBag, nil
     I.icon = icon
     GetInventoryItemLink = function(u, s) if s == 16 then return mace end end
     b.icon.SetTexture, b.next.SetTexture = nil, nil
@@ -565,5 +583,37 @@ do -- weapon button
   assert(next(bound) == nil, "key freed")
   IS.UI.openMenu, GetInventoryItemLink, CreateFrame = real, realInv, realCreate
   print("weapon button ok")
+end
+do -- Alt-Click on the character sheet: our cover takes the click, the slot never sees it
+  local B, down, hits = IS.TrinketUI, false, 0
+  IsAltKeyDown = function() return down end
+  CharacterTrinket0Slot, CharacterTrinket1Slot, CharacterMainHandSlot = obj(), obj(), obj()
+  for _, s in ipairs({ CharacterTrinket0Slot, CharacterTrinket1Slot, CharacterMainHandSlot }) do s.HookScript = function() error("no hooks on the game's slot") end end
+  B.hookSheet()
+  local shown = {}
+  for inv, c in pairs(B.covers) do
+    c.SetShown = function(_, v) shown[inv] = v end
+    c.Hide = function() shown[inv] = false end
+  end
+  assert(B.covers[13] and B.covers[14] and B.covers[16], "three covers")
+  B.onAlt()
+  assert(shown[13] == false and shown[16] == false, "no Alt: out of the way")
+  down = true
+  B.onAlt()
+  assert(shown[13] and shown[14] and shown[16], "Alt: over the slots")
+  local t, w = B.toggle, IS.WeaponUI.toggleSetup
+  B.toggle = function(inv) hits = hits + inv end
+  IS.WeaponUI.toggleSetup = function() hits = hits + 100 end
+  for _, inv in ipairs({ 13, 14, 16 }) do
+    local c = B.covers[inv]
+    c._scripts.OnEnter(c) c._scripts.OnLeave(c) c._scripts.OnClick(c, "LeftButton")
+  end
+  assert(hits == 127, "each opens its own")
+  c = B.covers[16]
+  c._scripts.OnUpdate(c) assert(shown[16], "stays while Alt is down")
+  down = false
+  c._scripts.OnUpdate(c) assert(shown[16] == false, "gone after Alt+Tab")
+  B.toggle, IS.WeaponUI.toggleSetup, c = t, w, nil
+  print("character sheet Alt-Click ok")
 end
 print("ui smoke ok")

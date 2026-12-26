@@ -2,6 +2,11 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.15.6", date = "December 2026", items = {
+    "|cffffffffWeapon button, missing weapon:|r a weapon that isn't in your bags no longer shows as the next swap. The small icon comes back when the weapon does. Holding neither of your two weapons, the button now goes to the one you have with you.",
+    "|cffffffffWeapon button setup|r marks a weapon you don't have with you in red.",
+    "|cffffffffAlt-Click on the character sheet|r opens only GearSwapper+. Loot addons such as Pineapple Express Loot and Gargul saw the same click and opened too.",
+  } },
   { version = "0.15.5", date = "December 2026", items = {
     "|cffffffffLighter while you play:|r GearSwapper+ checks your situation twice a second, and each check left a little data for the game to clean up, so its memory slowly climbed and dropped back. Now it only does the full check when something changes, plus a quick look every 5 seconds. Swaps are as fast as before. Thanks to Zedd for the report.",
     "|cffffffffTrinket buttons|r leave less behind too.",

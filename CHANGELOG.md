@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.6 (December 2026)
+
+- **Weapon button, missing weapon:** a weapon that isn't in your bags no longer shows as the next swap. The small icon comes back when the weapon does. Holding neither of your two weapons, the button now goes to the one you have with you.
+- **Weapon button setup** marks a weapon you don't have with you in red.
+- **Alt-Click on the character sheet** opens only GearSwapper+. Loot addons such as Pineapple Express Loot and Gargul saw the same click and opened too.
+
 ## 0.15.5 (December 2026)
 
 - **Lighter while you play:** GearSwapper+ checks your situation twice a second, and each check left a little data for the game to clean up, so its memory slowly climbed and dropped back. Now it only does the full check when something changes, plus a quick look every 5 seconds. Swaps are as fast as before. Thanks to Zedd for the report.

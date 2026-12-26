@@ -1641,6 +1641,21 @@ test("weapon button", function()
   check("detect", W.detect() == "[worn:Staves] regen; [worn:One-Handed Maces] heal; none", W.detect())
   check("worn and target", W.worn() == "heal" and W.target() == "regen" and W.carried("regen"))
   check("choices", #W.choices(16) == 2 and #W.choices(17) == 1)
+  do -- wearing neither: aim at the one that's with you
+    local mh, bag = G.inv[16], G.bags[0][1]
+    G.inv[16] = named(777, "Other Sword")
+    G.bags[0][2] = mh
+    check("neither worn, both with you: situational", W.target() == "regen")
+    G.bags[0][1] = nil
+    check("staff in the bank: the mace", not W.carried("regen") and W.target() == "heal")
+    G.bags[0][1], G.bags[0][2] = bag, nil
+    check("mace in the bank: the staff", W.target() == "regen")
+    G.bags[0][1] = nil
+    check("neither with you: nothing to swap to", not W.carried(W.target()))
+    G.inv[16] = mh
+    check("mace worn, staff in the bank: not offered", W.target() == "regen" and not W.carried("regen"))
+    G.bags[0][1] = bag
+  end
 
   -- the protected click, run with a stand-in for the game's restricted environment
   local attr = { detect = W.detect(), side = "heal" }
