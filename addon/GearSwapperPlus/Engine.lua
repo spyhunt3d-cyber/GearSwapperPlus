@@ -59,6 +59,30 @@ local function warnOnce(id, msg)
   if E.warned[id] then return end
   E.warned[id] = true
   IS:Print(msg)
+  return true
+end
+
+-- "Is it in the bank?" out loud. Your own recording: Sounds\bank.mp3 (or
+-- bank.ogg) in the addon folder. Several items gone at once = one voice line.
+E.VOICE = { "Interface\\AddOns\\GearSwapperPlus\\Sounds\\bank.mp3",
+            "Interface\\AddOns\\GearSwapperPlus\\Sounds\\bank.ogg" }
+E.VOICE_GAP = 10   -- seconds between two voice lines
+E.voiceAt = -math.huge
+
+function E.voiceOn()
+  return not (IS.db and IS.db.bankVoice == false)
+end
+
+-- force: play even if it's off or just played (the test command)
+function E.sayMissing(force)
+  if not force and (not E.voiceOn() or now() - E.voiceAt < E.VOICE_GAP) then return false end
+  if not PlaySoundFile then return false end
+  E.voiceAt = now()
+  for _, path in ipairs(E.VOICE) do
+    local ok, willPlay = pcall(PlaySoundFile, path, "Master")
+    if ok and willPlay then return true end
+  end
+  return false
 end
 
 ----------------------------------------------------------------------
@@ -319,8 +343,10 @@ function E.apply(want)
           missAt[key] = E.missAt[key] or now()
           if now() - missAt[key] >= MISSING_FOR then
             local who = w.rule and w.rule.name or IS:Set().name
-            warnOnce("missing:" .. key,
-              "can't find " .. I.name(w.item) .. " (" .. who .. ", " .. S.name(inv) .. "). Is it in the bank?")
+            if warnOnce("missing:" .. key,
+              "can't find " .. I.name(w.item) .. " (" .. who .. ", " .. S.name(inv) .. "). Is it in the bank?") then
+              E.sayMissing()
+            end
           else
             E.recheck = true
           end

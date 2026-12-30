@@ -89,6 +89,7 @@ IS.SLASH_HELP = {
   "/gsw where - Print the current instance name and ID.",
   "/gsw node - What the game reports for the gathering node in front of you.",
   "/gsw quiet - Turn the chat message for each swap on or off.",
+  "/gsw voice [on|off] - Play the \"Is it in the bank?\" voice line, or turn it on or off.",
   "/gsw biome - Which biomes you're in, and where that came from.",
   "/gsw biome strip - Show or hide the on-screen biome strip (/biome does the same).",
   "/gsw biome lock | place - Lock or unlock the strip, or put it back under the minimap.",
@@ -230,6 +231,13 @@ function IS:Slash(msg)
   elseif cmd == "quiet" then
     self.char.quiet = not self.char.quiet
     self:Print(self.char.quiet and "swap messages off." or "swap messages on.")
+  elseif cmd == "voice" then
+    if rest == "off" or rest == "on" then
+      self.db.bankVoice = (rest == "on")
+      self:Print("\"Is it in the bank?\" voice " .. rest .. ".")
+    elseif not self.Engine.sayMissing(true) then
+      self:Print("no voice file. Put bank.ogg or bank.mp3 in Interface\\AddOns\\GearSwapperPlus\\Sounds and restart the game.")
+    end
   else
     for _, line in ipairs(self.SLASH_HELP) do self:Print(line) end
   end

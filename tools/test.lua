@@ -1,4 +1,4 @@
-﻿-- tools/test.lua: offline tests with a simulated character (inventory, bags,
+-- tools/test.lua: offline tests with a simulated character (inventory, bags,
 -- cursor, combat, mount, zone). Run from tools/:  lua test.lua
 -- Expect the last line: "N passed, 0 failed".
 SlashCmdList = {}   -- always there in the game, before any addon loads
@@ -26,7 +26,7 @@ reset()
 
 -- item id -> equip location
 local LOC = {
-  [100] = "INVTYPE_TRINKET", [101] = "INVTYPE_TRINKET", [102] = "INVTYPE_TRINKET", [11122] = "INVTYPE_TRINKET", [280071] = "INVTYPE_TRINKET",
+  [100] = "INVTYPE_TRINKET", [101] = "INVTYPE_TRINKET", [102] = "INVTYPE_TRINKET", [11122] = "INVTYPE_TRINKET", [11123] = "INVTYPE_TRINKET", [11124] = "INVTYPE_TRINKET", [280071] = "INVTYPE_TRINKET",
   [200] = "INVTYPE_FINGER", [201] = "INVTYPE_FINGER",
   [6256] = "INVTYPE_2HWEAPON", [501] = "INVTYPE_HEAD", [300] = "INVTYPE_WEAPONMAINHAND", [301] = "INVTYPE_SHIELD", [302] = "INVTYPE_2HWEAPON",
   [400] = "INVTYPE_FEET", [500] = "INVTYPE_HEAD", [600] = "INVTYPE_TABARD",
@@ -432,6 +432,36 @@ test("missing item warns once and doesn't break", function()
   local n = 0
   for _, p in ipairs(G.printed) do if p:find("Can't find") then n = n + 1 end end
   check("warned once", n == 1, n)
+end)
+
+test("missing gear says \"Is it in the bank?\" once, and not when off", function()
+  local played = {}
+  PlaySoundFile = function(path, channel)
+    played[#played + 1] = path
+    return path:find("%.mp3$") ~= nil   -- only the mp3 exists
+  end
+  G.inv[13] = link(100) G.inv[14] = link(101)
+  load()
+  IS.Engine.voiceAt = -math.huge
+  local r = IS.Rules.new("Mounted") IS.Rules.addCondition(r, "mounted")
+  IS.Rules.setSlot(r, 13, 11122) IS.Rules.setSlot(r, 14, 11123)
+  G.mounted = true
+  IS.Engine.tick() settle()
+  check("two items, two warnings", warnings() == 2, warnings())
+  check("one voice line", #played == 1 and played[1]:find("bank%.mp3$"), #played)
+  check("/gsw voice plays it again", IS.Engine.sayMissing(true) == true)
+  played = {}
+  G.mounted = false IS.Engine.tick() settle()
+  IS.db.bankVoice = false
+  IS.Engine.voiceAt = -math.huge
+  local r2 = IS.Rules.new("Resting") IS.Rules.addCondition(r2, "resting") IS.Rules.setSlot(r2, 14, 11124)
+  G.resting = true
+  IS.Engine.tick() settle()
+  check("off: no voice", #played == 0, #played)
+  check("off: the chat line still shows", warnings() == 3, warnings())
+  IS.db.bankVoice = nil
+  G.resting = nil
+  PlaySoundFile = nil
 end)
 
 test("paused does nothing", function()

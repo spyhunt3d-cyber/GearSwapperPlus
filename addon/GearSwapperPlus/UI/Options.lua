@@ -29,6 +29,14 @@ O.SETTINGS = {
     note = "Only you see it. Warnings, such as a missing item, always show. Same as /gsw quiet. Saved per character.",
     get = function() return not (IS.char and IS.char.quiet) end,
     set = function(on) if IS.char then IS.char.quiet = not on end end },
+  { key = "voice", label = "Say \"Is it in the bank?\" out loud",
+    note = "When gear for a rule or set isn't in your bags. /gsw voice plays it.",
+    get = function() return not (IS.db and IS.db.bankVoice == false) end,
+    set = function(on)
+      if not IS.db then return end
+      IS.db.bankVoice = on
+      if on and IS.Engine then IS.Engine.sayMissing(true) end
+    end },
   { key = "news", label = "Show What's New after updates",
     note = "Opens once per character after GearSwapper+ is updated. /gsw news shows it any time.",
     get = function() return not (IS.db and IS.db.newsPopup == false) end,
