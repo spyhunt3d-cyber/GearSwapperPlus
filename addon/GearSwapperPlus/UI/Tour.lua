@@ -104,10 +104,22 @@ T.STEPS = {
     sub = "|cff4fc2f7Alt-Click|r a trinket slot for a trinket button you can click and bind.",
     before = selectSet,   -- the slots show the weapons and trinkets you wear, not a rule's
     targets = function(f) return slotsOf(f, { 13, 14, 16 }) end },
-  { title = "Birthday Suit, Options and Pause",
-    text = "|cff4fc2f7Birthday Suit|r takes off everything that can lose durability, so dying costs no repairs. Click it again to dress up.",
-    sub = "Settings are under Options. Pause stops all swapping until you click it again.",
-    targets = function(f) return { f.nakedBtn, f.optionsBtn, f.pauseBtn } end },
+  { title = "Birthday Suit",
+    text = "One click takes off everything that can lose durability, so a wipe costs no repairs. Click again to dress up.",
+    sub = function()
+      if IS.NakedUI and IS.NakedUI.isShown() then return "It's on your screen: drag it anywhere, right-click it for a key." end
+      return "Put the button on your screen below, or later in Options. /gsw naked works too."
+    end,
+    action = function()
+      if IS.NakedUI and not IS.NakedUI.isShown() then
+        return "Show the Button", function() IS.NakedUI.setShown(true) T.go(T.step) end
+      end
+    end,
+    -- the button itself, outside the window, when it's shown
+    screen = function() return IS.NakedUI and IS.NakedUI.isShown() and IS.NakedUI.button or nil end },
+  { title = "Options and Pause",
+    text = "Settings are under |cff4fc2f7Options|r. Pause stops all swapping until you click it again.",
+    targets = function(f) return { f.optionsBtn, f.pauseBtn } end },
   { title = "You're all set",
     text = function()
       local ex = T.madeExample and IS.Rules.get(T.madeExample)
@@ -231,6 +243,10 @@ local function buildCard()
   c.back = button(c, 70, "Back", false, function() T.back() end)
   c.next:SetPoint("BOTTOMRIGHT", -PAD, PAD - 4)
   c.back:SetPoint("RIGHT", c.next, "LEFT", -8, 0)
+  -- a step's own button (Show the Button), at the left
+  c.act = button(c, 120, "", false, function() if c.actFn then c.actFn() end end)
+  c.act:SetPoint("BOTTOMLEFT", PAD, PAD - 4)
+  c.act:Hide()
 
   -- Escape skips (the window closes with it too)
   c:SetScript("OnHide", function() if T.step then T.stop() end end)
@@ -287,6 +303,9 @@ local function layout(c, o)
   c.back.text:SetText(o.backText or "Back")
   c.back:SetWidth(o.backW or 70)
   c.back:SetShown(o.back ~= false)
+  c.actFn = o.actionFn
+  c.act:SetShown(o.action ~= nil)
+  if o.action then c.act.text:SetText(o.action) end
   y = y + 16 + 26 + PAD - 4
   c:SetHeight(y)
   return y
@@ -368,12 +387,37 @@ local function cut(d, f, l, b, r, t)
   d.hole:Show()
 end
 
+-- An outline for a button on the screen (outside the window), pulsing like the hole's.
+function T.buildSpot()
+  local sp = CreateFrame("Frame", nil, UIParent)
+  sp:SetFrameStrata("HIGH")
+  border(sp, C.edge, 2, "ARTWORK")
+  sp.halos = {}
+  for i, off in ipairs({ 4, 8 }) do
+    local h = CreateFrame("Frame", nil, sp)
+    h:SetPoint("TOPLEFT", -off, off)
+    h:SetPoint("BOTTOMRIGHT", off, -off)
+    border(h, C.edge, 2, "ARTWORK")
+    h.base = i == 1 and 0.55 or 0.25
+    sp.halos[i] = h
+  end
+  sp.t = 0
+  sp:SetScript("OnUpdate", function(self, elapsed)
+    self.t = self.t + (elapsed or 0)
+    local p = 0.5 + 0.5 * math.sin(self.t * 4)
+    for _, h in ipairs(self.halos) do h:SetAlpha(h.base * p) end
+  end)
+  sp:Hide()
+  return sp
+end
+
 -- Put the dimmer's hole and the card where the current step wants them.
 function T.place()
   local c, s = T.card, T.step and T.STEPS[T.step]
   if not c or not c:IsShown() then return end
   local f = UIf()
   local list = s and s.targets and f and s.targets(f)
+  local out = s and s.screen and s.screen()   -- a button on the screen, outside the window
   local l, b, r, t
   if f and T.dim then
     if list then l, b, r, t = T.rect(f, list) end
@@ -381,15 +425,32 @@ function T.place()
   end
   c:ClearAllPoints()
   c.arrow:Hide()
-  if not l then c:SetPoint("CENTER", UIParent, "CENTER", 0, 40) return end
-  -- screen pixels: the hole, the card and the screen
-  local fs, us = num(f:GetEffectiveScale()), num(UIParent:GetEffectiveScale())
-  if fs <= 0 or us <= 0 then c:SetPoint("CENTER") return end
-  c:SetScale(math.max(0.7, fs / us))
+  if T.spot then T.spot:Hide() end
+  local fs, us = f and num(f:GetEffectiveScale()) or 0, num(UIParent:GetEffectiveScale())
+  local hl, hr, hb, ht
+  if out and tonumber((out:GetLeft())) and us > 0 then
+    -- outline the button itself, in UIParent units
+    local os = num(out:GetEffectiveScale())
+    hl, hb = num(out:GetLeft()) * os, num(out:GetBottom()) * os
+    hr, ht = hl + num(out:GetWidth()) * os, hb + num(out:GetHeight()) * os
+    T.spot = T.spot or T.buildSpot()
+    T.spot:ClearAllPoints()
+    T.spot:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", hl / us - 5, hb / us - 5)
+    T.spot:SetSize((hr - hl) / us + 10, (ht - hb) / us + 10)
+    T.spot:Show()
+    c:SetScale(1)
+  elseif l and fs > 0 and us > 0 then
+    c:SetScale(math.max(0.7, fs / us))
+    local fx, fy = num(f:GetLeft()) * fs, num(f:GetBottom()) * fs
+    hl, hr, hb, ht = fx + l * fs, fx + r * fs, fy + b * fs, fy + t * fs
+  else
+    c:SetScale(1)
+    c:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+    return
+  end
+  -- screen pixels: the lit part, the card and the screen
   local cs = num(c:GetEffectiveScale())
-  if cs <= 0 then cs = fs end
-  local fx, fy = num(f:GetLeft()) * fs, num(f:GetBottom()) * fs
-  local hl, hr, hb, ht = fx + l * fs, fx + r * fs, fy + b * fs, fy + t * fs
+  if cs <= 0 then cs = us end
   local sw = num(UIParent:GetWidth()) * us
   local cw, ch = num(c:GetWidth()) * cs, num(c:GetHeight()) * cs
   local midY = (hb + ht) / 2
@@ -406,8 +467,8 @@ function T.place()
     c.arrow:SetPoint("CENTER", c, side, 0, dy)
     c.arrow:Show()
   else
-    -- no room beside it: over the window's middle
-    c:SetPoint("CENTER", f, "CENTER", 0, 0)
+    -- no room beside it: in the middle of the screen
+    c:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   end
 end
 
@@ -439,10 +500,13 @@ function T.go(i)
   if s.before then s.before() end
   local c = card()
   local last = i == #T.STEPS
+  local actText, actFn
+  if s.action then actText, actFn = s.action() end
   layout(c, {
     width = CARD_W, kicker = "STEP " .. i .. " OF " .. #T.STEPS, skip = not last,
     title = s.title, text = val(s.text), sub = val(s.sub), dot = i,
     back = i > 1, nextText = last and "Finish" or "Next",
+    action = actText, actionFn = actFn,
   })
   showDim(true)
   c:Show()
@@ -469,6 +533,7 @@ function T.stop(finished)
   T.step = nil
   if IS.db then IS.db.tourSeen = true end
   if T.dim then T.dim:Hide() end
+  if T.spot then T.spot:Hide() end
   if T.card and T.card:IsShown() then T.card:Hide() end
 end
 

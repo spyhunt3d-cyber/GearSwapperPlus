@@ -28,6 +28,7 @@ UI\Window.lua
 UI\Prompt.lua
 UI\Trinkets.lua
 UI\WeaponButton.lua
+UI\NakedButton.lua
 UI\BiomeStrip.lua
 UI\Minimap.lua
 UI\Options.lua

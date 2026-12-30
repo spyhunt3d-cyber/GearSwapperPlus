@@ -2216,10 +2216,6 @@ local function drawStatus()
   f.pauseBtn.text:SetText(IS.char.paused and "Paused" or "Running")
   f.pauseBtn.color = IS.char.paused and C.red or C.green
   textColor(f.pauseBtn.text, f.pauseBtn.color)
-  local naked = Rl.isNaked()
-  f.nakedBtn.text:SetText(naked and "Dress Up" or "Birthday Suit")
-  f.nakedBtn.color = naked and C.gold or C.text
-  textColor(f.nakedBtn.text, f.nakedBtn.color)
   drawWhy()
 end
 
@@ -2278,22 +2274,6 @@ function UI:Build()
   f.pauseBtn:SetPoint("RIGHT", close, "LEFT", -6, 0)
   f.optionsBtn = button(tb, 70, 20, "Options", function(self) UI.optionsMenu(self) end)
   f.optionsBtn:SetPoint("RIGHT", f.pauseBtn, "LEFT", -6, 0)
-  -- Birthday Suit: one click takes off everything that can lose durability, another puts it back
-  f.nakedBtn = button(tb, 100, 20, "Birthday Suit", function() Rl.setNaked(not Rl.isNaked()) end)
-  f.nakedBtn:SetPoint("RIGHT", f.optionsBtn, "LEFT", -6, 0)
-  f.nakedBtn:HookScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    if Rl.isNaked() then
-      GameTooltip:AddLine("Dress Up")
-      GameTooltip:AddLine("Put your gear back on: your talent set and the rules that apply.", 1, 1, 1, true)
-    else
-      GameTooltip:AddLine("Birthday Suit")
-      GameTooltip:AddLine("Take off everything that can lose durability, so dying costs no repairs. Click again to dress up.", 1, 1, 1, true)
-      GameTooltip:AddLine("Neck, rings, trinkets, shirt and tabard stay on. Needs free bag space. Armor waits until combat ends.", 0.6, 0.62, 0.66, true)
-    end
-    GameTooltip:Show()
-  end)
-  f.nakedBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
   buildList(f)
   buildHeader(f)

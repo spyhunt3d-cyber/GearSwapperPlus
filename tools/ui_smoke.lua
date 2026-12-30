@@ -35,7 +35,7 @@ GetSubZoneText = function() return "" end
 C_Timer = { After = function() end, NewTicker = function() end }
 
 local IS = {}
-for _, f in ipairs({ "Core", "News", "Slots", "Items", "Instances", "Specs", "BiomeData", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "Trinkets", "Weapons", "UI/Window", "UI/Prompt", "UI/Trinkets", "UI/WeaponButton", "UI/BiomeStrip", "UI/Minimap", "UI/Options", "UI/News", "UI/Tour" }) do
+for _, f in ipairs({ "Core", "News", "Slots", "Items", "Instances", "Specs", "BiomeData", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "Trinkets", "Weapons", "UI/Window", "UI/Prompt", "UI/Trinkets", "UI/WeaponButton", "UI/NakedButton", "UI/BiomeStrip", "UI/Minimap", "UI/Options", "UI/News", "UI/Tour" }) do
   assert(loadfile(ADDON_DIR .. f .. ".lua"))("GearSwapperPlus", IS)
 end
 IS:InitDB()
@@ -321,6 +321,8 @@ do -- drag a rule in the list: gap g = just above rule g+1
 end
 do -- the tour: welcome card, every step forward and back, skip
   local T = IS.Tour
+  ClearOverrideBindings = ClearOverrideBindings or function() end
+  SetOverrideBindingClick = SetOverrideBindingClick or function() end
   local rules = IS.char.rules
   IS.char.rules, IS.db.tourSeen, IS.char.newsSeen = {}, nil, nil
   assert(T.isNew(), "new player")
@@ -337,6 +339,14 @@ do -- the tour: welcome card, every step forward and back, skip
     assert(T.step == i, "step " .. i)
     if i == 4 then assert(IS.UI.sel == IS.char.rules[1].id, "example selected for conditions and slots") end
     if i == 8 then assert(IS.UI.sel == "base:" .. IS.Specs.active(), "your own gear for the weapon and trinket step") end
+    if T.STEPS[i].title == "Birthday Suit" then
+      IS.char.nakedButton = nil
+      assert(rawget(T.card, "actFn"), "Show the Button offered")
+      T.card.actFn()
+      assert(IS.NakedUI.isShown() and IS.NakedUI.button and T.step == i, "button shown, same step")
+      assert(rawget(T.card, "actFn") == nil, "no offer once it's shown")
+      T.place()
+    end
   end
   assert(#IS.char.rules == 1 and IS.char.rules[1].name == T.EXAMPLE, "example rule made")
   T.back()
@@ -352,6 +362,18 @@ do -- the tour: welcome card, every step forward and back, skip
   assert(T.step == 1, "/gsw tour")
   T.stop()
   IS.char.rules = rules
+  -- the button itself: click to undress, again to dress
+  local nb = IS.NakedUI.button
+  nb._scripts.OnClick(nb, "LeftButton")
+  assert(IS.Rules.isNaked(), "button undresses")
+  nb._scripts.OnClick(nb, "LeftButton")
+  assert(not IS.Rules.isNaked(), "button dresses")
+  nb._scripts.OnClick(nb, "RightButton")
+  IS.NakedUI.setKey("F5") IS.NakedUI.apply()
+  IS:Slash("naked button")
+  assert(not IS.NakedUI.isShown(), "/gsw naked button hides it")
+  IS:Slash("naked") IS:Slash("naked")
+  assert(not IS.Rules.isNaked(), "/gsw naked twice")
   print("tour ok")
 end
 do -- Ask First button, tracking menu, mob types

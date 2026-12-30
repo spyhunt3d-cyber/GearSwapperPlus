@@ -286,7 +286,8 @@ local function takeKey(key)
   if other then replaced = other.set(k) else replaced = T.setKey(bind.inv, k) end
   B.applyKeys()
   if IS.WeaponUI then IS.WeaponUI.apply() end
-  IS:Print((other and "Weapon button" or S.name(bind.inv)) .. " key: " .. k .. "." .. (replaced and (" It replaces \"" .. replaced .. "\" while the button is shown.") or ""))
+  if other and other.apply then other.apply() end
+  IS:Print((other and (other.label or "Weapon button") or S.name(bind.inv)) .. " key: " .. k .. "." .. (replaced and (" It replaces \"" .. replaced .. "\" while the button is shown.") or ""))
   bind:Hide()
   B.refresh()
 end

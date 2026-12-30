@@ -17,7 +17,7 @@ A World of Warcraft (WoW Forever) addon that swaps gear in any slot based on whe
 - **Ask First**: tick it on a rule and its swaps wait for a click on a floating button (movable, resizable) instead of happening on their own.
 - **Trinket buttons**: Alt-Click a trinket slot for an on-screen button with a menu of your other trinkets, a key of your choice and a glow when it's ready.
 - **Weapon button**: one button and key that swaps between two weapons, also in combat. It lights up at the mana, health, energy or rage you choose, and after spells you pick such as Innervate. The big icon is the weapon in your hand, the small one is what a click swaps to. `/gsw weapon` sets it up.
-- **Birthday Suit**: one button takes off everything that can lose durability, so a wipe costs no repairs; click again to dress up. `/gsw naked` does the same.
+- **Birthday Suit**: an on-screen button that takes off everything that can lose durability, so a wipe costs no repairs; click again to dress up. Turn it on in Options or with `/gsw naked button`; right-click it for a key. `/gsw naked` does the same without the button.
 - **Battlegrounds**: turn on "No mounted gear in battlegrounds" in the Options menu and your Mounted rules stay off there.
 - **Biome strip**: the biomes you're standing in, on screen (from Biomes Forever by tovox). Drag it anywhere, and right-click it for alignment, background opacity, font and font size.
 
