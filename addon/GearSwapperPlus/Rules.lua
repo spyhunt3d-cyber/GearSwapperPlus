@@ -44,6 +44,19 @@ function R.move(id, delta)
   return true
 end
 
+-- Move a rule to place `to` in the list (1 = top), the others shifting along.
+function R.moveTo(id, to)
+  local list = IS.char.rules
+  local rule, i = R.get(id)
+  if not i then return false end
+  to = math.max(1, math.min(#list, math.floor(tonumber(to) or i)))
+  if to == i then return false end
+  table.remove(list, i)
+  table.insert(list, to, rule)
+  changed()
+  return true
+end
+
 -- Move a rule to just above another one.
 function R.moveAbove(id, otherId)
   local list = IS.char.rules

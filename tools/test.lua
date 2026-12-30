@@ -367,6 +367,20 @@ test("first rule wins a slot", function()
   check("B wins after moving up", wears(13) == 102, wears(13))
 end)
 
+test("a rule dragged to a new place", function()
+  load()
+  local a, b, c = IS.Rules.new("A"), IS.Rules.new("B"), IS.Rules.new("C")
+  local function order()
+    local t = {}
+    for _, r in ipairs(IS.char.rules) do t[#t + 1] = r.name end
+    return table.concat(t)
+  end
+  check("C to the top", IS.Rules.moveTo(c.id, 1) and order() == "CAB", order())
+  check("C to the bottom", IS.Rules.moveTo(c.id, 3) and order() == "ABC", order())
+  check("past the end stays at the end", not IS.Rules.moveTo(c.id, 9) and order() == "ABC", order())
+  check("A to the middle", IS.Rules.moveTo(a.id, 2) and order() == "BAC", order())
+end)
+
 local function warnings()
   local n = 0
   for _, p in ipairs(G.printed) do if p:find("Can't find") then n = n + 1 end end

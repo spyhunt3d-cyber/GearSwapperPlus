@@ -391,6 +391,56 @@ function UI.startRename(row)
   rb:HighlightText()
 end
 
+-- Drag a rule to a new place. A gap g (0..number of rules) is the spot just
+-- above rule g+1; u is the cursor's place in list rows from the top of the list.
+local function rulesStart()
+  for i, e in ipairs(listEntries()) do
+    if type(e) == "table" and e.header == "RULES" then return i + 1 end
+  end
+end
+
+function UI.dropGap(u)
+  local rs, n = rulesStart(), #IS.char.rules
+  if not rs then return 0 end
+  local g = math.floor(u - (rs - 1) + 0.5)
+  return math.max(0, math.min(n, g))
+end
+
+function UI.dragStart(rule)
+  local f = UI.frame
+  UI.drag = { rule = rule }
+  f.dragLabel:SetText(rule.name)
+  f.dragLabel:Show()
+end
+
+function UI.dragTo(g)
+  local f, d = UI.frame, UI.drag
+  if not d then return end
+  d.gap = g
+  local rs = rulesStart()
+  local y = rs and ((rs - 1 + g) - f.listOffset) * LIST_ROW
+  f.dropLine:ClearAllPoints()
+  if y and y >= 0 and y <= LIST_ROWS * LIST_ROW then
+    f.dropLine:SetPoint("TOPLEFT", f.listPanel, "TOPLEFT", 0, -y + 1)
+    f.dropLine:SetPoint("TOPRIGHT", f.listPanel, "TOPRIGHT", 0, -y + 1)
+    f.dropLine:Show()
+  else
+    f.dropLine:Hide()
+  end
+end
+
+function UI.dragStop()
+  local f, d = UI.frame, UI.drag
+  UI.drag = nil
+  if f then f.dropLine:Hide() f.dragLabel:Hide() end
+  if not d or not d.gap then return end
+  local _, from = Rl.get(d.rule.id)
+  if not from then return end
+  local to = d.gap >= from and d.gap or d.gap + 1
+  UI.sel = d.rule.id
+  if not Rl.moveTo(d.rule.id, to) then UI:Refresh() end
+end
+
 local function buildList(f)
   local panel = CreateFrame("Frame", nil, f)
   panel:SetPoint("TOPLEFT", 10, -TITLE_H - 10)
@@ -479,6 +529,15 @@ local function buildList(f)
     row:SetScript("OnDoubleClick", function(self)
       if not isLabelRow(self.entry) then UI.startRename(self) end
     end)
+    -- drag a rule up or down the list to change its order
+    row:RegisterForDrag("LeftButton")
+    row:SetScript("OnDragStart", function(self)
+      local r = self.entry
+      if type(r) ~= "table" or isLabelRow(r) or not Rl.get(r.id) then return end
+      GameTooltip:Hide()
+      UI.dragStart(r)
+    end)
+    row:SetScript("OnDragStop", function() UI.dragStop() end)
     row:SetScript("OnEnter", function(self)
       if isLabelRow(self.entry) then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -508,7 +567,7 @@ local function buildList(f)
       GameTooltip:AddLine(self.entry.enabled == false and "Disabled" or (active and "Applies now" or "Doesn't apply here"),
         1, 1, 1)
       for _, c in ipairs(self.entry.conditions) do GameTooltip:AddLine(Cond.describe(c), 0.6, 0.62, 0.66) end
-      GameTooltip:AddLine("Double-click to rename. Right-click for more.", 0.31, 0.76, 0.97)
+      GameTooltip:AddLine("Drag to change the order. Double-click to rename. Right-click for more.", 0.31, 0.76, 0.97, true)
       GameTooltip:Show()
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -525,6 +584,25 @@ local function buildList(f)
   rb:HookScript("OnEditFocusLost", function(self) self.rule = nil self:Hide() end)
   rb:Hide()
   f.renameBox = rb
+  -- drag and drop: a line where the rule will land, and its name by the cursor
+  f.dropLine = panel:CreateTexture(nil, "OVERLAY")
+  setColor(f.dropLine, C.accent)
+  f.dropLine:SetHeight(2)
+  f.dropLine:Hide()
+  f.dragLabel = label(UIParent, 12, C.accent)
+  f.dragLabel:Hide()
+  panel:SetScript("OnUpdate", function()
+    if not UI.drag then return end
+    local x, y = GetCursorPosition()
+    local s = panel:GetEffectiveScale()
+    local top = panel:GetTop()
+    if not (x and y and s and top) then return end
+    x, y = x / s, y / s
+    UI.dragTo(UI.dropGap((top - y) / LIST_ROW + f.listOffset))
+    local us = UIParent:GetEffectiveScale()
+    f.dragLabel:ClearAllPoints()
+    f.dragLabel:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x * s / us + 14, y * s / us)
+  end)
   panel:EnableMouseWheel(true)
   panel:SetScript("OnMouseWheel", function(_, d)
     f.listOffset = math.max(0, f.listOffset - d)
@@ -583,7 +661,7 @@ local function buildList(f)
   hint:SetPoint("TOPLEFT", f.newBtn, "BOTTOMLEFT", 0, -8)
   hint:SetWidth(LEFT_W)
   if hint.SetWordWrap then hint:SetWordWrap(true) end
-  hint:SetText("|cffffd133Top rule wins.|r Put small rules\n(one trinket) above full sets.\nGreen dot: active here.")
+  hint:SetText("|cffffd133Top rule wins.|r Drag rules to\nreorder. Small rules (one trinket)\nabove full sets. Green dot: active.")
 end
 
 ----------------------------------------------------------------------

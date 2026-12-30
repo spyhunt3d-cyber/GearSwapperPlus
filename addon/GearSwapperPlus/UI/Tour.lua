@@ -89,7 +89,7 @@ T.STEPS = {
     before = function() T.ensureRule() end,
     targets = function(f) local out = {} for _, b in pairs(f.slots) do out[#out + 1] = b end return out end },
   { title = "The top rule wins",
-    text = "When two rules want the same slot, the higher one wins. |cff4fc2f7Up|r and |cff4fc2f7Down|r move a rule.",
+    text = "When two rules want the same slot, the higher one wins. |cff4fc2f7Drag|r a rule up or down the list to move it, or use |cff4fc2f7Up|r and |cff4fc2f7Down|r.",
     sub = "Put small rules (one trinket) above big ones.",
     targets = function(f) return { f.listPanel, f.newBtn, f.downBtn } end },
   { title = "Here Now",
@@ -102,6 +102,7 @@ T.STEPS = {
   { title = "Weapon and trinket buttons",
     text = "|cff4fc2f7Alt-Click|r your main hand: two weapons on one key, in combat too.",
     sub = "|cff4fc2f7Alt-Click|r a trinket slot for a trinket button you can click and bind.",
+    before = selectSet,   -- the slots show the weapons and trinkets you wear, not a rule's
     targets = function(f) return slotsOf(f, { 13, 14, 16 }) end },
   { title = "Options and Pause",
     text = "Settings are under |cff4fc2f7Options|r. Pause stops all swapping until you click it again.",

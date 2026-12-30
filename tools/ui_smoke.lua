@@ -292,6 +292,33 @@ do -- What's New window
   IS.db.newsPopup = nil
   print("news ok")
 end
+do -- drag a rule in the list: gap g = just above rule g+1
+  local UI = IS.UI
+  local saved = IS.char.rules
+  IS.char.rules = {}
+  local a, b, c = IS.Rules.new("A"), IS.Rules.new("B"), IS.Rules.new("C")
+  local function order()
+    local t = {}
+    for _, r in ipairs(IS.char.rules) do t[#t + 1] = r.name end
+    return table.concat(t)
+  end
+  UI:Refresh()
+  -- the rules start after the sets, the outfits and two headers
+  local rs = 1 + IS.Specs.count() + 1 + math.max(1, #IS.Rules.outfits()) + 1 + 1
+  UI.frame.listOffset = 0
+  assert(UI.dropGap(rs - 1) == 0 and UI.dropGap(rs + 1.2) == 2 and UI.dropGap(99) == 3, "gaps")
+  UI.dragStart(c) UI.dragTo(0) UI.dragStop()
+  assert(order() == "CAB", "dragged to the top: " .. order())
+  UI.dragStart(c) UI.dragTo(3) UI.dragStop()
+  assert(order() == "ABC", "dragged to the bottom: " .. order())
+  UI.dragStart(a) UI.dragTo(2) UI.dragStop()
+  assert(order() == "BAC", "dragged down one: " .. order())
+  UI.dragStart(a) UI.dragTo(1) UI.dragStop()
+  assert(order() == "BAC", "dropped where it was: " .. order())
+  UI.dragStop()
+  IS.char.rules = saved
+  print("drag ok")
+end
 do -- the tour: welcome card, every step forward and back, skip
   local T = IS.Tour
   local rules = IS.char.rules
@@ -305,9 +332,13 @@ do -- the tour: welcome card, every step forward and back, skip
   assert(not T.isNew(), "not again")
   T.card.next._scripts.OnClick()                 -- Start the Tour
   assert(T.step == 1, "step 1")
-  for i = 2, #T.STEPS do T.next() assert(T.step == i, "step " .. i) end
+  for i = 2, #T.STEPS do
+    T.next()
+    assert(T.step == i, "step " .. i)
+    if i == 4 then assert(IS.UI.sel == IS.char.rules[1].id, "example selected for conditions and slots") end
+    if i == 8 then assert(IS.UI.sel == "base:" .. IS.Specs.active(), "your own gear for the weapon and trinket step") end
+  end
   assert(#IS.char.rules == 1 and IS.char.rules[1].name == T.EXAMPLE, "example rule made")
-  assert(IS.UI.sel == IS.char.rules[1].id, "example selected")
   T.back()
   assert(T.step == #T.STEPS - 1, "back")
   T.next() T.next()

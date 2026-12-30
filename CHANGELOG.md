@@ -3,6 +3,7 @@
 ## 0.16.0 (December 2026)
 
 - **Tour for new players:** on your first login with GearSwapper+, a welcome card offers a short tour. Each step lights up one part of the window and explains it in a line or two: talent sets, rules, conditions, slots, rule order, Here Now, the status bar, the weapon and trinket buttons, Options and Pause. Back, Next and Skip Tour on every step, and Escape skips. Start it again any time with `/gsw tour` or **Take the Tour** in the Options menu.
+- **Drag to reorder rules:** click a rule in the list and drag it up or down. A line shows where it will land. Up and Down still work.
 
 ## 0.15.6 (December 2026)
 
