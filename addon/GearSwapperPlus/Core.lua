@@ -97,6 +97,7 @@ IS.SLASH_HELP = {
   "/gsw biome add|remove <biome> - Correct the biomes of this area (subzone or instance).",
   "/gsw biome zone add|remove <biome> - The same, for the whole zone.",
   "/gsw biome clear | reset - No biomes here, or back to the built-in table.",
+  "/gsw tour - A short tour of the window and what GearSwapper+ can do.",
   "/gsw options - Open GearSwapper+ in the game's Options window.",
   "/gsw news - What's new in this version and earlier ones.",
   "/gsw biomelog - Your biome fixes as text to send to the author, so the built-in table can be fixed.",
@@ -231,6 +232,8 @@ function IS:Slash(msg)
   elseif cmd == "quiet" then
     self.char.quiet = not self.char.quiet
     self:Print(self.char.quiet and "swap messages off." or "swap messages on.")
+  elseif cmd == "tour" or cmd == "tutorial" then
+    if self.Tour then self.Tour.start() end
   elseif cmd == "voice" then
     if rest == "off" or rest == "on" then
       self.db.bankVoice = (rest == "on")

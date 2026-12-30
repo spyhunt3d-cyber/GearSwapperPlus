@@ -395,6 +395,7 @@ local function buildList(f)
   local panel = CreateFrame("Frame", nil, f)
   panel:SetPoint("TOPLEFT", 10, -TITLE_H - 10)
   panel:SetSize(LEFT_W, LIST_ROWS * LIST_ROW + 2)
+  f.listPanel = panel
   f.listOffset = 0
   f.listRows = {}
   for i = 1, LIST_ROWS do
@@ -1080,10 +1081,12 @@ function UI.optionsMenu(anchor)
     opts[#opts + 1] = { value = def.key, text = def.label, checked = def.get() and true or false }
   end
   opts[#opts + 1] = { value = "#weapon", text = "Weapon Button Setup..." }
+  opts[#opts + 1] = { value = "#tour", text = "Take the Tour" }
   opts[#opts + 1] = { value = "#game", text = "More in Game Options..." }
   UI.openMenu(anchor, opts, function(v)
     if v == "#game" then O.openGame() return end
     if v == "#weapon" then IS.WeaponUI.open() return end
+    if v == "#tour" then IS.Tour.start() return end
     for _, def in ipairs(O.SETTINGS) do
       if def.key == v then def.set(not def.get()) end
     end
@@ -2065,6 +2068,7 @@ local function buildStatus(f)
   bar:SetPoint("BOTTOMRIGHT", -1, 1)
   bar:SetHeight(24)
   fill(bar, C.panel)
+  f.statusBar = bar
   f.status = label(bar, 11, C.text)
   f.status:SetPoint("LEFT", 10, 0)
   f.status:SetPoint("RIGHT", -160, 0)

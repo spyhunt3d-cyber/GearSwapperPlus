@@ -5,6 +5,7 @@
 A World of Warcraft (WoW Forever) addon that swaps gear in any slot based on where you are and what you're doing.
 
 ## What it does
+- **Tour**: new players get a short guided tour of the window on their first login. Skip it any time; `/gsw tour` or **Take the Tour** in the Options menu starts it again.
 - **Rules**: each rule has conditions (WHEN) and items for any slots (WEAR). When a rule's conditions are true, its items go on. When they stop being true, your normal gear comes back.
 - **Conditions**: instance type (dungeon, raid, battleground, arena, open world), a specific dungeon or raid (including WoW Forever's new ones, in every game language), **biome**, zone or subzone, time of day, talent spec or main talent tree, mounted, flight path, resting, swimming, fishing pole equipped, PvP flagged, group type, form/stance, target creature type, enemy type nearby, **mob types of the dungeon or raid you're in**, gathering node, target name. Combine with ALL or ANY, and flip any condition with NOT. A dot on each condition shows whether it's true right now.
 - **Priority**: rules higher in the list win a slot when two apply. A "Mounted" rule that only sets trinket 2 and boots works next to a "Raid" rule that sets everything else.
@@ -40,7 +41,7 @@ The Time of Day condition follows the game's own day/night cycle (`C_DateAndTime
 ## Install
 1. Download the `GearSwapperPlus-v…zip` file from the [latest release](https://github.com/spyhunt3d-cyber/GearSwapperPlus/releases/latest), or get it on CurseForge.
 2. Extract it into `World of Warcraft\_forever_\Interface\AddOns\`. You should end up with `AddOns\GearSwapperPlus\GearSwapperPlus.toc`.
-3. Restart the game fully, then type `/gsw`.
+3. Restart the game fully. A welcome card offers a short tour; or type `/gsw` to open the window.
 
 ## Troubleshooting
 - **Alt-Click on a trinket or weapon slot also opens a loot addon**: fixed in 0.15.6.
@@ -50,7 +51,7 @@ The Time of Day condition follows the game's own day/night cycle (`C_DateAndTime
 - **A rule isn't swapping**: select it in the window. The dots show which condition isn't true, and the bottom of the window says why the gear isn't going on.
 
 ## Commands
-`/gsw` (or `/gearswapper`) opens the window (or click the minimap button; right-click pauses). `/gsw status`, `/gsw pause`, `/gsw resume`, `/gsw normal`, `/gsw where`, `/gsw quiet`, `/gsw minimap`, `/gsw weapon`, `/gsw trinkets`, `/gsw options`, `/gsw news`, `/biome`, `/gsw help`.
+`/gsw` (or `/gearswapper`) opens the window (or click the minimap button; right-click pauses). `/gsw status`, `/gsw pause`, `/gsw resume`, `/gsw normal`, `/gsw where`, `/gsw quiet`, `/gsw minimap`, `/gsw weapon`, `/gsw trinkets`, `/gsw options`, `/gsw news`, `/gsw tour`, `/biome`, `/gsw help`.
 
 ## Credits
 - **spyhunt3d-cyber**: author

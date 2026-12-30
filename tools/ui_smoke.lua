@@ -35,7 +35,7 @@ GetSubZoneText = function() return "" end
 C_Timer = { After = function() end, NewTicker = function() end }
 
 local IS = {}
-for _, f in ipairs({ "Core", "News", "Slots", "Items", "Instances", "Specs", "BiomeData", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "Trinkets", "Weapons", "UI/Window", "UI/Prompt", "UI/Trinkets", "UI/WeaponButton", "UI/BiomeStrip", "UI/Minimap", "UI/Options", "UI/News" }) do
+for _, f in ipairs({ "Core", "News", "Slots", "Items", "Instances", "Specs", "BiomeData", "Biomes", "Mobs", "Tracking", "ItemTags", "Gather", "Conditions", "Rules", "Engine", "Trinkets", "Weapons", "UI/Window", "UI/Prompt", "UI/Trinkets", "UI/WeaponButton", "UI/BiomeStrip", "UI/Minimap", "UI/Options", "UI/News", "UI/Tour" }) do
   assert(loadfile(ADDON_DIR .. f .. ".lua"))("GearSwapperPlus", IS)
 end
 IS:InitDB()
@@ -291,6 +291,37 @@ do -- What's New window
   assert(not N.frame and IS.char.newsSeen == IS.version, "off")
   IS.db.newsPopup = nil
   print("news ok")
+end
+do -- the tour: welcome card, every step forward and back, skip
+  local T = IS.Tour
+  local rules = IS.char.rules
+  IS.char.rules, IS.db.tourSeen, IS.char.newsSeen = {}, nil, nil
+  assert(T.isNew(), "new player")
+  IS.char.newsSeen = "0.8.6"
+  assert(not T.isNew(), "older version seen: not new")
+  IS.char.newsSeen = nil
+  T.check()
+  assert(IS.db.tourSeen and T.card and IS.char.newsSeen == IS.version, "welcome shown once")
+  assert(not T.isNew(), "not again")
+  T.card.next._scripts.OnClick()                 -- Start the Tour
+  assert(T.step == 1, "step 1")
+  for i = 2, #T.STEPS do T.next() assert(T.step == i, "step " .. i) end
+  assert(#IS.char.rules == 1 and IS.char.rules[1].name == T.EXAMPLE, "example rule made")
+  assert(IS.UI.sel == IS.char.rules[1].id, "example selected")
+  T.back()
+  assert(T.step == #T.STEPS - 1, "back")
+  T.next() T.next()
+  assert(T.step == nil, "finish ends it")
+  -- a second run keeps the rule you have
+  T.start() T.next() T.next()
+  assert(#IS.char.rules == 1, "no second example")
+  T.card.skip._scripts.OnClick()
+  assert(T.step == nil, "skipped")
+  IS:Slash("tour")
+  assert(T.step == 1, "/gsw tour")
+  T.stop()
+  IS.char.rules = rules
+  print("tour ok")
 end
 do -- Ask First button, tracking menu, mob types
   local r = IS.Rules.new("Ask Rule")
