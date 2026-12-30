@@ -300,16 +300,22 @@ local function buildDim(f)
   d.parts = {}
   for i = 1, 4 do d.parts[i] = tex(d, C.dim, "BACKGROUND") end
   d.hole = CreateFrame("Frame", nil, d)
-  d.glow = d.hole:CreateTexture(nil, "BACKGROUND")
-  d.glow:SetTexture("Interface\\AddOns\\GearSwapperPlus\\Art\\glow")
-  d.glow:SetVertexColor(C.edge[1], C.edge[2], C.edge[3])
-  d.glow:SetPoint("TOPLEFT", -14, 14)
-  d.glow:SetPoint("BOTTOMRIGHT", 14, -14)
   d.edges = border(d.hole, C.edge, 2, "ARTWORK")
+  -- a pulsing outline outside the lit part: nothing drawn over what it explains
+  d.halos = {}
+  for i, off in ipairs({ 4, 8 }) do
+    local h = CreateFrame("Frame", nil, d.hole)
+    h:SetPoint("TOPLEFT", -off, off)
+    h:SetPoint("BOTTOMRIGHT", off, -off)
+    border(h, C.edge, 2, "ARTWORK")
+    h.base = i == 1 and 0.55 or 0.25
+    d.halos[i] = h
+  end
   d.t = 0
   d:SetScript("OnUpdate", function(self, elapsed)
     self.t = self.t + (elapsed or 0)
-    self.glow:SetAlpha(0.35 + 0.3 * math.sin(self.t * 4))
+    local p = 0.5 + 0.5 * math.sin(self.t * 4)
+    for _, h in ipairs(self.halos) do h:SetAlpha(h.base * p) end
     self.wait = (self.wait or 0) - (elapsed or 0)
     if self.wait <= 0 then self.wait = 0.1 T.place() end
   end)
