@@ -90,13 +90,21 @@ end
 ----------------------------------------------------------------------
 function E.resolve(ctx)
   local claims, active = {}, {}
+  -- Birthday Suit: what can lose durability stays off, over everything else
+  if IS.char.naked then
+    local pseudo = { id = "naked", name = "Birthday Suit", naked = true }
+    active[#active + 1] = pseudo
+    for inv in pairs(IS.char.naked) do
+      if S.byId[inv] then claims[inv] = { item = { empty = true }, rule = pseudo } end
+    end
+  end
   -- an outfit put on by hand wins over every rule
   local worn = IS.char.wearing and IS.Rules.getOutfit(IS.char.wearing)
   if worn then
     local pseudo = { id = "outfit:" .. worn.id, name = worn.name .. " (worn by hand)", outfitWorn = worn.id }
     active[#active + 1] = pseudo
     for inv, ref in pairs(worn.slots) do
-      if S.byId[inv] then claims[inv] = { item = ref, rule = pseudo } end
+      if S.byId[inv] and claims[inv] == nil then claims[inv] = { item = ref, rule = pseudo } end
     end
   end
   for _, rule in ipairs(IS.char.rules) do

@@ -262,6 +262,33 @@ function R.captureWorn(rule)
   notify(rule)
 end
 
+-- Birthday Suit: take off everything that can lose durability (armor, cloak,
+-- weapons), so deaths and fights cost no repairs. Neck, rings, trinkets, shirt
+-- and tabard never lose durability and stay as they are. A worn item without
+-- durability (a druid's idol, a relic) keeps its slot too.
+R.DURABLE = { 1, 3, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18 }
+
+-- The slots Birthday Suit empties, judged by what you wear now: { [inv] = true }
+function R.nakedSlots()
+  local out = {}
+  for _, inv in ipairs(R.DURABLE) do
+    local worn = GetInventoryItemLink and GetInventoryItemLink("player", inv)
+    local max
+    if worn and GetInventoryItemDurability then max = select(2, GetInventoryItemDurability(inv)) end
+    if not (worn and GetInventoryItemDurability and not max) then out[inv] = true end
+  end
+  return out
+end
+
+-- On: everything that can lose durability comes off and stays off, over every
+-- rule. Off: your sets and rules put it all back.
+function R.setNaked(on)
+  IS.char.naked = on and R.nakedSlots() or nil
+  changed()
+end
+
+function R.isNaked() return IS.char and IS.char.naked ~= nil end
+
 function R.clearSlots(rule)
   local slots = R.slotsOf(rule)
   for k in pairs(slots) do slots[k] = nil end

@@ -367,6 +367,47 @@ test("first rule wins a slot", function()
   check("B wins after moving up", wears(13) == 102, wears(13))
 end)
 
+test("Birthday Suit takes off what can break, and puts it back", function()
+  G.inv[1] = link(501) G.inv[8] = link(400) G.inv[13] = link(100) G.inv[16] = link(300) G.inv[18] = link(600)
+  GetInventoryItemDurability = function(inv)
+    if inv == 18 then return nil end   -- an idol: no durability
+    if G.inv[inv] then return 50, 50 end
+  end
+  load()
+  settle()
+  local base = IS:BaseSlots()
+  IS.Rules.setNaked(true)
+  settle()
+  check("head off", G.inv[1] == nil)
+  check("feet off", G.inv[8] == nil)
+  check("main hand off", G.inv[16] == nil)
+  check("trinket stays", wears(13) == 100)
+  check("idol stays", wears(18) == 600)
+  check("head is in the bags", inBags(501))
+  check("your set isn't changed", IS:BaseSlots()[1] and IS:BaseSlots()[1].id == 501 and IS:BaseSlots() == base)
+  IS.Rules.setNaked(false)
+  settle()
+  check("dressed again", wears(1) == 501 and wears(8) == 400 and wears(16) == 300, tostring(wears(1)) .. " " .. tostring(wears(16)))
+  check("off for good", not IS.Rules.isNaked())
+  GetInventoryItemDurability = nil
+end)
+
+test("Birthday Suit wins over a rule", function()
+  G.inv[8] = link(400) G.bags[0][1] = link(500)
+  load()
+  local r = IS.Rules.new("Mounted") IS.Rules.addCondition(r, "mounted") IS.Rules.setSlot(r, 1, link(500))
+  G.mounted = true
+  IS.Engine.tick() settle()
+  check("rule puts the helm on", wears(1) == 500)
+  IS.Rules.setNaked(true)
+  settle()
+  check("Birthday Suit takes it off", G.inv[1] == nil and G.inv[8] == nil)
+  IS.Rules.setNaked(false)
+  settle()
+  check("the rule's helm comes back", wears(1) == 500 and wears(8) == 400)
+  G.mounted = false
+end)
+
 test("a rule dragged to a new place", function()
   load()
   local a, b, c = IS.Rules.new("A"), IS.Rules.new("B"), IS.Rules.new("C")

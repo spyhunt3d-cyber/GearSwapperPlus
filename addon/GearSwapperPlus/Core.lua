@@ -97,6 +97,7 @@ IS.SLASH_HELP = {
   "/gsw biome add|remove <biome> - Correct the biomes of this area (subzone or instance).",
   "/gsw biome zone add|remove <biome> - The same, for the whole zone.",
   "/gsw biome clear | reset - No biomes here, or back to the built-in table.",
+  "/gsw naked - Birthday Suit: take off everything that can lose durability, or put it back on.",
   "/gsw tour - A short tour of the window and what GearSwapper+ can do.",
   "/gsw options - Open GearSwapper+ in the game's Options window.",
   "/gsw news - What's new in this version and earlier ones.",
@@ -232,6 +233,10 @@ function IS:Slash(msg)
   elseif cmd == "quiet" then
     self.char.quiet = not self.char.quiet
     self:Print(self.char.quiet and "swap messages off." or "swap messages on.")
+  elseif cmd == "naked" or cmd == "birthday" then
+    local on = not self.Rules.isNaked()
+    self.Rules.setNaked(on)
+    self:Print(on and "Birthday Suit: taking off everything that can lose durability. /gsw naked again to dress up." or "dressing up.")
   elseif cmd == "tour" or cmd == "tutorial" then
     if self.Tour then self.Tour.start() end
   elseif cmd == "voice" then
