@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.1 (December 2026)
+
+- **Talent sets next to other gear addons:** if another addon, such as OneForAll, also changed your gear when you switched specs, GearSwapper+ took its gear for your own choice and saved it over that spec's set. Your set is now left alone, and its gear goes back on.
+- If the other addon keeps putting its gear back, GearSwapper+ stops after three times instead of swapping back and forth. A chat message says so, and names the addon when it can.
+- **If a set was already changed:** switch to that spec, put the right gear on, and type `/gsw normal` once.
+
 ## 0.16.0 (December 2026)
 
 - **Tour for new players:** on your first login with GearSwapper+, a welcome card offers a short tour. Each step lights up one part of the window and explains it in a line or two: talent sets, rules, conditions, slots, rule order, Here Now, the status bar, the weapon and trinket buttons, Options and Pause. Back, Next and Skip Tour on every step, and Escape skips. Start it again any time with `/gsw tour` or **Take the Tour** in the Options menu.

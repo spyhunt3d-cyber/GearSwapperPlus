@@ -67,6 +67,7 @@ function T.equip(inv, ref)
     T.queued[inv] = ref
     return "queued"
   end
+  E.picked[inv] = ((GetTime and GetTime()) or 0) + 3
   E.touched[inv] = nil     -- this one is the player's choice, not a rule's swap
   if ClearCursor then ClearCursor() end
   I.pickupBag(e.bag, e.slot)

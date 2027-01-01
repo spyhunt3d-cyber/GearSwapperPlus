@@ -2,6 +2,11 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.16.1", date = "December 2026", items = {
+    "|cffffffffTalent sets next to other gear addons:|r if another addon, such as OneForAll, also changed your gear when you switched specs, GearSwapper+ took its gear for your own choice and saved it over that spec's set. Your set is now left alone, and its gear goes back on.",
+    "If the other addon keeps putting its gear back, GearSwapper+ stops after three times instead of swapping back and forth. A chat message says so, and names the addon when it can.",
+    "|cffffffffIf a set was already changed:|r switch to that spec, put the right gear on, and type |cffffd133/gsw normal|r once.",
+  } },
   { version = "0.16.0", date = "December 2026", items = {
     "|cffffffffTour for new players:|r on your first login with GearSwapper+, a welcome card offers a short tour. Each step lights up one part of the window and explains it in a line or two: talent sets, rules, conditions, slots, rule order, Here Now, the status bar, the weapon and trinket buttons, Options and Pause. Back, Next and Skip Tour on every step, and Escape skips. Start it again any time with |cffffd133/gsw tour|r or |cffffffffTake the Tour|r in the Options menu.",
     "|cffffffffDrag to reorder rules:|r click a rule in the list and drag it up or down. A line shows where it will land. Up and Down still work.",

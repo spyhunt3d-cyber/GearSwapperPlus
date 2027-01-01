@@ -45,6 +45,7 @@ The Time of Day condition follows the game's own day/night cycle (`C_DateAndTime
 3. Restart the game fully. A welcome card offers a short tour; or type `/gsw` to open the window.
 
 ## Troubleshooting
+- **The wrong gear goes on when you switch specs, with another gear addon on (such as OneForAll)**: update to 0.16.1. If a set already has the wrong gear, switch to that spec, put the right gear on and type `/gsw normal`. Turn off gear switching in the other addon to avoid the double swap.
 - **Alt-Click on a trinket or weapon slot also opens a loot addon**: fixed in 0.15.6.
 - **Memory slowly climbs, then drops back**: that's normal cleanup by the game, not a leak. Since 0.15.5 it climbs much more slowly.
 - **"Can't find..." for gear you're wearing, or Mounted gear during a flight**: both fixed in 0.15.4.

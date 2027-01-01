@@ -86,6 +86,55 @@ function E.sayMissing(force)
 end
 
 ----------------------------------------------------------------------
+-- Other addons that change gear with your talents (OneForAll's gear sets and
+-- others). Their swap isn't the player's choice: taking it for one used to save
+-- their gear over the talent set. So for a few seconds after a spec change, gear
+-- we didn't move ourselves is put back, and the set stays as it was.
+----------------------------------------------------------------------
+local SETTLE, SETTLE_MORE, SETTLE_MAX = 4, 3, 15   -- seconds: after the change, after each of their swaps, at most
+local MAX_WINS = 3   -- their gear came back this often after ours was on: stop fighting over the slot
+E.settle = nil       -- { spec, till, max, guard, wins = { [inv .. ":" .. item key] = n } }
+E.yielded = {}       -- [inv] = key of the item we stopped putting on there
+E.picked = {}        -- [inv] = time until which a change there is your click on one of our buttons
+
+-- Notice a spec change right away, before anyone's swap is reported.
+function E.noteSpec()
+  if not IS.char or not E.spec then return end
+  local spec = IS.Specs.active()
+  if spec == (E.settle and E.settle.spec or E.spec) then return end
+  local set, t = IS.char.sets[spec], now()
+  -- a spec without a set yet starts as what you end up wearing, so nothing to guard
+  E.settle = { spec = spec, till = t + SETTLE, max = t + SETTLE_MAX, guard = (set and set.init) and true or false, wins = {} }
+  E.yielded, E.picked, E.otherAddon = {}, {}, nil
+end
+
+local function settling()
+  local s = E.settle
+  return s ~= nil and s.guard and now() < s.till
+end
+E.settling = settling
+
+-- Which addon is moving gear just now? Only looked at right after a spec change, for the message.
+local function whoMoved()
+  if not IS.char then return end
+  E.noteSpec()
+  if not settling() or not debugstack then return end
+  local ok, stack = pcall(debugstack, 3)
+  local name = ok and type(stack) == "string" and stack:match("AddOns[/\\]([^/\\]+)[/\\]")
+  if name and name ~= "GearSwapperPlus" then E.otherAddon = name end
+end
+if hooksecurefunc then
+  for _, h in ipairs({ { _G, "EquipItemByName" }, { _G, "EquipCursorItem" }, { _G, "PickupInventoryItem" }, { _G, "UseContainerItem" },
+    { C_Item, "EquipItemByName" }, { C_Container, "UseContainerItem" }, { C_EquipmentSet, "UseEquipmentSet" } }) do
+    if type(h[1]) == "table" and type(h[1][h[2]]) == "function" then pcall(hooksecurefunc, h[1], h[2], whoMoved) end
+  end
+end
+
+local function otherName()
+  return E.otherAddon or "Another addon"
+end
+
+----------------------------------------------------------------------
 -- What should be worn
 ----------------------------------------------------------------------
 function E.resolve(ctx)
@@ -134,6 +183,8 @@ function E.plan(claims)
       local b = base[inv]
       if b then want[inv] = { item = b } end
     end
+    local w = want[inv]
+    if w and E.yielded[inv] and E.yielded[inv] == (w.item.empty and "empty" or w.item.key) then want[inv] = nil end
   end
   -- A two-hander in the main hand wins over anything for the off hand.
   local mh = want[16]
@@ -365,7 +416,13 @@ function E.apply(want)
 
   E.missAt = missAt
   for inv, w in pairs(want) do
-    if w.done then E.tries[inv] = nil end
+    if w.done then
+      if E.tries[inv] and E.settle and now() < E.settle.max then   -- our swap landed
+        local k = inv .. ":" .. tostring(E.tries[inv].key)
+        E.settle.wins[k] = (E.settle.wins[k] or 0) + 1
+      end
+      E.tries[inv] = nil
+    end
   end
 
   if IS.char.paused then return 0, 0, 0 end
@@ -401,6 +458,10 @@ function E.apply(want)
         warnOnce("stuck:" .. inv .. ":" .. key, "couldn't put " .. I.name(w.item) .. " in " .. S.name(inv) .. ". Trying again when something changes.")
       elseif combat then
         heldCombat = heldCombat + 1
+      elseif settling() and (E.settle.wins[inv .. ":" .. tostring(key)] or 0) >= MAX_WINS then
+        E.yielded[inv] = key
+        warnOnce("fight:" .. otherName(), otherName() .. " keeps putting its own gear on when you switch specs (" .. S.name(inv)
+          .. "), so that stays on for now. Your saved set hasn't changed. To use GearSwapper+'s sets, turn off gear switching in the other addon.")
       elseif inv == 17 and mhPending and twoHandNow then
         held = held + 1           -- swap the two-hander out first
       elseif locked(inv, w) then
@@ -438,6 +499,7 @@ end
 function E.update()
   E.pending = false
   if not IS.char or E.away then return end
+  E.noteSpec()
   local ctx = Cond.context()
   local fp = Cond.fingerprint(ctx)
   if fp ~= E.fp then
@@ -453,6 +515,7 @@ function E.update()
   E.want = want
   local did, heldCombat, held = E.apply(want)
   E.held = heldCombat
+  if heldCombat > 0 and settling() then E.settle.held = true end   -- both addons swap when combat ends
   E.applyTracking(active)
   IS:Fire("STATE")
   if did > 0 then
@@ -519,11 +582,25 @@ end
 -- The player (not us) changed a slot.
 function E.onEquipChanged(inv)
   if not IS.char or not S.byId[inv] or E.away then return end
+  E.noteSpec()
   if now() < E.readyAt or (E.touched[inv] or 0) > now() then
     E.schedule(0.3)
     return
   end
   local link = I.invLink(inv)
+  if settling() and (E.picked[inv] or 0) <= now() then
+    -- another addon's swap for the new spec: keep our set and put it back on
+    E.settle.till = math.min(E.settle.max, math.max(E.settle.till, now() + SETTLE_MORE))
+    E.tries[inv] = nil
+    local b = IS:BaseSlots()[inv]
+    if b and not E.claims[inv] and not I.sameRef(I.ref(link), b) and not IS.char.quiet and not IS.char.paused then
+      warnOnce("other:" .. otherName(), otherName() .. " also changed your gear when you switched specs. Putting \"" .. IS:Set().name
+        .. "\" back on. To stop the double swap, turn off gear switching in the other addon.")
+    end
+    E.schedule(0.5)
+    return
+  end
+  E.yielded[inv] = nil
   local c = E.claims[inv]
   if c then
     if not I.sameRef(I.ref(link), c.item) then
@@ -553,6 +630,7 @@ function E.captureBase(group)
     end
   end
   set.init = true
+  E.yielded = {}
   IS:Fire("BASE")
   return skipped
 end
@@ -641,7 +719,12 @@ f:SetScript("OnEvent", function(_, event, a1)
   elseif event == "NAME_PLATE_UNIT_ADDED" or event == "PLAYER_SOFT_INTERACT_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" then
     E.tick()
   elseif event == "PLAYER_REGEN_ENABLED" then
+    local s = E.settle
+    if s and s.held then s.held, s.till, s.max = nil, now() + SETTLE, now() + SETTLE_MAX end
     E.schedule(0)
+  elseif event == "ACTIVE_TALENT_GROUP_CHANGED" then
+    E.noteSpec()
+    E.schedule(0.2)
   elseif event == "PLAYER_ENTERING_WORLD" then
     E.tries = {}           -- swaps refused around a loading screen don't count
     E.schedule(1)

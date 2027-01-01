@@ -862,6 +862,88 @@ test("each talent spec wears its own set; rules still apply on top", function()
   GetActiveTalentGroup, GetNumTalentGroups = nil, nil
 end)
 
+test("another addon puts its own gear on when the spec changes (OneForAll)", function()
+  local E
+  G.spec = 1
+  GetActiveTalentGroup = function() return G.spec end
+  GetNumTalentGroups = function() return 2 end
+  G.inv[16], G.inv[13] = link(300), link(100)
+  G.bags[0][1], G.bags[0][2], G.bags[0][3] = link(302), link(101), link(102)
+  load()
+  E = IS.Engine
+  -- put a carried trinket on, as the player or another addon would
+  local function wear(id)
+    for b = 0, 1 do for s = 1, G.bagSize[b] do
+      local l = G.bags[b][s]
+      if l and l:match("item:(%d+)") == tostring(id) then PickupContainerItem(b, s) EquipCursorItem(13) return true end
+    end end
+  end
+  local function to(spec) G.t = G.t + 30 G.spec = spec fire("ACTIVE_TALENT_GROUP_CHANGED") end
+  G.spec = 2
+  E.tick() settle()
+  G.t = G.t + 30
+  wear(101) settle(5)                       -- spec 2 wears trinket 101
+  check("spec 2 set", IS:Set(2).slots[13].id == 101)
+  to(1) settle(5)
+  check("spec 1 trinket", wears(13) == 100, wears(13))
+  -- the other addon is quicker than us
+  to(2) wear(102)
+  check("our set isn't overwritten", IS:Set(2).slots[13].id == 101, IS:Set(2).slots[13].id)
+  settle(5)
+  check("ours is worn", wears(13) == 101, wears(13))
+  check("other set untouched", IS:Set(1).slots[13].id == 100)
+  -- slower than us
+  to(1) settle(2)
+  check("ours first", wears(13) == 100, wears(13))
+  G.t = G.t + 1 E.touched = {}
+  wear(102) settle(5)
+  check("put back after a late swap", wears(13) == 100 and IS:Set(1).slots[13].id == 100, wears(13))
+  -- it never gives up: we do, and the set is still ours
+  to(2) settle(2)
+  for _ = 1, 8 do if wears(13) ~= 102 then E.touched = {} wear(102) end settle(2) G.t = G.t + 0.2 end
+  check("no endless fight", wears(13) == 102 and E.yielded[13] ~= nil, wears(13))
+  check("set kept anyway", IS:Set(2).slots[13].id == 101, IS:Set(2).slots[13].id)
+  -- next time it's turned off
+  to(1) settle(5)
+  check("works again after the next switch", wears(13) == 100, wears(13))
+  -- your own change, later, is still remembered
+  G.t = G.t + 30
+  wear(102) settle(5)
+  check("by hand later is saved", IS:Set(1).slots[13].id == 102 and wears(13) == 102, IS:Set(1).slots[13].id)
+  -- your pick on our trinket button right after a switch counts as yours
+  to(2) settle(3)
+  IS.Trinkets.pick(13, IS.Items.ref(link(100))) settle(5)
+  check("a pick right after a switch is yours", wears(13) == 100 and IS:Set(2).slots[13].id == 100, wears(13))
+  GetActiveTalentGroup, GetNumTalentGroups = nil, nil
+end)
+
+test("other addon: a rule's slot isn't given up, and its name is found", function()
+  G.spec = 1
+  GetActiveTalentGroup = function() return G.spec end
+  GetNumTalentGroups = function() return 2 end
+  local hooks = {}
+  hooksecurefunc = function(_, name, fn) hooks[name] = fn end
+  debugstack = function() return "[Interface/AddOns/OneForAll/UI/Some.lua]:10: in function" end
+  G.inv[13] = link(100) G.bags[0][1], G.bags[0][2] = link(101), link(102)
+  load()
+  local E = IS.Engine
+  local r = IS.Rules.new("Always") IS.Rules.addCondition(r, "mounted") IS.Rules.setSlot(r, 13, link(101))
+  G.mounted = true
+  G.spec = 2 E.tick() settle(5)
+  G.t = G.t + 30 G.spec = 1 fire("ACTIVE_TALENT_GROUP_CHANGED") settle(5)
+  check("rule on", wears(13) == 101, wears(13))
+  G.t = G.t + 30 G.spec = 2 fire("ACTIVE_TALENT_GROUP_CHANGED")
+  E.touched = {}
+  hooks.EquipCursorItem()
+  check("named", E.otherAddon == "OneForAll", E.otherAddon)
+  PickupContainerItem(0, 2) EquipCursorItem(13)
+  check("not taken for your choice", E.override[13] == nil)
+  settle(5)
+  check("the rule's trinket is back", wears(13) == 101, wears(13))
+  hooksecurefunc, debugstack = nil, nil
+  GetActiveTalentGroup, GetNumTalentGroups = nil, nil
+end)
+
 test("0.1.0 saved data moves into spec 1's set", function()
   load()
   GearSwapperPlusCharDB = { schema = 1, rules = {}, nextId = 1, base = { [13] = { key = "100:0", id = 100 } }, baseInit = true }
