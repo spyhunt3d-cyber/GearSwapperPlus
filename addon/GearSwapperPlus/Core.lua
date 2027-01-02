@@ -189,6 +189,21 @@ function IS:Slash(msg)
     end
     G.scan()
     self:Print("node: " .. (G.describe() or "none"))
+  elseif cmd == "bagtest" then
+    -- Test for equipping by bag position: prints "/equipslot 16 <bag> <slot>" for each weapon in the bags.
+    local found = 0
+    for b = 0, 4 do
+      local n = C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerNumSlots(b) or 0
+      for s = 1, n do
+        local link = C_Container.GetContainerItemLink(b, s)
+        local classID = link and C_Item and C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(link))
+        if classID == 2 then
+          found = found + 1
+          self:Print(link .. "  ->  type: /equipslot 16 " .. b .. " " .. s)
+        end
+      end
+    end
+    if found == 0 then self:Print("no weapons in your bags. Put a spare one in and try again.") end
   elseif cmd == "where" then
     local ctx = self.Conditions.context()
     self:Print(string.format("%s (type %s, instance id %s), zone %s / %s",

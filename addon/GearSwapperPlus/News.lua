@@ -2,6 +2,9 @@
 local _, IS = ...
 IS = IS or {}
 IS.NEWS = {
+  { version = "0.16.2", date = "January 2027", items = {
+    "|cffffffffWeapon button, two of the same weapon:|r when you carry two copies of one weapon (same name, even the same enchant), the button now takes the right copy from your bags instead of pulling it out of your other hand. With spare copies in your bags, it picks the one with the poison or oil that hand had last.",
+  } },
   { version = "0.16.1", date = "December 2026", items = {
     "|cffffffffTalent sets next to other gear addons:|r if another addon, such as OneForAll, also changed your gear when you switched specs, GearSwapper+ took its gear for your own choice and saved it over that spec's set. Your set is now left alone, and its gear goes back on.",
     "If the other addon keeps putting its gear back, GearSwapper+ stops after three times instead of swapping back and forth. A chat message says so, and names the addon when it can.",

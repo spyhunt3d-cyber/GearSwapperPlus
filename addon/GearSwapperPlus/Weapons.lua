@@ -111,13 +111,82 @@ function W.target()
   return not W.carried("regen") and W.carried("heal") and "heal" or "regen"
 end
 
+-- Two copies of one weapon share a name, so "/equipslot 17 Sword" could take
+-- either one, even the one in your other hand. Then the macro equips by bag
+-- position ("/equipslot 17 <bag> <slot>"). A swap trades places, so the spot
+-- stays right through swaps in combat; after combat it's read again.
+local HAND = { mh = 16, oh = 17 }
+
+local function copies(list, ref)
+  local n = 0
+  for _, e in ipairs(list) do if e.id == ref.id then n = n + 1 end end
+  return n
+end
+
+-- A bag entry for ref: same item + enchant (exact), or only the same item.
+-- Of several, the one with the poison (or oil) that hand had last time.
+local function inBags(list, ref, used, exact, poison)
+  local first
+  for _, e in ipairs(list) do
+    if e.bag and not used[e] and (exact and e.key == ref.key or not exact and e.id == ref.id) then
+      if not poison or I.bagTempEnchant(e.bag, e.slot) == poison then return e end
+      first = first or e
+    end
+  end
+  return first
+end
+
+-- Remember the poison on each hand of the set you wear (kept after it wears off,
+-- so a fresh coat of the same one counts).
+function W.notePoisons()
+  local which = W.worn()
+  if not which then return end
+  local set = W.opts()[which]
+  set.poison = set.poison or {}
+  for hand, inv in pairs(HAND) do
+    local p = I.tempEnchant(inv)
+    if p then set.poison[hand] = p end
+  end
+end
+
+local function poisonOf(set, hand) return set.poison and set.poison[hand] end
+
+local function spot(e) return e.bag .. " " .. e.slot end
+
+-- { mh = "bag slot", oh = "bag slot" } for the set's hands that need it.
+function W.spots(which, list)
+  list = list or I.scan()
+  local o = W.opts()
+  local set, other = o[which], o[W.other(which)]
+  local out, used = {}, {}
+  for _, hand in ipairs({ "mh", "oh" }) do
+    local ref = set[hand]
+    if ref and copies(list, ref) > 1 then
+      local worn = I.invLink(HAND[hand])
+      if worn and I.key(worn) == ref.key then
+        -- already in this hand: after the other set goes on, it sits where that set's weapon is now
+        local oref = other[hand]
+        local op = poisonOf(other, hand)
+        local oe = oref and (inBags(list, oref, {}, true, op) or inBags(list, oref, {}, false, op))
+        if oe then out[hand] = spot(oe) end
+      else
+        local p = poisonOf(set, hand)
+        local e = inBags(list, ref, used, true, p) or inBags(list, ref, used, false, p)
+        if e then used[e] = true out[hand] = spot(e) end
+      end
+    end
+  end
+  return out
+end
+
 function W.macro(which)
   local set = W.opts()[which]
   local mh = I.plainName(set.mh)
   if not mh then return nil end
-  local text = "/equipslot 16 " .. mh
+  local at = W.spots(which)
+  local text = "/equipslot 16 " .. (at.mh or mh)
   local oh = set.oh and I.plainName(set.oh)
-  if oh then text = text .. "\n/equipslot 17 " .. oh end
+  if oh then text = text .. "\n/equipslot 17 " .. (at.oh or oh) end
   return text
 end
 

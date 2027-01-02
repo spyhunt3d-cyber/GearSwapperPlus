@@ -140,6 +140,7 @@ function U.apply()
   local o = W.opts()
   if o.on and not U.button then build() end
   if not U.button then return end
+  W.notePoisons()
   for _, which in ipairs({ "regen", "heal" }) do
     local m = W.ready() and W.macro(which) or nil
     for _, x in ipairs({ U.button, U.button.keyButton }) do
@@ -564,7 +565,9 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
     if U.button then stopMove(U.button) end
     syncSide()
   else
-    if event == "PLAYER_REGEN_ENABLED" and U.pending then U.apply() end
+    -- bag positions in the macros (copies of one weapon): read again whenever gear or bags change
+    if inCombat() then U.pending = true
+    elseif U.pending or (U.button and event ~= "PLAYER_REGEN_ENABLED") then U.apply() end
     syncSide()
     U.refresh()
   end

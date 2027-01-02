@@ -418,3 +418,10 @@ function I.tempEnchant(inv)
   local ok, data = pcall(C_TooltipInfo.GetInventoryItem, "player", inv)
   if ok and type(data) == "table" then return enchantFromLines(data.lines, true) end
 end
+
+-- Temporary enchant (poison, oil) on an item in the bags, or nil.
+function I.bagTempEnchant(bag, slot)
+  if not (C_TooltipInfo and C_TooltipInfo.GetBagItem) then return nil end
+  local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
+  if ok and type(data) == "table" then return enchantFromLines(data.lines, true) end
+end

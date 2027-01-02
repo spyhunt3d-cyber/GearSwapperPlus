@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.2 (January 2027)
+
+- **Weapon button, two of the same weapon:** when you carry two copies of one weapon (same name, even the same enchant), the button now takes the right copy from your bags instead of pulling it out of your other hand. With spare copies in your bags, it picks the one with the poison or oil that hand had last.
+
 ## 0.16.1 (December 2026)
 
 - **Talent sets next to other gear addons:** if another addon, such as OneForAll, also changed your gear when you switched specs, GearSwapper+ took its gear for your own choice and saved it over that spec's set. Your set is now left alone, and its gear goes back on.

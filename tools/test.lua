@@ -29,6 +29,7 @@ local LOC = {
   [100] = "INVTYPE_TRINKET", [101] = "INVTYPE_TRINKET", [102] = "INVTYPE_TRINKET", [11122] = "INVTYPE_TRINKET", [11123] = "INVTYPE_TRINKET", [11124] = "INVTYPE_TRINKET", [280071] = "INVTYPE_TRINKET",
   [200] = "INVTYPE_FINGER", [201] = "INVTYPE_FINGER",
   [6256] = "INVTYPE_2HWEAPON", [501] = "INVTYPE_HEAD", [300] = "INVTYPE_WEAPONMAINHAND", [301] = "INVTYPE_SHIELD", [302] = "INVTYPE_2HWEAPON",
+  [303] = "INVTYPE_WEAPON", [304] = "INVTYPE_WEAPON",
   [400] = "INVTYPE_FEET", [500] = "INVTYPE_HEAD", [600] = "INVTYPE_TABARD",
 }
 local function link(id, ench) return "|cff1eff00|Hitem:" .. id .. ":" .. (ench or 0) .. ":0:0|h[Item " .. id .. "]|h|r" end
@@ -1980,6 +1981,60 @@ test("weapon button", function()
   T.setKey(14, "F")
   check("and the other way round", o.key == nil and T.opts()[14].key == "F")
   GetItemInfoInstant, UnitClass, C_Spell, C_CurveUtil, UnitPowerPercent = realInstant, realClass, nil, nil, nil
+end)
+
+test("weapon button: two copies of one weapon go by bag position", function()
+  local function named(id, n) return "|cffa335ee|Hitem:" .. id .. ":0|h[" .. n .. "]|h|r" end
+  local sword, dagger, mace = named(303, "Twin Blade"), named(304, "Dirk"), named(300, "Healing Mace")
+  -- set A (regen): sword + dagger, worn. Set B (heal): mace + the other sword.
+  G.inv[16], G.inv[17] = sword, dagger
+  G.bags[0][3], G.bags[1][2] = mace, sword
+  load()
+  local W, I = IS.Weapons, IS.Items
+  local o = W.opts()
+  W.setItem("regen", "mh", I.ref(sword)) W.setItem("regen", "oh", I.ref(dagger))
+  W.setItem("heal", "mh", I.ref(mace)) W.setItem("heal", "oh", I.ref(sword))
+  local a, b = W.macro("regen"), W.macro("heal")
+  check("worn sword: lands where the mace is", a == "/equipslot 16 0 3\n/equipslot 17 Dirk", a)
+  check("other sword: from the bag, not the main hand", b == "/equipslot 16 Healing Mace\n/equipslot 17 1 2", b)
+  -- swap to B the way the game does: each item trades places
+  G.inv[16], G.bags[0][3] = mace, sword
+  G.inv[17], G.bags[1][2] = sword, dagger
+  check("same macros after the swap", W.macro("regen") == a and W.macro("heal") == b, W.macro("regen") .. " | " .. W.macro("heal"))
+  -- one copy only: by name as before
+  G.inv[17], G.bags[1][2] = dagger, nil
+  G.bags[0][3] = nil G.inv[16] = mace G.bags[0][5] = sword
+  check("one copy: by name", W.macro("regen") == "/equipslot 16 Twin Blade\n/equipslot 17 Dirk", W.macro("regen"))
+end)
+
+test("weapon button: of two spare copies, the one with the poison", function()
+  local function named(id, n) return "|cffa335ee|Hitem:" .. id .. ":0|h[" .. n .. "]|h|r" end
+  local sword, mace = named(303, "Twin Blade"), named(300, "Healing Mace")
+  local poison = { inv = {}, bag = {} }
+  local realEnum, realTT = Enum, C_TooltipInfo
+  Enum = { TooltipDataLineType = { ItemEnchantmentTemporary = 7 } }
+  local function lines(p) return { lines = p and { { leftText = p .. " (59 min)", type = 7 } } or {} } end
+  C_TooltipInfo = {
+    GetInventoryItem = function(_, inv) return lines(poison.inv[inv]) end,
+    GetBagItem = function(b, sl) return lines(poison.bag[b .. ":" .. sl]) end,
+  }
+  -- wearing set A (sword, Deadly Poison); set B is the mace
+  G.inv[16] = sword
+  G.bags[0][2] = mace
+  poison.inv[16] = "Deadly Poison"
+  load()
+  local W, I = IS.Weapons, IS.Items
+  W.setItem("regen", "mh", I.ref(sword)) W.setItem("heal", "mh", I.ref(mace))
+  W.notePoisons()
+  check("poison noted", W.opts().regen.poison.mh == "Deadly Poison")
+  -- now holding the mace, two spare swords in the bags: only the second has the poison
+  G.inv[16], G.bags[0][2] = mace, nil
+  G.bags[0][4], G.bags[1][1] = sword, sword
+  poison.inv[16], poison.bag["1:1"] = nil, "Deadly Poison"
+  check("takes the poisoned copy", W.macro("regen") == "/equipslot 16 1 1", W.macro("regen"))
+  poison.bag["1:1"] = nil
+  check("no poison on either: the first", W.macro("regen") == "/equipslot 16 0 4", W.macro("regen"))
+  Enum, C_TooltipInfo = realEnum, realTT
 end)
 
 -- Assigning one of the game's own globals taints it for everything that reads it later.
